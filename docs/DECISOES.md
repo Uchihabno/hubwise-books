@@ -68,3 +68,16 @@ Itens menores ainda abertos (entram nos incrementos que usam essas telas): M2 pr
 | T31 | Voz do navegador vira apoio (status no Perfil e leitura de texto livre), sempre a melhor do aparelho, sem distorção de tom e com dicionário de pronúncia da marca | Continua útil para textos que não têm amostra gravada | — |
 
 Licenças: Kokoro em Apache 2.0; Piper Faber e Cadu com dados de treino CC0. O modelo-base do Faber vem de outro conjunto de dados (Hi-Fi TTS); confirmar a licença dele antes de uso comercial.
+
+## Riscos mapeados (decidir antes da publicação comercial)
+
+| # | Risco | Impacto | Como tratar | Quando |
+|---|---|---|---|---|
+| R1 | **Licença GPL-3.0 do espeak-ng**, usado por Kokoro e Piper (e pelo sherpa-onnx) para gerar os fonemas | Distribuir o app fechado com essa peça pode obrigar a abrir o código do app | Decidir entre: app em código aberto (GPL), trocar o gerador de fonemas, ou parecer de um advogado de software | Antes de publicar na Play Store |
+| R2 | Licença do modelo-base da voz **Faber** (treinado a partir do conjunto Hi-Fi TTS) | Pode exigir atribuição ou ter outra restrição | Confirmar a licença; manter créditos na tela "Sobre" | Antes de publicar |
+| R3 | **Velocidade** de geração no celular, principalmente com o Santa (Kokoro, modelo maior) | Se não acompanhar a leitura, o áudio trava | Teste técnico no 1º passo da Etapa 2; se lento, gerar trechos à frente ou converter capítulos em segundo plano | Início da Etapa 2 |
+| R4 | **Tamanho do app**: ~430 MB com as 3 vozes | Download pesado, desistência na instalação | App com 1 voz embutida e as outras baixadas sob demanda; testar a versão reduzida do modelo Kokoro | Início da Etapa 2 |
+| R5 | **Sem voz feminina** de qualidade entre as vozes abertas em pt-BR | Parte do público prefere voz feminina | Backlog: vozes premium na nuvem como possível plano pago | Depois do MVP |
+| R6 | Pronúncia de palavras estrangeiras e nomes próprios nos livros | Leitura errada em trechos | Dicionário de pronúncia editável (já existe para a marca) | Etapa 2 |
+
+Créditos obrigatórios a manter no app: Kokoro (Apache 2.0), Piper/vozes Faber e Cadu, sherpa-onnx (Apache 2.0) e eSpeak NG (GPL-3.0).
