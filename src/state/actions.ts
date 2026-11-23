@@ -1,0 +1,40 @@
+/* =============================================================
+   Ações: tudo que pode mudar o estado do app tem um nome aqui.
+   As telas nunca alteram o estado diretamente — elas "despacham"
+   uma ação, e o reducer decide como o estado muda.
+
+   Equivalente no Android: os métodos públicos de um ViewModel
+   (ex.: viewModel.completeOnboarding()).
+   ============================================================= */
+
+import type { AppState, Prefs } from '../types';
+
+export type Action =
+  | { type: 'onboarding/complete' }
+  | { type: 'prefs/update'; patch: Partial<Prefs> }
+  | { type: 'book/toggleFavorite'; bookId: string }
+  | { type: 'demo/reset' }
+  | { type: 'state/hydrate'; state: AppState };
+// Próximos incrementos adicionam: book/add, book/update, book/remove,
+// player/load, player/play, player/pause, player/seek, player/tick…
+
+/* -------------------------------------------------------------
+   Política de persistência por ação (pedido do Bruno: gravar só
+   em eventos relevantes, com debounce quando fizer sentido).
+   - immediate: grava logo (mudança importante e rara)
+   - debounced: agrupa várias mudanças seguidas numa gravação só
+   - none: não dispara gravação (ex.: o "tick" de 1 s do player)
+   ------------------------------------------------------------- */
+export type PersistPolicy = 'none' | 'debounced' | 'immediate';
+
+export const PERSIST_POLICY: Record<Action['type'], PersistPolicy> = {
+  'onboarding/complete': 'immediate',
+  'prefs/update': 'debounced',
+  'book/toggleFavorite': 'debounced',
+  'demo/reset': 'immediate',
+  'state/hydrate': 'none',
+};
+
+const RANK: Record<PersistPolicy, number> = { none: 0, debounced: 1, immediate: 2 };
+/** Se várias ações chegam juntas, vale a mais forte. */
+export const strongest = (a: PersistPolicy, b: PersistPolicy): PersistPolicy => (RANK[a] >= RANK[b] ? a : b);

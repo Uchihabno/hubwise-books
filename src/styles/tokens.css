@@ -1,0 +1,123 @@
+/* =============================================================
+   HubWise Books — Design tokens
+   -------------------------------------------------------------
+   Tokens são as "variáveis de design": toda cor, espaço, raio,
+   tipografia e animação do app sai daqui. Nenhum componente usa
+   uma cor "solta" (#hex) — só var(--token).
+
+   Por quê? 1) trocar o tema (escuro/claro) é só trocar os valores;
+   2) no Jetpack Compose estes mesmos nomes viram o MaterialTheme
+      (ColorScheme, Typography, Shapes) — a ponte para o Kotlin.
+   ============================================================= */
+
+.app {
+  /* ---------- Espaçamento (escala de 4 px) ---------- */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --gutter: 20px; /* margem lateral padrão das telas */
+
+  /* ---------- Raios ---------- */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+
+  /* ---------- Tipografia ---------- */
+  --font: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: Georgia, 'Times New Roman', serif; /* só nas capas */
+  --fs-display: 28px;
+  --fs-title: 22px;
+  --fs-headline: 18px;
+  --fs-body: 15px;
+  --fs-label: 13px;
+  --fs-caption: 12px;
+
+  /* ---------- Movimento ---------- */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --t-fast: 140ms;
+  --t-base: 240ms;
+  --t-slow: 420ms;
+
+  /* ---------- Alvos de toque ---------- */
+  --touch: 44px; /* mínimo recomendado de acessibilidade */
+  --nav-h: 72px;
+  --mini-h: 64px;
+}
+
+/* ---------- Tema escuro (padrão) ---------- */
+.app[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #101522;
+  --surface: #1a2232;
+  --surface-2: #252f42;
+  --surface-3: #303b52;
+  --border: rgba(165, 173, 189, 0.14);
+  --border-strong: rgba(165, 173, 189, 0.28);
+
+  /* Marca */
+  --primary: #7778f5; /* cor de marca: ícones, estados ativos, destaques */
+  --primary-fill: #5f60e8; /* fundo de botões com texto branco (contraste AA 4,9:1) */
+  --primary-fill-pressed: #5051d6;
+  --primary-soft: rgba(119, 120, 245, 0.16);
+  --on-primary: #ffffff;
+  --accent: #a5a5ff;
+  --blue: #4f6bff;
+
+  /* Texto */
+  --text: #ffffff;
+  --text-2: #a5adbd; /* 8,1:1 sobre o fundo */
+  --text-3: #7c8598; /* 4,9:1 — mínimo usado para texto */
+
+  /* Estados */
+  --success: #36c98f;
+  --success-soft: rgba(54, 201, 143, 0.14);
+  --error: #ef6262;
+  --error-soft: rgba(239, 98, 98, 0.14);
+  --warning: #f2b95c;
+
+  --scrim: rgba(5, 8, 15, 0.62);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --cover-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- Tema claro ---------- */
+.app[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f4f5fa;
+  --surface: #ffffff;
+  --surface-2: #eceef6;
+  --surface-3: #e0e3ee;
+  --border: rgba(16, 21, 34, 0.09);
+  --border-strong: rgba(16, 21, 34, 0.18);
+
+  --primary: #5b5ce6;
+  --primary-fill: #5b5ce6;
+  --primary-fill-pressed: #4b4fd6;
+  --primary-soft: rgba(91, 92, 230, 0.12);
+  --on-primary: #ffffff;
+  --accent: #4b4fd6;
+  --blue: #3f5ae8;
+
+  --text: #101522;
+  --text-2: #4a5263;
+  --text-3: #5a6275;
+
+  --success: #1f9e6c;
+  --success-soft: rgba(31, 158, 108, 0.12);
+  --error: #d84444;
+  --error-soft: rgba(216, 68, 68, 0.1);
+  --warning: #b9781a;
+
+  --scrim: rgba(16, 21, 34, 0.42);
+  --shadow: 0 12px 32px rgba(16, 21, 34, 0.14);
+  --cover-shadow: 0 10px 22px rgba(16, 21, 34, 0.22);
+}

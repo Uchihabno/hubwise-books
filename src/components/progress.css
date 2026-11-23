@@ -1,0 +1,136 @@
+/* ---------------- ProgressBar ---------------- */
+.pbar {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.pbar--thin {
+  height: 3px;
+}
+.pbar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width var(--t-slow) var(--ease);
+}
+
+/* ---------------- ProgressSlider ---------------- */
+.pslider__track {
+  position: relative;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none; /* o arraste não rola a tela */
+}
+.pslider__rail {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+  transition: height var(--t-fast);
+}
+.pslider__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--primary);
+}
+.pslider__thumb {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform var(--t-fast) var(--ease);
+}
+.pslider__track.is-dragging .pslider__rail,
+.pslider__track:hover .pslider__rail {
+  height: 6px;
+}
+.pslider__track.is-dragging .pslider__thumb {
+  transform: scale(1.3);
+}
+.pslider__times {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- SpeedStepper ---------------- */
+.speed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.speed__value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+.speed__track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0 -6px;
+}
+.speed__rail {
+  position: absolute;
+  top: 21px;
+  left: calc(100% / 12);
+  right: calc(100% / 12);
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+}
+.speed__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width var(--t-base) var(--ease);
+}
+.speed__stop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0 4px;
+  min-height: var(--touch);
+}
+.speed__dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  box-shadow: 0 0 0 4px var(--speed-ring, var(--bg));
+  transition:
+    transform var(--t-base) var(--ease),
+    background var(--t-base);
+}
+.speed__stop.is-passed .speed__dot {
+  background: var(--primary);
+}
+.speed__stop.is-active .speed__dot {
+  background: var(--text);
+  transform: scale(1.45);
+  box-shadow:
+    0 0 0 4px var(--speed-ring, var(--bg)),
+    0 0 0 6px var(--primary);
+}
+.speed__label {
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--text-3);
+}
+.speed__stop.is-active .speed__label {
+  color: var(--text);
+}

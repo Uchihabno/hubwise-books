@@ -1,0 +1,117 @@
+.stage {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 16px;
+  background:
+    radial-gradient(60% 50% at 50% 40%, rgba(119, 120, 245, 0.1), transparent 70%),
+    #080b13;
+}
+.stage--full {
+  padding: 0;
+  height: 100dvh;
+  display: block;
+}
+.stage__caption {
+  margin: 0;
+  color: #7c8598;
+  font: 500 12px/1.4 'Montserrat', system-ui, sans-serif;
+  text-align: center;
+}
+
+.device {
+  width: 410px;
+  height: 864px;
+  padding: 10px;
+  border-radius: 54px;
+  background: #04060b;
+  box-shadow:
+    0 0 0 1.5px #2a3142,
+    0 30px 80px rgba(0, 0, 0, 0.55);
+  transform-origin: top left;
+}
+
+.screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  transition: background var(--t-base) var(--ease), color var(--t-base) var(--ease);
+}
+.screen[data-framed='true'] {
+  border-radius: 44px;
+}
+.stage--full .screen {
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.screen__content {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ---------- Barra de status Android ---------- */
+.statusbar {
+  height: 34px;
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 4px 26px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.statusbar__camera {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #04060b;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.04);
+}
+.statusbar__icons {
+  justify-self: end;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+/* ---------- Barra de gestos ---------- */
+.gesturebar {
+  flex: none;
+  height: 22px;
+  display: grid;
+  place-items: center;
+}
+.gesturebar::after {
+  content: '';
+  width: 112px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--text);
+  opacity: 0.55;
+}
+
+/* ---------- Camada de overlays ---------- */
+.overlay-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+.overlay-root > * {
+  pointer-events: auto;
+}

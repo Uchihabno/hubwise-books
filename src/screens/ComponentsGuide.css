@@ -1,0 +1,99 @@
+.guide-intro {
+  margin: 0;
+}
+.guide-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.guide-block .section-header {
+  margin-bottom: 0;
+}
+.guide-note {
+  margin: calc(var(--s-2) * -1) 0 0;
+}
+.guide-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.guide-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
+}
+.chip-row {
+  display: flex;
+  gap: var(--s-2);
+  overflow-x: auto;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 0 var(--gutter);
+  scrollbar-width: none;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+.swatch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.swatch__chip {
+  aspect-ratio: 1;
+  border-radius: var(--r-sm);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.type-specimen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.covers-row {
+  display: flex;
+  gap: var(--s-4);
+  overflow-x: auto;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: var(--s-1) var(--gutter) var(--s-4);
+  scrollbar-width: none;
+}
+.cover-demo {
+  position: relative;
+  flex: none;
+}
+.fav {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 13, 22, 0.55);
+  backdrop-filter: blur(6px);
+  color: #fff;
+}
+.fav.is-on {
+  color: #ff8fa3;
+}
+.fav::before {
+  /* amplia a área de toque para 44 px sem mudar o visual */
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+.empty-demo {
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.guide .miniplayer {
+  margin: 0;
+}

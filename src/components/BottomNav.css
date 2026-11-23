@@ -1,0 +1,42 @@
+.bottomnav {
+  flex: none;
+  height: var(--nav-h);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 6px var(--s-2) 4px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.bottomnav__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--text-3);
+  transition: color var(--t-base);
+}
+.bottomnav__pill {
+  width: 60px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  transition:
+    background var(--t-base) var(--ease),
+    transform var(--t-fast) var(--ease);
+}
+.bottomnav__item:active .bottomnav__pill {
+  transform: scale(0.92);
+}
+.bottomnav__label {
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+.bottomnav__item.is-active {
+  color: var(--text);
+}
+.bottomnav__item.is-active .bottomnav__pill {
+  background: var(--primary-soft);
+  color: var(--accent);
+}

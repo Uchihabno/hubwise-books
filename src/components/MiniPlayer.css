@@ -1,0 +1,50 @@
+.miniplayer {
+  flex: none;
+  margin: 0 var(--s-2) var(--s-2);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  animation: enter-fade var(--t-base) var(--ease) both;
+}
+.miniplayer .pbar {
+  border-radius: 0;
+  background: transparent;
+}
+.miniplayer__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: calc(var(--mini-h) - 3px);
+  padding: 0 var(--s-2) 0 var(--s-3);
+}
+.miniplayer__open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  text-align: left;
+  min-height: var(--touch);
+}
+.miniplayer__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.miniplayer__title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.miniplayer__play {
+  width: var(--touch);
+  height: var(--touch);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--text);
+}
+.miniplayer__play:active {
+  transform: scale(0.9);
+}

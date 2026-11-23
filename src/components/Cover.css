@@ -1,0 +1,40 @@
+.cover {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  box-shadow: var(--cover-shadow);
+  isolation: isolate;
+}
+.cover__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cover__text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6%;
+  height: 62%;
+  color: #fff;
+}
+.cover__author {
+  font-family: var(--font);
+  font-weight: 600;
+  opacity: 0.78;
+}
+.cover__title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1.08;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* lombada: faixa sutil que dá aspecto de livro físico */
+.cover__spine {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 7%;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(255, 255, 255, 0.06) 60%, transparent);
+}
