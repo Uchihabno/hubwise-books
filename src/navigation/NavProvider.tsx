@@ -35,6 +35,8 @@ interface NavValue {
   push: (route: Route) => void;
   replace: (route: Route) => void;
   back: () => void;
+  /** sai da tela atual sem passar pelos overlays (ex.: depois de remover o livro aberto) */
+  pop: () => void;
   /** Overlays (sheets/diálogos) avisam que estão abertos para o "voltar" fechá-los primeiro. */
   registerOverlay: (close: () => void) => () => void;
 }
@@ -52,6 +54,8 @@ export function NavProvider({ children }: { children: ReactNode }) {
   }, []);
   const push = useCallback((route: Route) => setStack((s) => [...s, route]), []);
   const replace = useCallback((route: Route) => setStack((s) => [...s.slice(0, -1), route]), []);
+
+  const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
 
   const back = useCallback(() => {
     // 1º fecha o overlay do topo; 2º desempilha uma tela
@@ -77,8 +81,8 @@ export function NavProvider({ children }: { children: ReactNode }) {
   }, [back]);
 
   const value = useMemo<NavValue>(
-    () => ({ tab, stack, current: stack[stack.length - 1] ?? null, setTab, push, replace, back, registerOverlay }),
-    [tab, stack, setTab, push, replace, back, registerOverlay],
+    () => ({ tab, stack, current: stack[stack.length - 1] ?? null, setTab, push, replace, back, pop, registerOverlay }),
+    [tab, stack, setTab, push, replace, back, pop, registerOverlay],
   );
   return <NavContext.Provider value={value}>{children}</NavContext.Provider>;
 }

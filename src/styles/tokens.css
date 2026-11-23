@@ -114,10 +114,10 @@
 
   --success: #1f9e6c;
   --success-soft: rgba(31, 158, 108, 0.12);
-  --error: #d84444;
+  --error: #c23a3a; /* Inc. 2: 5,1:1 sobre branco (era #d84444, 4,35:1) */
   --error-fill: #c73a3a; /* 1.1 (I4): 5,1:1 com texto branco */
   --error-soft: rgba(216, 68, 68, 0.1);
-  --warning: #b9781a;
+  --warning: #8f5c0f; /* Inc. 2: AA sobre o fundo claro (era #b9781a, 3,35:1) */
 
   --scrim: rgba(16, 21, 34, 0.42);
   --shadow: 0 12px 32px rgba(16, 21, 34, 0.14);

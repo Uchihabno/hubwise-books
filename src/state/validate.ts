@@ -81,6 +81,12 @@ export function toPrefs(v: unknown): Prefs {
     pauseBetweenChapters: typeof p.pauseBetweenChapters === 'boolean' ? p.pauseBetweenChapters : d.pauseBetweenChapters,
     readingBreak: oneOf(['off', '30', '60'] as const, p.readingBreak) ? p.readingBreak : d.readingBreak,
     narrationStyle: oneOf(['natural', 'expressiva', 'neutra'] as const, p.narrationStyle) ? p.narrationStyle : d.narrationStyle,
+    libraryView: oneOf(['grid', 'list'] as const, p.libraryView) ? p.libraryView : d.libraryView,
+    librarySort: oneOf(['recent', 'progress', 'title'] as const, p.librarySort) ? p.librarySort : d.librarySort,
+    libraryFilter:
+      p.libraryFilter === 'all' || p.libraryFilter === 'favorites' || oneOf(CATEGORIES, p.libraryFilter)
+        ? p.libraryFilter
+        : d.libraryFilter,
   };
 }
 

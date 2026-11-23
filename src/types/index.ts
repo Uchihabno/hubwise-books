@@ -65,6 +65,11 @@ export interface Book {
   completed: boolean;
 }
 
+/** Preferências da Biblioteca (Incremento 2) — ficam salvas */
+export type LibraryView = 'grid' | 'list';
+export type LibrarySort = 'recent' | 'progress' | 'title';
+export type LibraryFilter = 'all' | 'favorites' | Category;
+
 export interface Prefs {
   theme: ThemeMode;
   defaultVoice: VoiceId;
@@ -73,6 +78,9 @@ export interface Prefs {
   pauseBetweenChapters: boolean;
   readingBreak: ReadingBreak;
   narrationStyle: NarrationStyle;
+  libraryView: LibraryView;
+  librarySort: LibrarySort;
+  libraryFilter: LibraryFilter;
 }
 
 export interface SleepTimer {

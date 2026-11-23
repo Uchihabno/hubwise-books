@@ -9,6 +9,9 @@ export const DEFAULT_PREFS: Prefs = {
   pauseBetweenChapters: true,
   readingBreak: 'off',
   narrationStyle: 'natural',
+  libraryView: 'grid',
+  librarySort: 'recent',
+  libraryFilter: 'all',
 };
 
 /** Estado de uma "primeira utilização": biblioteca demo + onboarding pendente. */

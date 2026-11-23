@@ -7,16 +7,22 @@
    (ex.: viewModel.completeOnboarding()).
    ============================================================= */
 
-import type { AppState, Prefs } from '../types';
+import type { AppState, Book, Prefs } from '../types';
 
 export type Action =
   | { type: 'onboarding/complete' }
   | { type: 'prefs/update'; patch: Partial<Prefs> }
   | { type: 'book/toggleFavorite'; bookId: string }
   | { type: 'demo/reset' }
-  | { type: 'state/hydrate'; state: AppState };
-// Próximos incrementos adicionam: book/add, book/update, book/remove,
-// player/load, player/play, player/pause, player/seek, player/tick…
+  | { type: 'state/hydrate'; state: AppState }
+  // Incremento 2 — Explorar
+  | { type: 'book/update'; bookId: string; patch: Partial<Pick<Book, 'title' | 'author' | 'category'>> }
+  | { type: 'book/remove'; bookId: string }
+  | { type: 'book/add'; book: Book }
+  | { type: 'book/restart'; bookId: string }
+  /** carrega o livro no player; `chapterIndex` começa daquele capítulo; `at` = agora (ISO) */
+  | { type: 'player/load'; bookId: string; at: string; chapterIndex?: number };
+// Próximos incrementos adicionam: player/play, player/pause, player/seek, player/tick…
 
 /* -------------------------------------------------------------
    Política de persistência por ação (pedido do Bruno: gravar só
@@ -33,6 +39,11 @@ export const PERSIST_POLICY: Record<Action['type'], PersistPolicy> = {
   'book/toggleFavorite': 'debounced',
   'demo/reset': 'immediate',
   'state/hydrate': 'none',
+  'book/update': 'immediate',
+  'book/remove': 'immediate',
+  'book/add': 'immediate',
+  'book/restart': 'immediate',
+  'player/load': 'immediate',
 };
 
 const RANK: Record<PersistPolicy, number> = { none: 0, debounced: 1, immediate: 2 };

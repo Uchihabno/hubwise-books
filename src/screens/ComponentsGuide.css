@@ -23,16 +23,6 @@
   gap: var(--s-2);
   align-items: center;
 }
-.chip-row {
-  display: flex;
-  gap: var(--s-2);
-  overflow-x: auto;
-  /* 1.1 (I5): 4px de folga em cima e embaixo para a área de toque
-     de 44px dos chips não ser cortada pela rolagem horizontal */
-  margin: -4px calc(var(--gutter) * -1);
-  padding: 4px var(--gutter);
-  scrollbar-width: none;
-}
 
 .swatches {
   display: grid;

@@ -1,11 +1,12 @@
 /* =============================================================
    Controles básicos reutilizáveis: Button, IconButton, Chip,
-   Toggle e SegmentedControl. Todos com alvo de toque ≥ 44 px,
+   Toggle, SegmentedControl e TextField. Todos com alvo de toque ≥ 44 px,
    foco visível e semântica acessível (role/aria).
    ============================================================= */
 
+import { useId, useRef } from 'react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import './controls.css';
 
@@ -154,6 +155,80 @@ export function SegmentedControl<T extends string>({ options, value, onChange, a
           {label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/* ---------------- TextField (Incremento 2) ----------------
+   Campo de texto com rótulo, ícone opcional, botão de limpar e
+   mensagem de erro. No Android: OutlinedTextField do Material 3. */
+interface TextFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  icon?: LucideIcon;
+  /** esconde o rótulo visualmente (continua para leitores de tela) */
+  hideLabel?: boolean;
+  error?: string;
+  type?: 'text' | 'search';
+  maxLength?: number;
+  autoFocus?: boolean;
+  /** texto do botão de limpar para leitores de tela (padrão: "Limpar <rótulo>") */
+  clearLabel?: string;
+}
+
+export function TextField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  icon: Icon,
+  hideLabel,
+  error,
+  type = 'text',
+  maxLength = 120,
+  autoFocus,
+  clearLabel,
+}: TextFieldProps) {
+  const id = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  return (
+    <div className={`field ${error ? 'has-error' : ''}`}>
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 't-label field__label'}>
+        {label}
+      </label>
+      <div className="field__box">
+        {Icon && <Icon size={18} className="field__icon" aria-hidden="true" />}
+        <input
+          ref={inputRef}
+          id={id}
+          className="field__input"
+          type={type}
+          value={value}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          autoFocus={autoFocus}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-err` : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {value && (
+          <button type="button" className="field__clear" aria-label={clearLabel ?? `Limpar ${label.toLowerCase()}`}
+            onClick={() => {
+              onChange('');
+              inputRef.current?.focus(); // o botão some; o foco volta para o campo
+            }}
+          >
+            <X size={16} />
+          </button>
+        )}
+      </div>
+      {error && (
+        <p id={`${id}-err`} className="t-caption field__error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

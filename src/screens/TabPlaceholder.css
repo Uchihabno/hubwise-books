@@ -86,3 +86,10 @@
 .soon__tag {
   color: var(--accent);
 }
+
+.loaded-note {
+  margin: var(--s-4) 0 0;
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--primary-soft);
+}

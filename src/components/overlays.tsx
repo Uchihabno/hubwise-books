@@ -86,7 +86,16 @@ function useOverlayLifecycle(open: boolean, onClose: () => void) {
     const t = window.setTimeout(() => panelRef.current?.focus(), 30);
     return () => {
       window.clearTimeout(t);
-      previous?.focus?.();
+      // Revisão do Inc. 2 (achado 6): se o botão de origem sumiu (ex.: o livro
+      // foi removido), o foco vai para o título da tela em vez de se perder.
+      window.setTimeout(() => {
+        if (previous?.isConnected) return previous.focus();
+        const title = document.querySelector<HTMLElement>('.screen__content h1');
+        if (title) {
+          title.tabIndex = -1;
+          title.focus();
+        }
+      }, 0);
     };
   }, [open]);
 

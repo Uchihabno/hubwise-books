@@ -81,3 +81,26 @@ Licenças: Kokoro em Apache 2.0; Piper Faber e Cadu com dados de treino CC0. O m
 | R6 | Pronúncia de palavras estrangeiras e nomes próprios nos livros | Leitura errada em trechos | Dicionário de pronúncia editável (já existe para a marca) | Etapa 2 |
 
 Créditos obrigatórios a manter no app: Kokoro (Apache 2.0), Piper/vozes Faber e Cadu, sherpa-onnx (Apache 2.0) e eSpeak NG (GPL-3.0).
+
+## Técnica — Incremento 2 (Explorar)
+
+| # | Decisão | Motivo | Equivalente no Android |
+|---|---|---|---|
+| T32 | **Seletores** (`state/selectors.ts`): progresso, tempo restante, estado dos capítulos, Continue ouvindo, busca, filtro e ordenação são funções puras num só lugar | As telas não fazem contas; a regra de negócio fica testável e única | Funções do ViewModel / propriedades derivadas |
+| T33 | Datas comparadas como número (`Date.parse`), não como texto | Datas com fusos diferentes ordenavam errado | `Instant` |
+| T34 | Busca normaliza acentos e maiúsculas | "memorias" precisa achar "Memórias" | `Normalizer` + `lowercase()` |
+| T35 | Visualização, ordenação e filtro da Biblioteca ficam nas preferências salvas; a busca não | Preferência é escolha durável; busca é momentânea | DataStore |
+| T36 | Ações de livro (menu, editar, remover, ouvir) num hook compartilhado (`features/useBookActions.tsx`) | Mesmo comportamento na Biblioteca e nos Detalhes, escrito uma vez | ViewModel compartilhado + ModalBottomSheet |
+| T37 | `player/load` só aceita livro com narração pronta; livro concluído recomeça; capítulo escolhido começa do início | Evita tocar livro sem voz e define o "Ouvir de novo" | Regras no ViewModel do player |
+| T38 | `pop()` na navegação: sai da tela sem passar pelos overlays | Depois de remover o livro aberto, o diálogo ainda está fechando e o "voltar" comum fecharia só ele | `popBackStack()` |
+| T39 | Descubra com 3 obras em domínio público (Quincas Borba, Senhora, O Ateneu), sinopses escritas para o projeto; entram como "Aguardando narração" | Exemplo honesto de catálogo sem direitos autorais | Catálogo local / remoto |
+
+### Correções da revisão independente do Incremento 2 (23/11/2026)
+
+| # | Decisão | Motivo |
+|---|---|---|
+| T40 | Tocar no capítulo atual retoma de onde parou; tocar em outro capítulo de um livro já começado pede confirmação | Um toque apagava o progresso sem aviso, ao contrário do "Recomeçar" |
+| T41 | Filtro salvo sem chip correspondente vale como "Todos" | Ao esvaziar uma categoria, a biblioteca parecia vazia sem nenhum filtro visível |
+| T42 | Tema claro: `--warning` #8F5C0F e `--error` #C23A3A | "Aguardando narração" e "Remover" estavam abaixo do AA |
+| T43 | Overlays mantêm o conteúdo durante a animação de saída; menu abre o próximo passo sem intervalo; foco volta ao título quando a origem some | Sheet piscava vazio, Esc no intervalo fechava a tela e o foco se perdia |
+| T44 | Edição dentro de `<form>` (Enter salva); tempo restante considera a velocidade do livro; contagem oculta quando não há resultado; "Progresso" ordena em andamento → não iniciados → concluídos; aviso sobe quando há mini-player | Ajustes de uso e leitura apontados na revisão |

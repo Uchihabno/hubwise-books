@@ -171,3 +171,8 @@
     transform: translateY(12px);
   }
 }
+
+/* Com mini-player na tela, o aviso sobe para não cobri-lo */
+.screen:has(.miniplayer) .overlay-root > .toast-region {
+  bottom: calc(var(--nav-h) + var(--mini-h) + var(--s-5));
+}
