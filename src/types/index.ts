@@ -12,7 +12,8 @@ export type BookFormat = 'PDF' | 'EPUB' | 'TXT';
 /** ready = narração configurada · needs-narration = importado, falta configurar a voz */
 export type BookStatus = 'ready' | 'needs-narration';
 
-export type VoiceId = 'feminina' | 'masculina' | 'suave' | 'narrativa';
+/** Vozes neurais escolhidas pelo Bruno em 23/11/2026 (Kokoro e Piper, offline). */
+export type VoiceId = 'santa' | 'faber' | 'cadu';
 
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 export type Speed = (typeof SPEEDS)[number];

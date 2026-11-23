@@ -60,7 +60,7 @@ export function ProfileFoundation() {
           <span className={`tools__dot ${ptVoice ? '' : 'is-off'}`} />
           <div>
             <p className="t-label">
-              Voz do navegador {ptVoice ? (voices.natural ? '· qualidade natural' : '· qualidade básica') : speech ? 'sem voz em português' : 'indisponível'}
+              Voz do navegador (apoio) {ptVoice ? (voices.natural ? '· qualidade natural' : '· qualidade básica') : speech ? 'sem voz em português' : 'indisponível'}
             </p>
             <p className="t-caption c-2">
               {ptVoice

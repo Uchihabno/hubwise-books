@@ -12,6 +12,7 @@ Formato: decisão · motivo · consequência. Atualizado a cada incremento.
 | P4 | *Memórias Póstumas de Brás Cubas* no lugar de *O Pequeno Príncipe* | Os direitos do Pequeno Príncipe variam por país; priorizar domínio público |
 | P5 | 4 incrementos, cada um com revisão e aprovação antes do próximo | Entregas pequenas e validáveis |
 | P6 | Plataforma-alvo Android, mesmo com referências visuais em iOS | O app final é Android (Kotlin + Compose) |
+| P7 | Vozes do produto: **Santa** (Kokoro), **Faber** e **Cadu** (Piper) — vozes neurais abertas que rodam no aparelho, offline e sem custo por caractere (escolhidas pelo Bruno em 23/11/2026, ouvindo amostras) | As vozes do navegador soavam robóticas e variavam por aparelho; mantém a P3 (gratuito e local) com qualidade de narrador. Ponto aberto: as 3 são masculinas; nenhuma voz feminina aberta em pt-BR agradou |
 
 ## Técnica — Incremento 1
 
@@ -56,3 +57,14 @@ Itens menores ainda abertos (entram nos incrementos que usam essas telas): M2 pr
 | T25 | Vozes do aparelho ordenadas por qualidade: neurais/naturais ("Natural", "Online", "Neural", "Enhanced") e Google primeiro; sintetizadores antigos ("Desktop", "eSpeak", "compact") por último | O app usava a primeira voz da lista, muitas vezes a mais robótica | Escolha entre `tts.voices` por `quality` e `isNetworkConnectionRequired` |
 | T26 | Tom (pitch) sempre 1,0; os 4 perfis usam vozes **diferentes** do aparelho quando existem (feminina, masculina, 2ª feminina para "suave", melhor voz para "narrativa") e variam só o ritmo | Mudar o tom da mesma voz para imitar outra distorcia o som | `Voice` distinto por perfil |
 | T27 | Perfil mostra a melhor voz encontrada, a qualidade (natural/básica) e como obter vozes melhores; a prévia mostra qual voz tocou | Transparência: a qualidade depende do aparelho, não do app | Tela de configuração de voz |
+
+## Técnica — Vozes neurais na prévia (23/11/2026)
+
+| # | Decisão | Motivo | Equivalente no Android |
+|---|---|---|---|
+| T28 | Catálogo de vozes = Santa, Faber, Cadu (`data/voices.ts`); ids antigos salvos caem no padrão (Santa) pela validação | Escolha do PO (P7) | Mesmo catálogo |
+| T29 | Prévia toca amostra MP3 gravada com o próprio motor (`assets/voices`, ~35 kB cada, embutida no arquivo único); velocidade via `playbackRate` sem mudar o tom | O navegador não roda os modelos neurais de forma leve; a amostra garante que o protótipo soa como o app | Motor sherpa-onnx gerando a frase de exemplo na hora |
+| T30 | Amostras reproduzíveis por `scripts/gerar-amostras-voz.py` (Kokoro-onnx + Piper) | Trocar texto ou voz sem depender de ninguém | — |
+| T31 | Voz do navegador vira apoio (status no Perfil e leitura de texto livre), sempre a melhor do aparelho, sem distorção de tom e com dicionário de pronúncia da marca | Continua útil para textos que não têm amostra gravada | — |
+
+Licenças: Kokoro em Apache 2.0; Piper Faber e Cadu com dados de treino CC0. O modelo-base do Faber vem de outro conjunto de dados (Hi-Fi TTS); confirmar a licença dele antes de uso comercial.

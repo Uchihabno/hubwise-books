@@ -1,17 +1,16 @@
 /* Card de seleção de voz com botão de prévia.
    Selecionar (toque no card) e ouvir (botão) são ações separadas. */
 
-import { AudioLines, BookOpen, Feather, Mic, Play } from 'lucide-react';
+import { AudioLines, BookOpen, Mic, Play } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { VoiceId } from '../types';
 import type { VoiceOption } from '../data/voices';
 import './VoiceCard.css';
 
 const ICONS: Record<VoiceId, LucideIcon> = {
-  feminina: Mic,
-  masculina: AudioLines,
-  suave: Feather,
-  narrativa: BookOpen,
+  santa: BookOpen,
+  faber: AudioLines,
+  cadu: Mic,
 };
 
 interface Props {

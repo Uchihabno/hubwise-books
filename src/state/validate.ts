@@ -24,7 +24,7 @@ const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.includes(v as T);
 
-const VOICES: readonly VoiceId[] = ['feminina', 'masculina', 'suave', 'narrativa'];
+const VOICES: readonly VoiceId[] = ['santa', 'faber', 'cadu'];
 const MOTIFS: readonly CoverMotif[] = ['arcs', 'lines', 'sun', 'waves'];
 
 function toChapter(v: unknown): Chapter | null {

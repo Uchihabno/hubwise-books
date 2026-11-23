@@ -8,8 +8,6 @@
      gerado. No Android, este papel será do TextToSpeech do sistema.
    ============================================================= */
 
-import type { VoiceId } from '../types';
-
 export type PreviewMode = 'voice' | 'simulated';
 
 export interface PreviewHandle {
@@ -21,37 +19,12 @@ export interface PreviewHandle {
 }
 
 /*
- * Por que a voz soava mal (revisão de 23/11/2026):
- * 1. O app pegava a PRIMEIRA voz em português do aparelho — muitas
- *    vezes a mais antiga e robótica (ex.: "Microsoft Maria Desktop").
- * 2. Para imitar 4 vozes, mexia no tom (pitch 0,82 a 1,12) da MESMA
- *    voz. Isso distorce o som (efeito "voz de robô/esquilo").
- *
- * Agora: escolhemos a MELHOR voz disponível (as neurais/naturais
- * primeiro), usamos vozes diferentes quando o aparelho tem, e nunca
- * distorcemos o tom. Só o ritmo muda um pouco entre os perfis.
+ * Papel deste arquivo depois de 23/11/2026:
+ * as PRÉVIAS das vozes do produto tocam amostras gravadas
+ * (services/samplePlayer.ts). A voz do navegador fica como recurso
+ * de apoio — status no Perfil e leitura de textos livres no protótipo —
+ * sempre escolhendo a melhor voz do aparelho e sem distorcer o tom.
  */
-const PROFILES: Record<VoiceId, { rate: number }> = {
-  feminina: { rate: 1 },
-  masculina: { rate: 1 },
-  suave: { rate: 0.9 },
-  narrativa: { rate: 0.95 },
-};
-
-// Nomes das vozes em português mais comuns (Edge/Azure, Chrome/Google, Apple)
-const FEMALE_HINTS = ['female', 'google português do brasil', 'feminina', 'francisca', 'thalita', 'brenda', 'elza', 'giovanna', 'leila', 'leticia', 'letícia',
-  'manuela', 'yara', 'luciana', 'maria', 'vitoria', 'vitória', 'helena', 'joana', 'fernanda', 'camila', 'raquel', 'catarina'];
-const MALE_HINTS = ['male', 'masculina', 'antonio', 'antônio', 'donato', 'fabio', 'fábio', 'humberto', 'julio', 'júlio',
-  'nicolau', 'valerio', 'valério', 'daniel', 'felipe', 'ricardo', 'duarte', 'thiago'];
-
-const gender = (v: SpeechSynthesisVoice): 'female' | 'male' | 'unknown' => {
-  const n = v.name.toLowerCase();
-  // "female" contém "male": por isso checamos o feminino primeiro
-  if (FEMALE_HINTS.some((h) => n.includes(h))) return 'female';
-  if (MALE_HINTS.some((h) => n.includes(h))) return 'male';
-  return 'unknown';
-};
-
 /** Nota de qualidade: vozes neurais/naturais no topo, sintetizadores antigos no fim. */
 export function voiceScore(v: SpeechSynthesisVoice): number {
   const n = v.name.toLowerCase();
@@ -120,38 +93,9 @@ export function getDeviceVoiceInfo(): DeviceVoiceInfo {
 /** true quando o navegador tem ao menos uma voz em português */
 export const hasPortugueseVoice = (): boolean => getPortugueseVoices().length > 0;
 
-/**
- * Escolhe a voz do aparelho para cada perfil, tentando usar vozes
- * DIFERENTES para perfis diferentes. A lista já vem da melhor para a pior.
- */
-function pickVoice(voiceId: VoiceId): SpeechSynthesisVoice | null {
-  const voices = getPortugueseVoices();
-  if (!voices.length) return null;
-  const best = voices[0];
-  // Qualidade vem antes do gênero: uma voz do gênero pedido só é usada
-  // se não for muito pior que a melhor do aparelho. Senão, a melhor voz
-  // toca e a tela avisa que o aparelho não tem aquele tipo de voz boa.
-  const good = (v: SpeechSynthesisVoice) => voiceScore(v) >= voiceScore(best) - 40;
-  const of = (g: 'female' | 'male') => voices.filter((v) => gender(v) === g && good(v));
-  switch (voiceId) {
-    case 'feminina':
-      return of('female')[0] ?? best;
-    case 'masculina':
-      return of('male')[0] ?? best;
-    case 'suave': {
-      const f = of('female');
-      return f[1] ?? f[0] ?? best;
-    }
-    case 'narrativa':
-      return best;
-  }
-}
-
-/** true quando o perfil não achou uma voz boa do tipo pedido e usou outra */
-export function isFallbackVoice(voiceId: VoiceId): boolean {
-  if (voiceId !== 'masculina' && voiceId !== 'feminina') return false;
-  const v = pickVoice(voiceId);
-  return !v || gender(v) !== (voiceId === 'masculina' ? 'male' : 'female');
+/** Melhor voz em português do aparelho (a lista já vem ordenada). */
+function pickVoice(): SpeechSynthesisVoice | null {
+  return getPortugueseVoices()[0] ?? null;
 }
 
 /* Pronúncia: o motor em português lê palavras em inglês "à brasileira"
@@ -164,12 +108,8 @@ const PRONUNCIATION: Array<[RegExp, string]> = [
 ];
 export const toSpoken = (text: string): string => PRONUNCIATION.reduce((t, [re, say]) => t.replace(re, say), text);
 
-/** Nome da voz do aparelho que cada perfil vai usar (para mostrar na tela). */
-export function deviceVoiceFor(voiceId: VoiceId): string | null {
-  return isSpeechSupported() ? (pickVoice(voiceId)?.name ?? null) : null;
-}
 
-function simulate(ms: number): PreviewHandle {
+export function simulate(ms: number): PreviewHandle {
   let timer = 0;
   let finish: (m: PreviewMode) => void = () => {};
   const done = new Promise<PreviewMode>((resolve) => {
@@ -186,7 +126,7 @@ function simulate(ms: number): PreviewHandle {
   };
 }
 
-export function previewVoice(text: string, voiceId: VoiceId, speed = 1): PreviewHandle {
+export function speak(text: string, speed = 1): PreviewHandle {
   // tempo estimado de fala: usado pelo fallback e pelo "vigia"
   const estimatedMs = Math.min(7000, Math.max(2200, (text.length * 62) / speed));
   if (!isSpeechSupported()) return simulate(estimatedMs);
@@ -194,15 +134,14 @@ export function previewVoice(text: string, voiceId: VoiceId, speed = 1): Preview
   try {
     const synth = window.speechSynthesis;
     synth.cancel(); // só uma prévia por vez
-    const profile = PROFILES[voiceId];
     const utter = new SpeechSynthesisUtterance(toSpoken(text));
     utter.lang = 'pt-BR';
-    const voice = pickVoice(voiceId);
+    const voice = pickVoice();
     if (voice) {
       utter.voice = voice;
       utter.lang = voice.lang;
     }
-    utter.rate = Math.min(2, Math.max(0.5, profile.rate * speed));
+    utter.rate = Math.min(2, Math.max(0.5, speed));
     utter.pitch = 1; // nunca distorcer o tom: é o que deixava a voz "robótica"
 
     let settled = false;

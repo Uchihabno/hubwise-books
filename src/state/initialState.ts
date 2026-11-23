@@ -3,7 +3,7 @@ import type { AppState, Prefs } from '../types';
 
 export const DEFAULT_PREFS: Prefs = {
   theme: 'dark',
-  defaultVoice: 'narrativa',
+  defaultVoice: 'santa',
   defaultSpeed: 1,
   language: 'pt-BR',
   pauseBetweenChapters: true,

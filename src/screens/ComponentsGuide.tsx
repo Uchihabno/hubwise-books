@@ -22,7 +22,6 @@ import type { Category, Speed, VoiceId } from '../types';
 import { useNav } from '../navigation/NavProvider';
 import { useStore } from '../state/store';
 import { useVoicePreview } from '../hooks/useVoicePreview';
-import { isFallbackVoice } from '../services/speech';
 import './ComponentsGuide.css';
 
 function Block({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
@@ -57,7 +56,7 @@ export function ComponentsGuide() {
   const [pause, setPause] = useState(true);
   const [pos, setPos] = useState(150);
   const [speed, setSpeed] = useState<Speed>(1.25);
-  const [voice, setVoice] = useState<VoiceId>('narrativa');
+  const [voice, setVoice] = useState<VoiceId>('santa');
   const [miniPlaying, setMiniPlaying] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [dialog, setDialog] = useState(false);
@@ -170,9 +169,7 @@ export function ComponentsGuide() {
         <Block
           title="Velocidade e prévia de voz"
           note={
-            preview.supported
-              ? 'Demonstração com a voz do navegador. Nenhum arquivo de áudio é gerado.'
-              : 'Seu navegador não oferece voz: a prévia é só visual.'
+            'Amostras gravadas com as vozes do app. A velocidade escolhida vale na prévia.'
           }
         >
           <SpeedStepper value={speed} onChange={setSpeed} />
@@ -192,12 +189,8 @@ export function ComponentsGuide() {
             <p className="t-caption c-2">Última prévia foi simulada (sem som disponível).</p>
           )}
           {preview.lastMode !== 'simulated' && preview.lastVoiceName && (
-            <p className="t-caption c-2">Voz do aparelho usada: {preview.lastVoiceName}</p>
-          )}
-          {preview.lastVoiceId && isFallbackVoice(preview.lastVoiceId) && (
             <p className="t-caption c-2">
-              Este aparelho não tem uma voz {preview.lastVoiceId === 'masculina' ? 'masculina' : 'feminina'} de boa
-              qualidade em português, então tocamos a melhor voz disponível.
+              Prévia gravada com o motor {preview.lastVoiceName}, o mesmo que vai rodar offline no app.
             </p>
           )}
         </Block>

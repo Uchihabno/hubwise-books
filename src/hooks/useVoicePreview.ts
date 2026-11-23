@@ -4,8 +4,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { VoiceId } from '../types';
 import { voiceById } from '../data/voices';
-import { isSpeechSupported, previewVoice } from '../services/speech';
 import type { PreviewHandle, PreviewMode } from '../services/speech';
+import { playSample } from '../services/samplePlayer';
 
 export function useVoicePreview() {
   const [playingId, setPlayingId] = useState<VoiceId | null>(null);
@@ -24,7 +24,8 @@ export function useVoicePreview() {
     (voiceId: VoiceId, speed = 1) => {
       if (playingId === voiceId) return stop();
       handle.current?.cancel();
-      const h = previewVoice(voiceById(voiceId).sample, voiceId, speed);
+      const v = voiceById(voiceId);
+      const h = playSample(v.sampleUrl, speed, v.engine);
       handle.current = h;
       setPlayingId(voiceId);
       setLastVoiceName(h.voiceName);
@@ -42,5 +43,5 @@ export function useVoicePreview() {
   // Sai da tela → para o som
   useEffect(() => () => handle.current?.cancel(), []);
 
-  return { playingId, toggle, stop, lastMode, lastVoiceName, lastVoiceId, supported: isSpeechSupported() };
+  return { playingId, toggle, stop, lastMode, lastVoiceName, lastVoiceId };
 }
