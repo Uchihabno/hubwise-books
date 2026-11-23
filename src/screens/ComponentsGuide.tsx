@@ -22,6 +22,7 @@ import type { Category, Speed, VoiceId } from '../types';
 import { useNav } from '../navigation/NavProvider';
 import { useStore } from '../state/store';
 import { useVoicePreview } from '../hooks/useVoicePreview';
+import { isFallbackVoice } from '../services/speech';
 import './ComponentsGuide.css';
 
 function Block({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
@@ -192,6 +193,12 @@ export function ComponentsGuide() {
           )}
           {preview.lastMode !== 'simulated' && preview.lastVoiceName && (
             <p className="t-caption c-2">Voz do aparelho usada: {preview.lastVoiceName}</p>
+          )}
+          {preview.lastVoiceId && isFallbackVoice(preview.lastVoiceId) && (
+            <p className="t-caption c-2">
+              Este aparelho não tem uma voz {preview.lastVoiceId === 'masculina' ? 'masculina' : 'feminina'} de boa
+              qualidade em português, então tocamos a melhor voz disponível.
+            </p>
           )}
         </Block>
 

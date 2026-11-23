@@ -11,6 +11,7 @@ export function useVoicePreview() {
   const [playingId, setPlayingId] = useState<VoiceId | null>(null);
   const [lastMode, setLastMode] = useState<PreviewMode | null>(null);
   const [lastVoiceName, setLastVoiceName] = useState<string | null>(null);
+  const [lastVoiceId, setLastVoiceId] = useState<VoiceId | null>(null);
   const handle = useRef<PreviewHandle | null>(null);
 
   const stop = useCallback(() => {
@@ -27,6 +28,7 @@ export function useVoicePreview() {
       handle.current = h;
       setPlayingId(voiceId);
       setLastVoiceName(h.voiceName);
+      setLastVoiceId(voiceId);
       h.done.then((mode) => {
         if (handle.current !== h) return; // outra prévia já começou
         handle.current = null;
@@ -40,5 +42,5 @@ export function useVoicePreview() {
   // Sai da tela → para o som
   useEffect(() => () => handle.current?.cancel(), []);
 
-  return { playingId, toggle, stop, lastMode, lastVoiceName, supported: isSpeechSupported() };
+  return { playingId, toggle, stop, lastMode, lastVoiceName, lastVoiceId, supported: isSpeechSupported() };
 }
