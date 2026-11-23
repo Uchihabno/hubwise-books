@@ -11,8 +11,8 @@
    por isso o diálogo é nosso.
    ============================================================= */
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { PointerEvent, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import { CircleAlert, CircleCheck, Info } from 'lucide-react';
 import { useNav } from '../navigation/NavProvider';
 import { OverlayPortal } from './OverlayRoot';
@@ -50,11 +50,34 @@ function useOverlayLifecycle(open: boolean, onClose: () => void) {
     return () => window.clearTimeout(t);
   }, [closing]);
 
-  // Enquanto aberto, o "voltar" fecha este overlay primeiro
+  // Enquanto aberto, o "voltar" fecha este overlay primeiro.
+  // 1.1 (I2): registramos UMA vez por abertura. Guardamos a função de
+  // fechar numa ref, então um redesenho da tela não muda a ordem da
+  // fila — o overlay aberto por último continua sendo o primeiro a fechar.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
   useEffect(() => {
     if (!open) return;
-    return registerOverlay(onClose);
-  }, [open, onClose, registerOverlay]);
+    return registerOverlay(() => closeRef.current());
+  }, [open, registerOverlay]);
+
+  // 1.1 (I1): enquanto houver overlay aberto, a tela de trás fica
+  // "inerte" — não recebe foco nem toque (leitores de tela também a ignoram).
+  useEffect(() => {
+    if (!open) return;
+    const behind = document.querySelector<HTMLElement>('.screen__content');
+    if (!behind) return;
+    const count = Number(behind.dataset.overlays ?? 0) + 1;
+    behind.dataset.overlays = String(count);
+    behind.inert = true;
+    return () => {
+      const left = Number(behind.dataset.overlays ?? 1) - 1;
+      behind.dataset.overlays = String(left);
+      if (left <= 0) behind.inert = false;
+    };
+  }, [open]);
 
   // Foco: entra no painel ao abrir, volta ao botão de origem ao fechar
   useEffect(() => {
@@ -67,7 +90,31 @@ function useOverlayLifecycle(open: boolean, onClose: () => void) {
     };
   }, [open]);
 
-  return { mounted, closing, panelRef };
+  return { mounted, closing, panelRef, trapFocus };
+}
+
+/** 1.1 (I1): Tab e Shift+Tab circulam só dentro do painel. */
+function trapFocus(e: KeyboardEvent<HTMLDivElement>) {
+  if (e.key !== 'Tab') return;
+  const items = Array.from(
+    e.currentTarget.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  );
+  if (items.length === 0) {
+    e.preventDefault();
+    return;
+  }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey && (active === first || active === e.currentTarget)) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && active === last) {
+    e.preventDefault();
+    first.focus();
+  }
 }
 
 /* ---------------- BottomSheet ---------------- */
@@ -81,7 +128,7 @@ interface SheetProps {
 }
 
 export function BottomSheet({ open, onClose, title, description, children, footer }: SheetProps) {
-  const { mounted, closing, panelRef } = useOverlayLifecycle(open, onClose);
+  const { mounted, closing, panelRef, trapFocus } = useOverlayLifecycle(open, onClose);
   const [dragY, setDragY] = useState(0);
   const startY = useRef<number | null>(null);
 
@@ -111,6 +158,7 @@ export function BottomSheet({ open, onClose, title, description, children, foote
           aria-modal="true"
           aria-label={title}
           tabIndex={-1}
+          onKeyDown={trapFocus}
           style={dragY ? { transform: `translateY(${dragY}px)`, transition: 'none' } : undefined}
         >
           <div
@@ -157,7 +205,10 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmProps) {
-  const { mounted, closing, panelRef } = useOverlayLifecycle(open, onCancel);
+  const { mounted, closing, panelRef, trapFocus } = useOverlayLifecycle(open, onCancel);
+  // 1.1 (M7): ids únicos, para dois diálogos montados não se confundirem
+  const titleId = useId();
+  const msgId = useId();
   if (!mounted) return null;
   return (
     <OverlayPortal>
@@ -168,14 +219,15 @@ export function ConfirmDialog({
           className="dialog"
           role="alertdialog"
           aria-modal="true"
-          aria-labelledby="dialog-title"
-          aria-describedby="dialog-msg"
+          aria-labelledby={titleId}
+          aria-describedby={msgId}
           tabIndex={-1}
+          onKeyDown={trapFocus}
         >
-          <h2 id="dialog-title" className="t-headline">
+          <h2 id={titleId} className="t-headline">
             {title}
           </h2>
-          <p id="dialog-msg" className="t-body c-2">
+          <p id={msgId} className="t-body c-2">
             {message}
           </p>
           <div className="dialog__actions">
@@ -213,6 +265,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  // 1.1 (UX): ao mudar de tela, o aviso antigo some. Um aviso criado
+  // junto com a navegação (menos de 300 ms antes) continua visível.
+  const { tab, stack } = useNav();
+  useEffect(() => {
+    setToast((t) => (t && Date.now() - t.id > 300 ? null : t));
+  }, [tab, stack.length]);
 
   const Icon = toast?.tone === 'success' ? CircleCheck : toast?.tone === 'error' ? CircleAlert : Info;
   return (

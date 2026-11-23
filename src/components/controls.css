@@ -59,7 +59,7 @@
   padding: 0 var(--s-3);
 }
 .btn--danger {
-  background: var(--error);
+  background: var(--error-fill);
   color: #fff;
 }
 
@@ -208,4 +208,26 @@
 .segmented__item.is-active {
   background: var(--surface-3);
   color: var(--text);
+}
+
+/* ---------- 1.1 (I5): área de toque mínima de 44 px ----------
+   O visual continua compacto; uma camada invisível (::before)
+   aumenta a área que recebe o toque. No Android, isso é o
+   Modifier.minimumInteractiveComponentSize(), que já vem no Material 3. */
+.btn--sm,
+.chip {
+  position: relative;
+}
+.btn--sm::before,
+.chip::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--touch);
+  transform: translateY(-50%);
+}
+.segmented__item {
+  min-height: var(--touch);
 }

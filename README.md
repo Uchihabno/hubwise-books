@@ -4,7 +4,7 @@
 
 Protótipo navegável do app Android **HubWise Books**, feito em React + TypeScript para validar a experiência antes da versão nativa em Kotlin + Jetpack Compose.
 
-**Status:** Incremento 1 — Fundação (concluído, aguardando validação)
+**Status:** Incremento 1.1 — Fundação revisada (correções da revisão aplicadas; aguardando aprovação do Incremento 2)
 
 ## Como rodar no seu computador
 

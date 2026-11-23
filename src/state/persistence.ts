@@ -17,9 +17,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { AppState } from '../types';
 import type { PersistPolicy } from './actions';
-import { DEFAULT_PREFS } from './initialState';
+import { toBooks, toPrefs } from './validate';
 
-const STORAGE_KEY = 'hwb:v1';
+export const STORAGE_KEY = 'hwb:v1';
 const DEBOUNCE_MS = 700;
 
 export interface SafeStorage {
@@ -70,27 +70,45 @@ export function serialize(state: AppState): string {
   return JSON.stringify(toSave);
 }
 
-/** Lê com validação: dado corrompido ou de outra versão é descartado. */
+/**
+ * Lê com validação (Incremento 1.1 — B1).
+ * - JSON quebrado ou versão desconhecida → null (app começa do zero).
+ * - Versão conhecida → cada parte é conferida em validate.ts; o que
+ *   estiver errado é descartado ou volta ao padrão, sem derrubar o app.
+ */
 export function deserialize(raw: string | null): AppState | null {
   if (!raw) return null;
+  let data: unknown;
   try {
-    const data = JSON.parse(raw) as Partial<AppState>;
-    if (data.version !== 1 || !Array.isArray(data.books) || typeof data.onboardingDone !== 'boolean') return null;
-    return {
-      version: 1,
-      onboardingDone: data.onboardingDone,
-      books: data.books,
-      prefs: { ...DEFAULT_PREFS, ...data.prefs }, // novas preferências ganham valor padrão
-      player: {
-        bookId: data.player?.bookId ?? null,
-        isPlaying: false,
-        sleepTimer: { mode: 'off', remainingSec: 0 },
-      },
-      stats: { listenedSec: data.stats?.listenedSec ?? 0 },
-    };
+    data = JSON.parse(raw);
   } catch {
     return null;
   }
+  if (typeof data !== 'object' || data === null) return null;
+  const d = data as Record<string, unknown>;
+
+  // Ponto de migração: quando o formato mudar para a versão 2,
+  // um "case 1" converterá o dado antigo em vez de descartá-lo.
+  switch (d.version) {
+    case 1:
+      break;
+    default:
+      return null;
+  }
+
+  const books = toBooks(d.books);
+  const player = (typeof d.player === 'object' && d.player !== null ? d.player : {}) as Record<string, unknown>;
+  const stats = (typeof d.stats === 'object' && d.stats !== null ? d.stats : {}) as Record<string, unknown>;
+  const bookId = typeof player.bookId === 'string' && books.some((b) => b.id === player.bookId) ? player.bookId : null;
+
+  return {
+    version: 1,
+    onboardingDone: d.onboardingDone === true,
+    books,
+    prefs: toPrefs(d.prefs),
+    player: { bookId, isPlaying: false, sleepTimer: { mode: 'off', remainingSec: 0 } },
+    stats: { listenedSec: typeof stats.listenedSec === 'number' && stats.listenedSec >= 0 ? stats.listenedSec : 0 },
+  };
 }
 
 /**

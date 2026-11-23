@@ -75,11 +75,12 @@
 .dots {
   display: flex;
   justify-content: center;
-  gap: 2px;
+  gap: 0;
 }
+/* 1.1 (I5): cada ponto recebe toque numa área de 44×44 */
 .dots__dot {
-  width: 28px;
-  height: 24px;
+  width: var(--touch);
+  height: var(--touch);
   display: grid;
   place-items: center;
 }

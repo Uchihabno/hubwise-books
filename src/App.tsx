@@ -8,6 +8,7 @@
 import { useCallback, useState } from 'react';
 import { Headphones, House, LibraryBig } from 'lucide-react';
 import { StoreProvider, useStore } from './state/store';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { NavProvider, ROUTES_WITH_NAV, useNav } from './navigation/NavProvider';
 import type { Route, TabId } from './navigation/NavProvider';
 import { PhoneFrame } from './components/PhoneFrame';
@@ -130,8 +131,10 @@ function Root() {
 
 export default function App() {
   return (
-    <StoreProvider>
-      <Root />
-    </StoreProvider>
+    <ErrorBoundary>
+      <StoreProvider>
+        <Root />
+      </StoreProvider>
+    </ErrorBoundary>
   );
 }

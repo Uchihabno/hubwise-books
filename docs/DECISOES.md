@@ -31,3 +31,20 @@ Formato: decisão · motivo · consequência. Atualizado a cada incremento.
 | T12 | Montserrat embutida no arquivo (não carregada do Google Fonts) | Funciona offline e sem depender de rede | res/font |
 | T13 | Acessibilidade: alvos ≥ 44 px, foco visível, `role`/`aria` em sliders, switches e diálogos, respeito a "reduzir movimento" | Requisito de qualidade do briefing | contentDescription, semantics |
 | T14 | Telas das abas ainda não construídas mostram o que vem e em qual incremento, sem botões sem ação | Briefing proíbe botões decorativos | — |
+
+## Técnica — Incremento 1.1 (correções da revisão de 23/11/2026)
+
+| # | Decisão | Motivo | Equivalente no Android |
+|---|---|---|---|
+| T15 | Dado salvo validado **campo a campo** (`state/validate.ts`): livro inválido é descartado, preferência inválida volta ao padrão, posição fora do livro volta ao início | Achado B1: dado com conteúdo errado deixava a tela branca ou sem cores | Conversores e migrações do Room |
+| T16 | `switch (version)` em `deserialize` como ponto de migração | Quando o formato mudar para v2, o dado antigo será convertido em vez de descartado | `Migration(1, 2)` do Room |
+| T17 | Rede de segurança na raiz (`ErrorBoundary`) com "Tentar de novo" e "Restaurar dados"; cores fixas | Nenhum erro de tela vira página em branco; funciona mesmo com tema quebrado | Estado de erro no ViewModel |
+| T18 | Overlays prendem o foco (Tab circula no painel) e deixam a tela de trás `inert` | Achado I1: teclado e leitor de tela vazavam para trás do diálogo | `Dialog` do Compose já faz isso |
+| T19 | Overlay registrado no "voltar" uma vez por abertura (função de fechar guardada em ref) | Achado I2: redesenho mudava a ordem e o voltar podia fechar o overlay errado | `BackHandler` aninhado |
+| T20 | Moldura e tela cheia com a mesma estrutura; moldura só com mouse, largura > 520 e altura > 560 | Achado I3: girar o celular reiniciava navegação e onboarding | Mudança de configuração preservada pelo ViewModel |
+| T21 | `--error-fill` (#C93C3C / #C73A3A) em botões de perigo; `--text-3` #8F98AB; etiqueta de incremento em `--accent` | Achado I4: três contrastes abaixo de 4,5:1 | `ColorScheme.error` / `errorContainer` |
+| T22 | Área de toque mínima de 44 px por camada invisível (`::before`), sem mudar o visual | Achado I5 | `minimumInteractiveComponentSize()` |
+| T23 | Aviso (toast) some ao trocar de tela, salvo se criado junto com a navegação (< 300 ms) | Aviso antigo cobria a tela nova | `SnackbarHostState` por tela |
+| T24 | "Voltar" invisível no 1º slide do onboarding (ocupa o lugar) e foco levado ao "Começar agora" no último | Tela mais limpa; foco não se perde | — |
+
+Itens menores ainda abertos (entram nos incrementos que usam essas telas): M2 prévia sem motor de voz termina rápido, M3 status de voz não reage a `voiceschanged`, M4 falha de gravação por cota sem aviso, M8 key da tela de detalhes, M9 duas abas sem sincronizar, M10 voltar físico do navegador sai da página.

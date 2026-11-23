@@ -5,7 +5,7 @@
    (No Android, o equivalente são os @Preview do Compose.)
    ============================================================= */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { BookOpen, Heart, LibraryBig, Plus, SearchX, Trash2, Upload } from 'lucide-react';
 import { Button, Chip, IconButton, SegmentedControl, Toggle } from '../components/controls';
@@ -16,6 +16,7 @@ import { Cover } from '../components/Cover';
 import { MiniPlayer } from '../components/MiniPlayer';
 import { VoiceCard } from '../components/VoiceCard';
 import { VOICES } from '../data/voices';
+import { DEMO_BOOKS } from '../data/demoBooks';
 import { CATEGORIES } from '../types';
 import type { Category, Speed, VoiceId } from '../types';
 import { useNav } from '../navigation/NavProvider';
@@ -60,8 +61,12 @@ export function ComponentsGuide() {
   const [sheet, setSheet] = useState(false);
   const [dialog, setDialog] = useState(false);
   const [loading, setLoading] = useState(false);
+  const loadingTimer = useRef<number | undefined>(undefined);
+  // Saiu do guia antes de terminar? Cancela o "carregando" para o aviso não aparecer em outra tela.
+  useEffect(() => () => window.clearTimeout(loadingTimer.current), []);
 
-  const demo = state.books[0];
+  // A vitrine usa o 1º livro da biblioteca; se ela estiver vazia, um livro de exemplo.
+  const demo = state.books[0] ?? DEMO_BOOKS[0];
 
   return (
     <div className="screen-scroll enter-push">
@@ -99,7 +104,7 @@ export function ComponentsGuide() {
               loading={loading}
               onClick={() => {
                 setLoading(true);
-                window.setTimeout(() => {
+                loadingTimer.current = window.setTimeout(() => {
                   setLoading(false);
                   toast('Ação concluída', 'success');
                 }, 1200);
@@ -108,14 +113,20 @@ export function ComponentsGuide() {
               Adicionar livro
             </Button>
             <div className="guide-row">
-              <Button variant="secondary">Secundário</Button>
-              <Button variant="tonal" icon={Plus}>
+              <Button variant="secondary" onClick={() => toast('Botão secundário tocado')}>
+                Secundário
+              </Button>
+              <Button variant="tonal" icon={Plus} onClick={() => toast('Botão tonal tocado')}>
                 Tonal
               </Button>
-              <Button variant="ghost">Texto</Button>
+              <Button variant="ghost" onClick={() => toast('Botão de texto tocado')}>
+                Texto
+              </Button>
             </div>
             <div className="guide-row">
-              <Button size="sm">Pequeno</Button>
+              <Button size="sm" onClick={() => toast('Botão pequeno tocado')}>
+                Pequeno
+              </Button>
               <Button size="sm" disabled>
                 Desativado
               </Button>
@@ -182,6 +193,7 @@ export function ComponentsGuide() {
         </Block>
 
         <Block title="Capas" note="Geradas por código. Toque no coração: o favorito fica salvo.">
+          {state.books.length === 0 && <p className="t-caption c-2">A biblioteca está vazia.</p>}
           <div className="covers-row">
             {state.books.map((b) => (
               <div key={b.id} className="cover-demo">
@@ -204,7 +216,7 @@ export function ComponentsGuide() {
           <MiniPlayer
             title={demo.title}
             author={demo.author}
-            chapter={demo.chapters[demo.position.chapterIndex].title}
+            chapter={demo.chapters[demo.position.chapterIndex]?.title ?? ''}
             art={demo.cover}
             progress={0.38}
             playing={miniPlaying}

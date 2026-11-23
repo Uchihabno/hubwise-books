@@ -75,12 +75,13 @@
   /* Texto */
   --text: #ffffff;
   --text-2: #a5adbd; /* 8,1:1 sobre o fundo */
-  --text-3: #7c8598; /* 4,9:1 — mínimo usado para texto */
+  --text-3: #8f98ab; /* 1.1 (I4): 5,5:1 sobre surface e 4,8:1 sobre surface-2 */
 
   /* Estados */
   --success: #36c98f;
   --success-soft: rgba(54, 201, 143, 0.14);
   --error: #ef6262;
+  --error-fill: #c93c3c; /* 1.1 (I4): fundo de botão com texto branco, 5,0:1 */
   --error-soft: rgba(239, 98, 98, 0.14);
   --warning: #f2b95c;
 
@@ -114,6 +115,7 @@
   --success: #1f9e6c;
   --success-soft: rgba(31, 158, 108, 0.12);
   --error: #d84444;
+  --error-fill: #c73a3a; /* 1.1 (I4): 5,1:1 com texto branco */
   --error-soft: rgba(216, 68, 68, 0.1);
   --warning: #b9781a;
 

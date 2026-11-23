@@ -81,3 +81,8 @@
   gap: var(--s-2);
   margin-top: var(--s-3);
 }
+
+/* 1.1 (I4): etiqueta em --accent (7,2:1 no escuro) em vez de --primary (4,4:1) */
+.soon__tag {
+  color: var(--accent);
+}

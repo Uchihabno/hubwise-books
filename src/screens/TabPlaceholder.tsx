@@ -30,7 +30,7 @@ export function TabPlaceholder({ title, icon: Icon, increment, upcoming, childre
               <Icon size={22} />
             </span>
             <div>
-              <p className="t-caption c-primary soon__tag">Incremento {increment}</p>
+              <p className="t-caption soon__tag">Incremento {increment}</p>
               <h2 className="t-headline">Esta tela está a caminho</h2>
             </div>
           </div>

@@ -20,7 +20,10 @@ const BEZEL = 10;
 
 function useFrameLayout() {
   const read = () => {
-    const framed = window.innerWidth > 520;
+    // Moldura só em telas grandes de computador: largas, altas o bastante
+    // e com mouse. Celular (dedo) usa tela cheia em pé ou deitado.
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const framed = !coarse && window.innerWidth > 520 && window.innerHeight > 560;
     const scale = framed ? Math.min(1, (window.innerHeight - 72) / (DEVICE_H + BEZEL * 2)) : 1;
     return { framed, scale: Math.max(0.6, scale) };
   };
@@ -74,18 +77,20 @@ export function PhoneFrame({ theme, caption, children }: Props) {
     </div>
   );
 
-  if (!framed) return <div className="stage stage--full">{screen}</div>;
-
+  // 1.1 (I3): a estrutura é SEMPRE a mesma (palco > medida > aparelho > tela).
+  // Só classes e estilos mudam entre "com moldura" e "tela cheia". Assim,
+  // girar o celular ou redimensionar a janela não desmonta o app — a
+  // navegação, o onboarding e os overlays continuam onde estavam.
   const outerW = (DEVICE_W + BEZEL * 2) * scale;
   const outerH = (DEVICE_H + BEZEL * 2) * scale;
   return (
-    <div className="stage">
-      <div style={{ width: outerW, height: outerH }}>
-        <div className="device" style={{ transform: `scale(${scale})` }}>
+    <div className={framed ? 'stage' : 'stage stage--full'}>
+      <div className="stage__sizer" style={framed ? { width: outerW, height: outerH } : undefined}>
+        <div className={framed ? 'device' : 'device device--none'} style={framed ? { transform: `scale(${scale})` } : undefined}>
           {screen}
         </div>
       </div>
-      {caption && <p className="stage__caption">{caption}</p>}
+      {framed && caption && <p className="stage__caption">{caption}</p>}
     </div>
   );
 }

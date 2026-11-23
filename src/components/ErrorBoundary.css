@@ -1,0 +1,47 @@
+/* Cores fixas de propósito: esta tela precisa funcionar mesmo
+   que o tema salvo esteja quebrado (é justamente quando aparece). */
+.crash {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #101522;
+  color: #ffffff;
+  font-family: 'Montserrat', system-ui, sans-serif;
+}
+.crash__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(360px, 100%);
+}
+.crash__title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+.crash__text {
+  margin: 0 0 8px;
+  color: #a5adbd;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.crash__btn {
+  min-height: 48px;
+  border: 1px solid #3a4256;
+  border-radius: 999px;
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.crash__btn--primary {
+  border-color: #5f60e8;
+  background: #5f60e8;
+}
+.crash__btn:focus-visible {
+  outline: 3px solid #a5a5ff;
+  outline-offset: 2px;
+}

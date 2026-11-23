@@ -173,3 +173,8 @@ svg.lucide {
   min-height: 0;
   position: relative;
 }
+
+/* 1.1 (UX): esconde sem tirar do layout */
+.is-invisible {
+  visibility: hidden;
+}

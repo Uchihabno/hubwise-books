@@ -19,7 +19,7 @@
 /* ---------------- ProgressSlider ---------------- */
 .pslider__track {
   position: relative;
-  height: 32px;
+  height: var(--touch); /* 1.1 (I5): era 32px */
   display: flex;
   align-items: center;
   cursor: pointer;
