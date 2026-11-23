@@ -8,7 +8,8 @@ import { Moon, RotateCcw, UserRound } from 'lucide-react';
 import { Button, Toggle } from '../components/controls';
 import { ConfirmDialog, useToast } from '../components/overlays';
 import { useStore } from '../state/store';
-import { hasPortugueseVoice, isSpeechSupported } from '../services/speech';
+import { isSpeechSupported } from '../services/speech';
+import { useDeviceVoices } from '../hooks/useDeviceVoices';
 import { TabPlaceholder } from './TabPlaceholder';
 
 export function ProfileFoundation() {
@@ -16,7 +17,8 @@ export function ProfileFoundation() {
   const toast = useToast();
   const [confirmReset, setConfirmReset] = useState(false);
   const speech = isSpeechSupported();
-  const ptVoice = speech && hasPortugueseVoice();
+  const voices = useDeviceVoices(); // 1.1 (M3): atualiza quando as vozes chegam
+  const ptVoice = speech && voices.count > 0;
 
   return (
     <TabPlaceholder
@@ -58,13 +60,19 @@ export function ProfileFoundation() {
           <span className={`tools__dot ${ptVoice ? '' : 'is-off'}`} />
           <div>
             <p className="t-label">
-              Voz do navegador {ptVoice ? 'disponível' : speech ? 'sem voz em português' : 'indisponível'}
+              Voz do navegador {ptVoice ? (voices.natural ? '· qualidade natural' : '· qualidade básica') : speech ? 'sem voz em português' : 'indisponível'}
             </p>
             <p className="t-caption c-2">
               {ptVoice
-                ? 'As prévias tocam com a voz do seu navegador (demonstração).'
+                ? `Melhor voz encontrada: ${voices.bestName} (${voices.count} em português).`
                 : 'As prévias serão visuais, sem som. Nada quebra.'}
             </p>
+            {ptVoice && !voices.natural && (
+              <p className="t-caption c-2">
+                Para vozes mais humanas: no computador, abra no Microsoft Edge; no Android, em Configurações › Texto
+                para fala, use os Serviços de fala do Google e baixe a voz em português.
+              </p>
+            )}
           </div>
         </div>
         <div className="tools__buttons">

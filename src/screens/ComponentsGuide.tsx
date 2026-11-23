@@ -190,6 +190,9 @@ export function ComponentsGuide() {
           {preview.lastMode === 'simulated' && (
             <p className="t-caption c-2">Última prévia foi simulada (sem som disponível).</p>
           )}
+          {preview.lastMode !== 'simulated' && preview.lastVoiceName && (
+            <p className="t-caption c-2">Voz do aparelho usada: {preview.lastVoiceName}</p>
+          )}
         </Block>
 
         <Block title="Capas" note="Geradas por código. Toque no coração: o favorito fica salvo.">

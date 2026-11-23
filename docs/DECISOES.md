@@ -48,3 +48,11 @@ Formato: decisão · motivo · consequência. Atualizado a cada incremento.
 | T24 | "Voltar" invisível no 1º slide do onboarding (ocupa o lugar) e foco levado ao "Começar agora" no último | Tela mais limpa; foco não se perde | — |
 
 Itens menores ainda abertos (entram nos incrementos que usam essas telas): M2 prévia sem motor de voz termina rápido, M3 status de voz não reage a `voiceschanged`, M4 falha de gravação por cota sem aviso, M8 key da tela de detalhes, M9 duas abas sem sincronizar, M10 voltar físico do navegador sai da página.
+
+## Técnica — Voz da prévia (23/11/2026, após teste do Bruno)
+
+| # | Decisão | Motivo | Equivalente no Android |
+|---|---|---|---|
+| T25 | Vozes do aparelho ordenadas por qualidade: neurais/naturais ("Natural", "Online", "Neural", "Enhanced") e Google primeiro; sintetizadores antigos ("Desktop", "eSpeak", "compact") por último | O app usava a primeira voz da lista, muitas vezes a mais robótica | Escolha entre `tts.voices` por `quality` e `isNetworkConnectionRequired` |
+| T26 | Tom (pitch) sempre 1,0; os 4 perfis usam vozes **diferentes** do aparelho quando existem (feminina, masculina, 2ª feminina para "suave", melhor voz para "narrativa") e variam só o ritmo | Mudar o tom da mesma voz para imitar outra distorcia o som | `Voice` distinto por perfil |
+| T27 | Perfil mostra a melhor voz encontrada, a qualidade (natural/básica) e como obter vozes melhores; a prévia mostra qual voz tocou | Transparência: a qualidade depende do aparelho, não do app | Tela de configuração de voz |

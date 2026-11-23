@@ -10,6 +10,7 @@ import type { PreviewHandle, PreviewMode } from '../services/speech';
 export function useVoicePreview() {
   const [playingId, setPlayingId] = useState<VoiceId | null>(null);
   const [lastMode, setLastMode] = useState<PreviewMode | null>(null);
+  const [lastVoiceName, setLastVoiceName] = useState<string | null>(null);
   const handle = useRef<PreviewHandle | null>(null);
 
   const stop = useCallback(() => {
@@ -25,6 +26,7 @@ export function useVoicePreview() {
       const h = previewVoice(voiceById(voiceId).sample, voiceId, speed);
       handle.current = h;
       setPlayingId(voiceId);
+      setLastVoiceName(h.voiceName);
       h.done.then((mode) => {
         if (handle.current !== h) return; // outra prévia já começou
         handle.current = null;
@@ -38,5 +40,5 @@ export function useVoicePreview() {
   // Sai da tela → para o som
   useEffect(() => () => handle.current?.cancel(), []);
 
-  return { playingId, toggle, stop, lastMode, supported: isSpeechSupported() };
+  return { playingId, toggle, stop, lastMode, lastVoiceName, supported: isSpeechSupported() };
 }
