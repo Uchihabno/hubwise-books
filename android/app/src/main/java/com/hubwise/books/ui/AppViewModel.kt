@@ -22,6 +22,12 @@ import com.hubwise.books.domain.continueListening
 import com.hubwise.books.domain.loadedForListening
 import com.hubwise.books.domain.restarted
 import com.hubwise.books.domain.toBook
+import android.net.Uri
+import androidx.work.WorkInfo
+import com.hubwise.books.importer.ImportStarter
+import java.util.UUID
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -41,6 +47,8 @@ class AppViewModel(
     private val bookRepo: BookRepository,
     /** relógio injetável: os testes usam uma hora fixa */
     private val now: () -> Long = System::currentTimeMillis,
+    /** importação de arquivos (A3); null nos testes que não importam */
+    private val importer: ImportStarter? = null,
 ) : ViewModel() {
 
     /** null enquanto as preferências ainda estão sendo lidas (a splash do sistema espera) */
@@ -96,6 +104,25 @@ class AppViewModel(
 
     fun setLibraryFilter(f: LibraryFilter) {
         viewModelScope.launch { prefsRepo.setLibraryFilter(f) }
+    }
+
+    // ---- Importação (A3) ----
+
+    val importMimeTypes: Array<String> get() = importer?.mimeTypes ?: arrayOf("*/*")
+
+    /** Copia o arquivo escolhido e agenda a importação; onStarted recebe o id da tarefa. */
+    fun startImport(uri: Uri, onStarted: (UUID) -> Unit) {
+        val imp = importer ?: return
+        viewModelScope.launch {
+            val id = runCatching { imp.start(uri) }.getOrNull()
+            if (id == null) notify("Não foi possível abrir o arquivo escolhido.") else onStarted(id)
+        }
+    }
+
+    fun observeImport(id: UUID): Flow<WorkInfo?> = importer?.observe(id) ?: flowOf(null)
+
+    fun cancelImport(id: UUID) {
+        importer?.cancel(id)
     }
 
     // ---- Ações sobre livros ----
@@ -163,7 +190,7 @@ class AppViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as HubWiseApp).container
-                AppViewModel(container.prefsRepository, container.bookRepository)
+                AppViewModel(container.prefsRepository, container.bookRepository, importer = container.importStarter)
             }
         }
     }

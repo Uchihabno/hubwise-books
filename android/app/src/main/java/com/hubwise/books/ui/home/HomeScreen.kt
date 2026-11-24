@@ -72,6 +72,7 @@ fun HomeScreen(
     onOpenDetails: (String) -> Unit,
     onOpenLibrary: () -> Unit,
     onListened: () -> Unit,
+    onImport: () -> Unit,
 ) {
     val c = HubWiseTheme.colors
     val books by vm.books.collectAsStateWithLifecycle()
@@ -172,7 +173,7 @@ fun HomeScreen(
             Spacer(Modifier.height(12.dp))
             AppButton(
                 "Importar livro",
-                { vm.notify("A importação de PDF, EPUB e TXT chega no incremento A3.") },
+                onImport,
                 Modifier.fillMaxWidth(),
                 icon = AppIcons.BookPlus,
             )

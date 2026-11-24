@@ -6,6 +6,7 @@ import com.hubwise.books.data.local.toDomain
 import com.hubwise.books.data.local.toEntity
 import com.hubwise.books.domain.Book
 import android.database.sqlite.SQLiteConstraintException
+import com.hubwise.books.importer.TextStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -14,7 +15,12 @@ import kotlinx.coroutines.flow.map
  * Os ViewModels não sabem que existe Room; só pedem livros aqui.
  * Assim, trocar o banco ou testar com dados falsos não mexe nas telas.
  */
-class BookRepository(private val dao: BookDao, private val prefs: PrefsRepository) {
+class BookRepository(
+    private val dao: BookDao,
+    private val prefs: PrefsRepository,
+    /** texto dos capítulos importados (null nos testes que não precisam) */
+    private val texts: TextStore? = null,
+) {
 
     val books: Flow<List<Book>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
 
@@ -32,6 +38,9 @@ class BookRepository(private val dao: BookDao, private val prefs: PrefsRepositor
         }
     }
 
+    /** id do livro já importado a partir do mesmo arquivo, se houver */
+    suspend fun findBySourceHash(hash: String): String? = dao.findBySourceHash(hash)
+
     /**
      * Muda um livro a partir do que está gravado agora (veja BookDao.updateWith).
      * Os capítulos não mudam aqui. Devolve o livro como ficou, ou null se não existe.
@@ -41,6 +50,7 @@ class BookRepository(private val dao: BookDao, private val prefs: PrefsRepositor
     /** Remove o livro; se ele estava no player, o player fica vazio. */
     suspend fun remove(bookId: String) {
         dao.deleteBook(bookId)
+        texts?.delete(bookId) // o texto guardado do livro vai junto
         if (prefs.playerBookId() == bookId) prefs.setPlayerBook(null)
     }
 

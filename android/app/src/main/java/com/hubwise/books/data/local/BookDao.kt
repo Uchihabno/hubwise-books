@@ -35,6 +35,10 @@ interface BookDao {
     @Query("SELECT EXISTS(SELECT 1 FROM books WHERE id = :id)")
     suspend fun exists(id: String): Boolean
 
+    /** livro importado do mesmo arquivo (mesma impressão digital), se houver */
+    @Query("SELECT id FROM books WHERE sourceHash = :hash LIMIT 1")
+    suspend fun findBySourceHash(hash: String): String?
+
     @Transaction
     @Query("SELECT * FROM books WHERE id = :id")
     suspend fun getBook(id: String): BookWithChapters?

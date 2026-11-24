@@ -135,6 +135,14 @@ class ScreenshotTest {
         compose.onNodeWithText("Continuar").performClick(); waitFor("Livro pronto no player", substring = true); shot("19-player-provisorio")
     }
 
+    @Test fun captura_importar() {
+        start(onboardingDone = true)
+        passSplash()
+        waitFor("Dom Casmurro")
+        compose.onNodeWithText("Importar livro").performClick()
+        waitFor("Escolha um livro para ouvir"); shot("20-importar")
+    }
+
     @Test fun capturas_tema_claro() {
         start(onboardingDone = true, theme = ThemeMode.LIGHT)
         passSplash()

@@ -44,6 +44,7 @@ fun BookWithChapters.toDomain(): Book {
         ),
         lastPlayedAt = book.lastPlayedAt,
         completed = book.completed,
+        sourceHash = book.sourceHash,
     )
 }
 
@@ -67,6 +68,7 @@ fun Book.toEntity(): BookEntity = BookEntity(
     positionSec = position.sec,
     lastPlayedAt = lastPlayedAt,
     completed = completed,
+    sourceHash = sourceHash,
 )
 
 fun Book.chapterEntities(): List<ChapterEntity> =

@@ -34,6 +34,8 @@ data class BookEntity(
     val positionSec: Int,
     val lastPlayedAt: Long?,
     val completed: Boolean,
+    /** A3 (banco versão 2): impressão digital do arquivo, para reconhecer duplicatas */
+    val sourceHash: String? = null,
 )
 
 @Entity(

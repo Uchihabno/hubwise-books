@@ -87,7 +87,7 @@ import com.hubwise.books.ui.theme.HubWiseTheme
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened: () -> Unit) {
+fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened: () -> Unit, onImport: () -> Unit) {
     val c = HubWiseTheme.colors
     val books by vm.books.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -121,7 +121,7 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
         item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Biblioteca", style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
-                IconAction(AppIcons.Plus, "Importar livro", { vm.notify("A importação de PDF, EPUB e TXT chega no incremento A3.") })
+                IconAction(AppIcons.Plus, "Importar livro", onImport)
                 IconAction(AppIcons.Sort, "Ordenar", { sortOpen = true })
                 IconAction(
                     if (grid) AppIcons.List else AppIcons.Grid,
@@ -194,7 +194,7 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
                 ) {
                     AppButton(
                         "Importar livro",
-                        { vm.notify("A importação de PDF, EPUB e TXT chega no incremento A3.") },
+                        onImport,
                         kind = ButtonKind.TONAL,
                         small = true,
                     )

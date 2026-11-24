@@ -15,8 +15,8 @@ android {
         applicationId = "com.hubwise.books"
         minSdk = 26 // Android 8.0 — mesmo piso do teste das vozes (A0)
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-a2"
+        versionCode = 3
+        versionName = "0.3.0-a3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -37,6 +37,9 @@ android {
         // testes de banco e de telas rodam no computador (Robolectric), sem celular
         unitTests.isIncludeAndroidResources = true
     }
+    // os "desenhos" do banco (schemas/) ficam visíveis para o teste de migração
+    // (só na versão de teste/debug; o APK final não leva esses arquivos)
+    sourceSets["debug"].assets.srcDir("$projectDir/schemas")
 }
 
 ksp {
@@ -60,12 +63,18 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)
+    // A3 · importação: tarefas em segundo plano, leitura de EPUB (HTML) e de PDF
+    implementation(libs.work.runtime)
+    implementation(libs.jsoup)
+    implementation(libs.pdfbox.android)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(libs.work.testing)
+    testImplementation(libs.room.testing)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(platform(libs.compose.bom))

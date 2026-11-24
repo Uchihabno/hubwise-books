@@ -1,6 +1,9 @@
 package com.hubwise.books.ui.main
 
 import android.net.Uri
+import com.hubwise.books.ui.importer.ImportScreen
+import com.hubwise.books.ui.importer.ProcessingScreen
+import java.util.UUID
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +51,10 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     ;
 
     val start: String get() = "$route/main"
+
+    val import: String get() = "$route/import"
+
+    fun processing(workId: UUID) = "$route/processing/$workId"
 
     /** Detalhes abertos DENTRO desta aba (a barra inferior continua nela) */
     fun details(bookId: String) = "$route/details/${Uri.encode(bookId)}" // id com "/" ou "?" não quebra a rota
@@ -128,15 +135,23 @@ fun MainScaffold(vm: AppViewModel) {
                         onOpenDetails = { nav.navigate(Tab.HOME.details(it)) },
                         onOpenLibrary = { open(Tab.LIBRARY) },
                         onListened = toPlayer,
+                        onImport = { nav.navigate(Tab.HOME.import) },
                     )
                 }
                 detailsRoute(Tab.HOME, nav, vm, toPlayer)
+                importRoutes(Tab.HOME, nav, vm)
             }
             navigation(startDestination = Tab.LIBRARY.start, route = Tab.LIBRARY.route) {
                 composable(Tab.LIBRARY.start) {
-                    LibraryScreen(vm, onOpenDetails = { nav.navigate(Tab.LIBRARY.details(it)) }, onListened = toPlayer)
+                    LibraryScreen(
+                        vm,
+                        onOpenDetails = { nav.navigate(Tab.LIBRARY.details(it)) },
+                        onListened = toPlayer,
+                        onImport = { nav.navigate(Tab.LIBRARY.import) },
+                    )
                 }
                 detailsRoute(Tab.LIBRARY, nav, vm, toPlayer)
+                importRoutes(Tab.LIBRARY, nav, vm)
             }
             navigation(startDestination = Tab.PLAYER.start, route = Tab.PLAYER.route) {
                 composable(Tab.PLAYER.start) {
@@ -148,6 +163,40 @@ fun MainScaffold(vm: AppViewModel) {
                 composable(Tab.PROFILE.start) { ProfileTab(vm) }
             }
         }
+    }
+}
+
+/*
+ * Importar → Processando dentro de uma aba. A tela de Processando
+ * SUBSTITUI a de Importar na pilha: voltar leva para onde o usuário
+ * começou, não para uma etapa já concluída (T47).
+ */
+private fun NavGraphBuilder.importRoutes(tab: Tab, nav: NavHostController, vm: AppViewModel) {
+    composable(tab.import) {
+        ImportScreen(
+            vm,
+            onBack = { nav.popBackStack() },
+            onStarted = { id -> nav.navigate(tab.processing(id)) { popUpTo(tab.import) { inclusive = true } } },
+            onOpenDetails = { nav.navigate(tab.details(it)) },
+        )
+    }
+    composable(
+        "${tab.route}/processing/{workId}",
+        arguments = listOf(navArgument("workId") { type = NavType.StringType }),
+    ) { entry ->
+        val id = runCatching { UUID.fromString(entry.arguments?.getString("workId")) }.getOrNull()
+        if (id == null) {
+            nav.popBackStack()
+            return@composable
+        }
+        val route = "${tab.route}/processing/{workId}"
+        ProcessingScreen(
+            vm,
+            workId = id,
+            onClose = { nav.popBackStack() },
+            onChooseAnother = { nav.navigate(tab.import) { popUpTo(route) { inclusive = true } } },
+            onOpenDetails = { bookId -> nav.navigate(tab.details(bookId)) { popUpTo(route) { inclusive = true } } },
+        )
     }
 }
 

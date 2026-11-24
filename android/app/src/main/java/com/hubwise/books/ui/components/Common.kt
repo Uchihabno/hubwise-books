@@ -198,6 +198,7 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     danger: Boolean = false,
+    dismissLabel: String = "Cancelar",
 ) {
     val c = HubWiseTheme.colors
     AlertDialog(
@@ -209,7 +210,7 @@ fun ConfirmDialog(
             AppButton(confirmLabel, onConfirm, kind = if (danger) ButtonKind.DANGER else ButtonKind.PRIMARY, small = true)
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar", style = MaterialTheme.typography.labelLarge, color = c.text2) }
+            TextButton(onClick = onDismiss) { Text(dismissLabel, style = MaterialTheme.typography.labelLarge, color = c.text2) }
         },
     )
 }

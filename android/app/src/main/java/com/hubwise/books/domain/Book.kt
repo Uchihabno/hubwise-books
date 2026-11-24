@@ -55,4 +55,6 @@ data class Book(
     val position: Position,
     val lastPlayedAt: Long?,
     val completed: Boolean,
+    /** impressão digital (SHA-256) do arquivo importado; null nos livros de exemplo e do Descubra */
+    val sourceHash: String? = null,
 )

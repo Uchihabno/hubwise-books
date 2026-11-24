@@ -5,6 +5,10 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.hubwise.books.data.BookRepository
 import com.hubwise.books.data.PrefsRepository
 import com.hubwise.books.data.local.AppDatabase
+import androidx.work.WorkManager
+import com.hubwise.books.importer.ImportProcessor
+import com.hubwise.books.importer.ImportStarter
+import com.hubwise.books.importer.TextStore
 
 /*
  * Injeção de dependências manual (decisão E2).
@@ -22,5 +26,15 @@ class AppContainer(context: Context) {
 
     val prefsRepository: PrefsRepository by lazy { PrefsRepository(appContext.dataStore) }
 
-    val bookRepository: BookRepository by lazy { BookRepository(database.bookDao(), prefsRepository) }
+    /** texto dos capítulos importados, em arquivos privados do app */
+    val textStore: TextStore by lazy { TextStore(appContext.filesDir) }
+
+    val bookRepository: BookRepository by lazy { BookRepository(database.bookDao(), prefsRepository, textStore) }
+
+    // ---- A3 · importação ----
+    private val workManager: WorkManager by lazy { WorkManager.getInstance(appContext) }
+
+    val importProcessor: ImportProcessor by lazy { ImportProcessor(bookRepository, textStore) }
+
+    val importStarter: ImportStarter by lazy { ImportStarter(appContext, workManager) }
 }
