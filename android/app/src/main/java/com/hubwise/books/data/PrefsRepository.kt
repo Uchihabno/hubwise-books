@@ -4,10 +4,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 
 enum class ThemeMode { DARK, LIGHT }
 
@@ -27,7 +30,12 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
         val demoSeeded = booleanPreferencesKey("demo_seeded")
     }
 
-    val prefs: Flow<AppPrefs> = store.data.map { p ->
+    // arquivo corrompido não derruba o app: volta aos padrões
+    private val safeData: Flow<Preferences> = store.data.catch { e ->
+        if (e is IOException) emit(emptyPreferences()) else throw e
+    }
+
+    val prefs: Flow<AppPrefs> = safeData.map { p ->
         AppPrefs(
             // valor desconhecido volta ao padrão (escuro)
             theme = ThemeMode.entries.firstOrNull { it.name == p[Keys.theme] } ?: ThemeMode.DARK,
@@ -43,7 +51,7 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
         store.edit { it[Keys.onboardingDone] = true }
     }
 
-    suspend fun isDemoSeeded(): Boolean = store.data.first()[Keys.demoSeeded] ?: false
+    suspend fun isDemoSeeded(): Boolean = safeData.first()[Keys.demoSeeded] ?: false
 
     suspend fun setDemoSeeded() {
         store.edit { it[Keys.demoSeeded] = true }

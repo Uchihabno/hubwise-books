@@ -41,6 +41,12 @@ class BookRulesTest {
         assertEquals("32% ouvido", dom.statusLabel) // 1.415 s de 4.355 s
     }
 
+    @Test fun arredondamento_igual_ao_prototipo() {
+        // 53 s de 200 s = 26,5% → o protótipo (Math.round) mostra 27%
+        val b = dom.copy(chapters = listOf(Chapter("x", "x", 200)), position = Position(0, 53), completed = false)
+        assertEquals("27% ouvido", b.statusLabel)
+    }
+
     @Test fun progresso_nunca_passa_de_100_por_cento() {
         val estranho = dom.copy(position = Position(9, 99_999))
         assertEquals(1f, estranho.progress)

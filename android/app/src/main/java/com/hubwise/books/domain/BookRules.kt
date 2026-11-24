@@ -20,12 +20,15 @@ val Book.listenedSec: Int
         return before + position.sec
     }
 
-/** progresso de 0 a 1 */
-val Book.progress: Float
+/** progresso de 0 a 1 (conta em Double, como o protótipo, para arredondar igual) */
+val Book.progressExact: Double
     get() {
         val total = totalSec
-        return if (total > 0) min(1f, listenedSec.toFloat() / total) else 0f
+        return if (total > 0) min(1.0, listenedSec.toDouble() / total) else 0.0
     }
+
+/** progresso de 0 a 1 para desenhar barras */
+val Book.progress: Float get() = progressExact.toFloat()
 
 val Book.remainingSec: Int get() = max(0, totalSec - listenedSec)
 
@@ -37,7 +40,7 @@ val Book.statusLabel: String
         status == BookStatus.NEEDS_NARRATION -> "Aguardando narração"
         completed -> "Concluído"
         !isStarted -> "Não iniciado"
-        else -> "${(progress * 100).roundToInt()}% ouvido"
+        else -> "${(progressExact * 100).roundToInt()}% ouvido"
     }
 
 /** Continue ouvindo: começados, não concluídos, com narração — o mais recente primeiro */

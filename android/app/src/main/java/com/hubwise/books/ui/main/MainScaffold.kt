@@ -64,7 +64,7 @@ fun MainScaffold(vm: AppViewModel) {
                         icon = { Icon(tab.icon, contentDescription = null) },
                         label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = c.primary,
+                            selectedIconColor = c.accent,
                             selectedTextColor = c.text,
                             indicatorColor = c.primarySoft,
                             unselectedIconColor = c.text3,

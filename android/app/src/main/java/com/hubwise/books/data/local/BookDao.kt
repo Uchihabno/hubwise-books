@@ -18,10 +18,16 @@ interface BookDao {
     @Query("SELECT COUNT(*) FROM books")
     suspend fun count(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /*
+     * ATENÇÃO: não use REPLACE para atualizar livro. No SQLite, "substituir"
+     * apaga a linha antiga, e o CASCADE apagaria todos os capítulos junto.
+     * Inserir livro novo: @Insert (falha se o id já existe).
+     * Atualizar posição, favorito etc.: @Update / @Upsert (entram no A2/A5).
+     */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertBooks(books: List<BookEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertChapters(chapters: List<ChapterEntity>)
 
     /** livro e capítulos entram juntos ou nada entra */

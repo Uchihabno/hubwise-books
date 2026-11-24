@@ -9,8 +9,8 @@
     <group
         android:pivotX="36"
         android:pivotY="30"
-        android:scaleX="1.2"
-        android:scaleY="1.2"
+        android:scaleX="1.15"
+        android:scaleY="1.15"
         android:translateX="18"
         android:translateY="24">
         <path

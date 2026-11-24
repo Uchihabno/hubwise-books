@@ -74,7 +74,7 @@ class DataLayerTest {
 
     @Test fun apagar_livro_apaga_os_capitulos_junto() = runBlocking {
         repo.seedDemoIfNeeded()
-        db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys=ON")
+        // sem ligar nada na mão: o próprio Room liga as chaves estrangeiras
         db.openHelper.writableDatabase.execSQL("DELETE FROM books WHERE id = 'dom-casmurro'")
         val c = db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM chapters WHERE bookId = 'dom-casmurro'")
         c.moveToFirst()

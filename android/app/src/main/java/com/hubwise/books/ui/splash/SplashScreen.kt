@@ -26,7 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -72,7 +75,16 @@ fun SplashScreen(onDone: () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(c.bg)
-            .background(Brush.radialGradient(listOf(c.primary.copy(alpha = 0.18f), c.bg.copy(alpha = 0f)), radius = 900f))
+            // brilho suave atrás da marca, centrado a 42% da altura (como no protótipo)
+            .drawBehind {
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(c.primary.copy(alpha = 0.18f), Color.Transparent),
+                        center = Offset(size.width / 2, size.height * 0.42f),
+                        radius = size.width * 0.72f,
+                    ),
+                )
+            }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { done() }
             .clearAndSetSemantics {
                 contentDescription = "HubWise Books. Toque para continuar"
@@ -82,7 +94,14 @@ fun SplashScreen(onDone: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            LogoMark(92.dp, animated = true, modifier = Modifier.scale(mark.value).alpha(((mark.value - 0.7f) / 0.3f).coerceIn(0f, 1f)))
+            LogoMark(
+                92.dp,
+                animated = true,
+                modifier = Modifier
+                    .scale(mark.value)
+                    .alpha(((mark.value - 0.7f) / 0.3f).coerceIn(0f, 1f))
+                    .shadow(28.dp, RoundedCornerShape(26.dp), ambientColor = c.primary, spotColor = c.primary),
+            )
             Spacer(Modifier.height(24.dp))
             Wordmark(28.sp, modifier = Modifier.alpha(fadeName.value))
             Spacer(Modifier.height(16.dp))

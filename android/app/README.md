@@ -42,14 +42,14 @@ src/main/java/com/hubwise/books/
 
 As telas pedem ao `AppViewModel`, que pede aos repositórios. As telas nunca falam direto com o banco.
 
-## Testes (29)
+## Testes (32)
 
 | Arquivo | O que garante |
 |---|---|
 | `BookRulesTest` | As regras portadas dão os mesmos resultados do protótipo |
 | `MappersTest` | Nada se perde ao ir e voltar do banco; dado estranho não derruba o app |
 | `DataLayerTest` | Livros de exemplo só na 1ª vez; preferências sobrevivem a fechar o app |
-| `AppFlowTest` | Abertura, apresentação, abas, botão voltar e tema |
+| `AppFlowTest` | Abertura (e toque que pula), apresentação, abas, botão voltar, girar a tela e tema |
 | `ScreenshotTest` | Gera capturas das telas em `build/capturas/` para revisão visual |
 
 ## Créditos

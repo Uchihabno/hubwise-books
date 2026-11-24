@@ -186,3 +186,19 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | A1-10 | Abas pela Navigation Compose: voltar de qualquer aba leva ao Início; no Início fecha o app | Comportamento padrão do Android que o usuário espera |
 | A1-11 | Testes no computador com Robolectric (banco, preferências, telas e capturas) | Valida sem celular nem emulador; capturas servem de revisão visual |
 | A1-12 | Saudação "Olá, Bruno!" fixa, como no protótipo | Nome do usuário entra quando houver perfil (A7) |
+
+### Correções da revisão independente do A1 (24/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A1-13 | Barra de status descontada só uma vez (pelo `Scaffold`) | Títulos das abas ficariam ~24 dp mais baixos no celular |
+| A1-14 | Inserção com `ABORT`, nunca `REPLACE`; atualizar livro será com `@Update`/`@Upsert` (A2/A5) | No SQLite "substituir" apaga a linha e o CASCADE apagaria os capítulos |
+| A1-15 | Porcentagem calculada em `Double`, como o protótipo | 26,5% virava 26% em vez de 27% |
+| A1-16 | "Continue ouvindo" derivado da mesma lista e com estado "carregando" | Evita piscar "Nenhum livro em andamento" ao abrir |
+| A1-17 | Pontos do onboarding com 48 dp de toque; foco vai para "Começar agora" no último slide | Acessibilidade (igual à correção 1.1 do protótipo) |
+| A1-18 | Preferências corrompidas voltam ao padrão em vez de fechar o app | Mesma ideia da T15 do protótipo |
+| A1-19 | Todos os estilos de texto do Material em Montserrat; ícone da aba ativa em `accent`; barra de progresso contínua; brilho da abertura centrado a 42% | Fidelidade ao protótipo |
+| A1-20 | Ícone adaptativo em escala 1,15 | Mantém o desenho dentro da área segura de qualquer formato de ícone |
+| A1-21 | Abertura recomeça se a tela girar durante os 2,4 s (aceito) | Caso raro e inofensivo; não vale a complexidade |
+| A1-22 | `allowBackup` ligado sem regras por enquanto; regras de backup entram no A3, junto com os arquivos importados (limite de 25 MB) | Hoje banco e preferências voltam juntos sem risco |
+| A1-23 | Testes reforçados: toque que pula a abertura, girar a tela mantém a aba, "Pular" grava a apresentação vista, CASCADE sem ajuda manual | Pontos da revisão que passavam sem provar o critério |

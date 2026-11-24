@@ -106,7 +106,18 @@ val Montserrat = FontFamily(
 )
 
 /** Escala do protótipo: display 28, title 22, headline 18, body 15, label 13, caption 12. */
-private val AppTypography = Typography(
+private val AppTypography = Typography().let { base ->
+    // começa com TODOS os estilos do Material em Montserrat; depois ajusta a escala do protótipo
+    Typography(
+        displayLarge = base.displayLarge.copy(fontFamily = Montserrat),
+        displayMedium = base.displayMedium.copy(fontFamily = Montserrat),
+        headlineLarge = base.headlineLarge.copy(fontFamily = Montserrat),
+        headlineMedium = base.headlineMedium.copy(fontFamily = Montserrat),
+        headlineSmall = base.headlineSmall.copy(fontFamily = Montserrat),
+        titleSmall = base.titleSmall.copy(fontFamily = Montserrat),
+        bodySmall = base.bodySmall.copy(fontFamily = Montserrat),
+    )
+}.copy(
     displaySmall = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp),
     titleLarge = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp),
     titleMedium = TextStyle(fontFamily = Montserrat, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp),

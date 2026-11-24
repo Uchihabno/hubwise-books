@@ -2,12 +2,12 @@ package com.hubwise.books.ui
 
 import android.content.Context
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -86,6 +86,32 @@ class AppFlowTest {
         compose.mainClock.autoAdvance = true
     }
 
+    @Test fun toque_pula_a_abertura_na_hora() {
+        start()
+        compose.mainClock.autoAdvance = false
+        waitForSplash()
+        compose.onNodeWithContentDescription(splash).performClick()
+        compose.mainClock.advanceTimeBy(100) // bem menos que os 2,4 s
+        compose.onNodeWithText("1 de 3").assertExists()
+    }
+
+    @Test fun aba_continua_a_mesma_ao_girar_a_tela() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
+        prefs = PrefsRepository(PreferenceDataStoreFactory.create(scope = scope) { java.io.File(tmp.root, "p.preferences_pb") })
+        runBlocking { prefs.setOnboardingDone() }
+        val vm = AppViewModel(prefs, BookRepository(db.bookDao(), prefs))
+        val restore = StateRestorationTester(compose)
+        restore.setContent { HubWiseBooksApp(vm) }
+        skipSplash()
+        waitFor("Olá, Bruno!")
+        compose.onNodeWithText("Biblioteca").performClick()
+        waitFor("4 livros")
+        restore.emulateSavedInstanceStateRestore() // o que acontece ao girar a tela
+        waitFor("4 livros")
+        compose.onNodeWithText("Olá, Bruno!").assertDoesNotExist()
+    }
+
     @Test fun abertura_mostra_marca_e_sai_sozinha() {
         start()
         compose.mainClock.autoAdvance = false
@@ -134,6 +160,7 @@ class AppFlowTest {
         waitFor("Pular")
         compose.onNodeWithText("Pular").performClick()
         waitFor("Olá, Bruno!")
+        assertTrue(runBlocking { prefs.prefs.first().onboardingDone })
     }
 
     @Test fun apresentacao_nao_volta_depois_de_vista() {

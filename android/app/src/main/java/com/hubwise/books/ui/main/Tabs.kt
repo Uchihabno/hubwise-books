@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -67,7 +66,7 @@ private fun TabPage(title: String, content: @Composable () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(c.bg)
-            .statusBarsPadding()
+            // a barra de status já vem descontada pelo Scaffold (MainScaffold)
             .padding(horizontal = 20.dp),
     ) {
         Spacer(Modifier.height(16.dp))
@@ -89,14 +88,15 @@ fun HomeTab(vm: AppViewModel, onOpenLibrary: () -> Unit) {
     val c = HubWiseTheme.colors
     val books by vm.books.collectAsStateWithLifecycle()
     val resume by vm.continueListening.collectAsStateWithLifecycle()
+    val list = resume
     TabPage("Olá, Bruno!") {
         Text("Continue ouvindo", style = MaterialTheme.typography.titleMedium, color = c.text)
         Spacer(Modifier.height(12.dp))
         when {
-            books == null -> Loading()
-            resume.isEmpty() -> Text("Nenhum livro em andamento.", style = MaterialTheme.typography.bodyLarge, color = c.text2)
+            books == null || list == null -> Loading()
+            list.isEmpty() -> Text("Nenhum livro em andamento.", style = MaterialTheme.typography.bodyLarge, color = c.text2)
             else -> {
-                val b = resume.first()
+                val b = list.first()
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -139,6 +139,7 @@ private fun ProgressBar(b: Book) {
         modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
         color = if (b.completed) c.success else c.primary,
         trackColor = c.surface3,
+        gapSize = 0.dp, // barra contínua, como no protótipo
         drawStopIndicator = {},
     )
 }
@@ -153,7 +154,7 @@ fun LibraryTab(vm: AppViewModel) {
             Loading()
             return@TabPage
         }
-        Text("${list.size} livros", style = MaterialTheme.typography.labelMedium, color = c.text3)
+        Text(if (list.size == 1) "1 livro" else "${list.size} livros", style = MaterialTheme.typography.labelMedium, color = c.text3)
         Spacer(Modifier.height(8.dp))
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(list, key = { it.id }) { b ->

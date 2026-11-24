@@ -27,7 +27,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -72,6 +76,11 @@ fun OnboardingScreen(onFinish: () -> Unit) {
     val scope = rememberCoroutineScope()
     val index = pager.currentPage
     val isLast = index == SLIDES.lastIndex
+    // ao chegar no último slide o "Avançar" some: o foco (TalkBack/teclado) vai para "Começar agora"
+    val startFocus = remember { FocusRequester() }
+    LaunchedEffect(isLast) {
+        if (isLast) runCatching { startFocus.requestFocus() }
+    }
     fun go(i: Int) {
         if (i in SLIDES.indices) scope.launch { pager.animateScrollToPage(i) }
     }
@@ -112,7 +121,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 val active = i == index
                 Box(
                     Modifier
-                        .size(48.dp, 24.dp) // área de toque confortável
+                        .size(48.dp) // área de toque mínima recomendada (48 dp)
                         .clickable { go(i) }
                         .semantics {
                             role = Role.Tab
@@ -139,7 +148,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                     colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.surface2, contentColor = c.text),
                 ) { Icon(AppIcons.ArrowLeft, contentDescription = "Voltar") }
                 Spacer(Modifier.width(12.dp))
-                PrimaryButton("Começar agora", onFinish, Modifier.weight(1f))
+                PrimaryButton("Começar agora", onFinish, Modifier.weight(1f).focusRequester(startFocus))
             }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

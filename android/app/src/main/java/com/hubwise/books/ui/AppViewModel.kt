@@ -35,12 +35,15 @@ class AppViewModel(
     /** null enquanto a biblioteca ainda está carregando */
     val books: StateFlow<List<Book>?> = bookRepo.books.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val continueListening: StateFlow<List<Book>> =
-        bookRepo.books.map { continueListening(it) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** derivado da mesma lista (não pisca "vazio" antes de carregar); null = carregando */
+    val continueListening: StateFlow<List<Book>?> =
+        books.map { list -> list?.let(::continueListening) }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
         viewModelScope.launch { bookRepo.seedDemoIfNeeded() }
     }
+    // Obs.: na 1ª abertura a lista chega vazia por um instante antes da semeadura;
+    // a semeadura leva milissegundos e acontece durante a abertura animada (2,4 s).
 
     fun completeOnboarding() {
         viewModelScope.launch { prefsRepo.setOnboardingDone() }
