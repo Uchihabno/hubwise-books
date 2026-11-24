@@ -168,7 +168,10 @@ export function Profile() {
               selected={prefs.defaultVoice === v.id}
               previewing={preview.playingId === v.id}
               onSelect={() => setPref({ defaultVoice: v.id })}
-              onPreview={() => preview.toggle(v.id, prefs.defaultSpeed)}
+              onPreview={() => {
+                dispatch({ type: 'player/pause' }); // a prévia não toca por cima do livro
+                preview.toggle(v.id, prefs.defaultSpeed);
+              }}
             />
           ))}
         </div>

@@ -99,7 +99,9 @@ export function deserialize(raw: string | null): AppState | null {
   const books = toBooks(d.books);
   const player = (typeof d.player === 'object' && d.player !== null ? d.player : {}) as Record<string, unknown>;
   const stats = (typeof d.stats === 'object' && d.stats !== null ? d.stats : {}) as Record<string, unknown>;
-  const bookId = typeof player.bookId === 'string' && books.some((b) => b.id === player.bookId) ? player.bookId : null;
+  // só livro com narração pronta pode estar no player (revisão do Inc. 4, M4)
+  const bookId =
+    typeof player.bookId === 'string' && books.some((b) => b.id === player.bookId && b.status === 'ready') ? player.bookId : null;
 
   return {
     version: 1,

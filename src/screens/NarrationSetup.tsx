@@ -119,7 +119,10 @@ export function NarrationSetup({ bookId }: { bookId: string }) {
               selected={voice === v.id}
               previewing={preview.playingId === v.id}
               onSelect={() => setVoice(v.id)}
-              onPreview={() => preview.toggle(v.id, speed)}
+              onPreview={() => {
+                dispatch({ type: 'player/pause' }); // a prévia não toca por cima do livro
+                preview.toggle(v.id, speed);
+              }}
             />
           ))}
         </div>

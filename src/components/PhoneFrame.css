@@ -16,7 +16,7 @@
   display: block;
 }
 .stage--full .stage__sizer,
-.device--none {
+.device.device--none {
   width: 100%;
   height: 100%;
   padding: 0;

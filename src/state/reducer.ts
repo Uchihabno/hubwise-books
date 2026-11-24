@@ -58,8 +58,10 @@ function tick(state: AppState, realSec: number): AppState {
       completed = true;
       isPlaying = false;
     } else {
+      // Revisão do Inc. 4 (M2): o que sobrou da batida continua no próximo capítulo
+      const leftover = sec - chapter.durationSec;
       chapterIndex += 1;
-      sec = 0;
+      sec = Math.min(leftover, book.chapters[chapterIndex].durationSec);
       if (state.prefs.pauseBetweenChapters) isPlaying = false;
     }
     if (sleepTimer.mode === 'chapter') {
@@ -212,7 +214,11 @@ export function reducer(state: AppState, action: Action): AppState {
               ? { position: { chapterIndex: 0, sec: 0 }, completed: false }
               : {}),
         })),
-        player: { ...state.player, bookId: book.id },
+        // Revisão do Inc. 4 (I2): trocar de livro pausa e desliga o timer do livro anterior
+        player:
+          state.player.bookId === book.id
+            ? state.player
+            : { ...state.player, bookId: book.id, isPlaying: false, sleepTimer: { mode: 'off', remainingSec: 0 } },
       };
     }
 

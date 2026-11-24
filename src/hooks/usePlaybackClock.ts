@@ -31,7 +31,9 @@ export function usePlaybackClock() {
     let last = performance.now();
     const id = window.setInterval(() => {
       const now = performance.now();
-      const realSec = Math.min(5, (now - last) / 1000);
+      // Em segundo plano o navegador atrasa os timers (às vezes 1 batida por minuto);
+      // aceitamos saltos maiores nesse caso para o tempo não "atrasar" (revisão do Inc. 4, M1).
+      const realSec = Math.min(document.hidden ? 120 : 5, (now - last) / 1000);
       last = now;
       dispatch({ type: 'player/tick', realSec });
       sinceCheckpoint.current += realSec;

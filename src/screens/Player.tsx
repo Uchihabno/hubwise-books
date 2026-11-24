@@ -157,7 +157,6 @@ export function Player() {
             type="button"
             className="playbtn"
             aria-label={isPlaying ? 'Pausar' : 'Tocar'}
-            aria-pressed={isPlaying}
             onClick={toggle}
           >
             {isPlaying ? <Pause size={34} fill="currentColor" /> : <Play size={34} fill="currentColor" className="playbtn__play" />}
@@ -276,7 +275,7 @@ function SyncedText({ bookId, chapterIndex, durationSec, sec }: { bookId: string
     );
   }
   return (
-    <div className="synced" aria-label="Texto do capítulo">
+    <div className="synced" role="region" aria-label="Texto do capítulo">
       {sentences.map((s, i) => (
         <button
           key={i}

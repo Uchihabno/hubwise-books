@@ -11,6 +11,7 @@ export function formatClock(totalSec: number): string {
 
 /** 5400 → "1h 30min" · 600 → "10min" */
 export function formatDuration(totalSec: number): string {
+  if (totalSec > 0 && totalSec < 60) return 'menos de 1 min';
   const totalMin = Math.max(0, Math.round(totalSec / 60));
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;

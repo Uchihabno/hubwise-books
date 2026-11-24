@@ -132,3 +132,30 @@ Créditos obrigatórios a manter no app: Kokoro (Apache 2.0), Piper/vozes Faber 
 | T60 | Trocar a velocidade para a prévia em andamento | A prévia seguia na velocidade antiga |
 
 Pendência registrada para a Etapa 2: a lógica de processamento e geração vive nas telas (timers). No Android ela vai para um ViewModel + Worker; no protótipo fica assim por ser simulação.
+
+## Técnica — Incremento 4 (Ouvir e ajustar)
+
+| # | Decisão | Motivo | Equivalente no Android |
+|---|---|---|---|
+| T61 | Relógio global (`usePlaybackClock`) no app, não na tela do Player | O tempo anda em qualquer aba, como num app de áudio | MediaSessionService |
+| T62 | `player/tick` usa o tempo real decorrido (limitado a 5 s) × velocidade do livro | Timers do navegador atrasam em segundo plano; a posição continua correta | Posição vinda do ExoPlayer |
+| T63 | Gravação da posição: pausa, seek, capítulo, velocidade, a cada 15 s e em pausas automáticas (timer, fim de capítulo, fim do livro); o tick não grava | Não perde posição e não grava a cada segundo (T4) | Room a cada poucos segundos e ao pausar |
+| T64 | Regras de fim: ao fim do capítulo segue para o próximo, ou pausa se "Pausar entre capítulos"; ao fim do livro marca concluído e pausa; play em livro concluído recomeça | Comportamento previsível de audiobook | Mesmas regras no ViewModel |
+| T65 | Timer de desligamento conta em tempo de relógio; "fim do capítulo" pausa na virada | O usuário pensa em minutos reais, não em minutos de áudio acelerado | Timer no serviço de mídia |
+| T66 | Texto sincronizado de demonstração = resumos escritos para o protótipo, identificados na tela; tempo de cada frase proporcional ao tamanho | Não reproduzir de memória textos que poderiam sair imprecisos; no app o texto vem do arquivo | Texto do arquivo + marcas de tempo do motor de voz |
+| T67 | Alternância Capa ⇄ Texto no topo (ícone) em vez de seletor | Cabe a capa e os controles na tela do celular sem rolar | Ícone na TopAppBar |
+| T68 | Estatística "tempo ouvido" soma tempo de relógio; a demo começa com 4 h 12 min, coerentes com o progresso dos livros de exemplo | Mostrar um Perfil realista desde o primeiro uso | Soma real no Room |
+| T69 | Perfil real substitui o provisório; idioma do app fica fora (só pt-BR por enquanto) | Opções que não funcionam não aparecem | — |
+
+### Correções da revisão independente do Incremento 4 (23/11/2026)
+
+| # | Decisão | Por quê | Na Etapa 2 (Android) |
+|---|---|---|---|
+| T70 | Moldura do celular: `.device.device--none` (antes a regra perdia por especificidade) | No celular sobravam 20px de rolagem lateral e a barra inferior ficava cortada | — |
+| T71 | Abrir outro livro no player pausa e desliga o timer do livro anterior | O timer foi escolhido para aquele livro; tocar sozinho o novo livro surpreende | Mesma regra no ViewModel do player |
+| T72 | Na virada de capítulo, o tempo que sobrou da batida continua no capítulo seguinte | Em velocidade alta a posição "perdia" segundos a cada virada | O motor de mídia já faz isso |
+| T73 | Com a aba em segundo plano o relógio aceita saltos de até 120 s (antes 5 s) | O navegador atrasa timers em segundo plano e o progresso ficava para trás | Reprodução em segundo plano real (Media3) |
+| T74 | Ao abrir o app, o player só mantém livro com narração pronta | Dado salvo inconsistente não pode abrir um player vazio | Validação ao carregar do Room |
+| T75 | "menos de 1 min" quando falta menos de um minuto | "0 min" parecia erro | Mesmo texto |
+| T76 | Ouvir a prévia de uma voz pausa o livro | Duas vozes ao mesmo tempo | Foco de áudio (AudioFocus) |
+| T77 | Botão tocar sem `aria-pressed`; texto sincronizado com `role="region"` | Leitor de tela anunciava "alternar" em vez de "Tocar/Pausar" e não achava a região | TalkBack: contentDescription |
