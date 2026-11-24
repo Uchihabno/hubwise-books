@@ -1,0 +1,121 @@
+package com.hubwise.books.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.hubwise.books.HubWiseBooksApp
+import com.hubwise.books.data.BookRepository
+import com.hubwise.books.data.PrefsRepository
+import com.hubwise.books.data.ThemeMode
+import com.hubwise.books.data.local.AppDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Gera capturas das telas do A1 em build/capturas/ (para revisão visual,
+ * sem emulador). Não compara pixels: só desenha e salva.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w393dp-h852dp-xxhdpi")
+class ScreenshotTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val tmp = TemporaryFolder()
+    private val out = File(System.getProperty("user.dir"), "build/capturas").apply { mkdirs() }
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            val v = compose.activity.window.decorView
+            val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            v.draw(android.graphics.Canvas(bmp))
+            File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    private fun waitFor(text: String) = compose.waitUntil(10_000) {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun start(onboardingDone: Boolean, theme: ThemeMode = ThemeMode.DARK): PrefsRepository {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val prefs = PrefsRepository(PreferenceDataStoreFactory.create(scope = scope) { File(tmp.root, "p.preferences_pb") })
+        runBlocking {
+            if (onboardingDone) prefs.setOnboardingDone()
+            prefs.setTheme(theme)
+        }
+        val vm = AppViewModel(prefs, BookRepository(db.bookDao(), prefs))
+        // a Activity genérica do teste tem barra de título; o tema do app não tem
+        compose.runOnUiThread { compose.activity.actionBar?.hide() }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { HubWiseBooksApp(vm) }
+        return prefs
+    }
+
+    private fun passSplash() {
+        compose.waitUntil(10_000) {
+            compose.mainClock.advanceTimeByFrame() // relógio parado: avançamos um quadro por vez
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("HubWise Books. Toque para continuar")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("HubWise Books. Toque para continuar").performClick()
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test fun capturas_inicio_e_apresentacao() {
+        start(onboardingDone = false)
+        compose.waitUntil(10_000) {
+            compose.mainClock.advanceTimeByFrame() // relógio parado: avançamos um quadro por vez
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("HubWise Books. Toque para continuar")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.mainClock.advanceTimeBy(1600) // meio da animação, tudo já visível
+        shot("01-abertura")
+        compose.mainClock.autoAdvance = true // a abertura sai sozinha
+        waitFor("1 de 3"); compose.mainClock.autoAdvance = false; compose.mainClock.advanceTimeBy(600); shot("02-apresentacao-1"); compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Avançar").performClick(); waitFor("2 de 3"); compose.mainClock.autoAdvance = false; compose.mainClock.advanceTimeBy(800); shot("03-apresentacao-2"); compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Avançar").performClick(); waitFor("3 de 3"); compose.mainClock.autoAdvance = false; compose.mainClock.advanceTimeBy(800); shot("04-apresentacao-3"); compose.mainClock.autoAdvance = true
+    }
+
+    @Test fun capturas_abas_escuro() {
+        start(onboardingDone = true)
+        passSplash()
+        waitFor("Dom Casmurro"); shot("05-inicio")
+        compose.onNodeWithText("Biblioteca").performClick(); waitFor("4 livros"); shot("06-biblioteca")
+        compose.onNodeWithText("Player").performClick(); waitFor("Nada tocando agora"); shot("07-player")
+        compose.onNodeWithText("Perfil").performClick(); waitFor("Tema escuro"); shot("08-perfil")
+    }
+
+    @Test fun capturas_tema_claro() {
+        start(onboardingDone = true, theme = ThemeMode.LIGHT)
+        passSplash()
+        waitFor("Dom Casmurro"); shot("09-inicio-claro")
+        compose.onNodeWithText("Biblioteca").performClick(); waitFor("4 livros"); shot("10-biblioteca-claro")
+        compose.onNodeWithText("Perfil").performClick(); waitFor("Tema escuro"); shot("11-perfil-claro")
+    }
+
+    @Config(qualifiers = "w320dp-h568dp-xhdpi") // celular pequeno
+    @Test fun captura_apresentacao_tela_pequena() {
+        start(onboardingDone = false)
+        passSplash()
+        waitFor("1 de 3"); compose.mainClock.autoAdvance = false; compose.mainClock.advanceTimeBy(600); shot("12-apresentacao-tela-pequena")
+    }
+}

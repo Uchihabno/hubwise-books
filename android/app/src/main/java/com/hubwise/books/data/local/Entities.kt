@@ -1,0 +1,60 @@
+package com.hubwise.books.data.local
+
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import androidx.room.Relation
+
+/*
+ * Tabelas do banco (Room). Cada classe @Entity vira uma tabela.
+ * Guardamos tipos simples (texto, número); a conversão para o
+ * modelo de domínio fica em Mappers.kt.
+ */
+
+@Entity(tableName = "books")
+data class BookEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val author: String,
+    val category: String,
+    val format: String,
+    val fileName: String,
+    val fileSizeKb: Int,
+    val pages: Int,
+    val importedAt: Long,
+    val coverHue: Int,
+    val coverMotif: String,
+    val status: String,
+    val voice: String,
+    val speed: Float,
+    val favorite: Boolean,
+    val chapterIndex: Int,
+    val positionSec: Int,
+    val lastPlayedAt: Long?,
+    val completed: Boolean,
+)
+
+@Entity(
+    tableName = "chapters",
+    foreignKeys = [
+        // apagar um livro apaga os capítulos dele junto
+        ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("bookId")],
+)
+data class ChapterEntity(
+    @PrimaryKey val id: String,
+    val bookId: String,
+    /** ordem do capítulo no livro, a partir de 0 */
+    val number: Int,
+    val title: String,
+    val durationSec: Int,
+)
+
+/** Um livro com os seus capítulos, lido numa consulta só. */
+data class BookWithChapters(
+    @Embedded val book: BookEntity,
+    @Relation(parentColumn = "id", entityColumn = "bookId") val chapters: List<ChapterEntity>,
+)

@@ -159,3 +159,30 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | T75 | "menos de 1 min" quando falta menos de um minuto | "0 min" parecia erro | Mesmo texto |
 | T76 | Ouvir a prévia de uma voz pausa o livro | Duas vozes ao mesmo tempo | Foco de áudio (AudioFocus) |
 | T77 | Botão tocar sem `aria-pressed`; texto sincronizado com `role="region"` | Leitor de tela anunciava "alternar" em vez de "Tocar/Pausar" e não achava a região | TalkBack: contentDescription |
+
+## Etapa 2 — decisões aprovadas pelo PO (23/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| E1 | Um módulo Gradle só, organizado em pastas por camada (`domain`, `data`, `di`, `ui`) | Mais fácil de aprender e navegar; dividir em módulos quando o app crescer |
+| E2 | Injeção de dependências manual (`AppContainer`), sem Hilt | Menos "mágica"; o Hilt pode entrar depois sem reescrever telas |
+| E3 | Código Android em `android/app/`, no mesmo repositório | Produto inteiro num lugar só |
+| E4 | Claude escreve e revisa; o Kiro pode assumir incrementos em branch própria; o PO valida no celular | Mesmo processo da Etapa 1 |
+| E5 | A1 começa em paralelo ao A0; só o A4 depende do teste das vozes | A fundação não depende do motor de voz |
+
+## Técnica — A1 · Fundação Android (24/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A1-1 | Versões fixadas: AGP 8.7.3, Gradle 8.11.1, Kotlin 2.0.21, Compose BOM 2024.12.01, minSdk 26, compile/targetSdk 35 | Iguais ao teste das vozes (A0); nada de versão "mais recente" automática |
+| A1-2 | `android/app` é ao mesmo tempo o projeto e o módulo (plugin aplicado na raiz) | Evita a pasta `android/app/app` e é coerente com E1 |
+| A1-3 | Tema Compose criado a partir dos tokens do protótipo (`HubWiseColors`), com o `MaterialTheme` alimentado por eles | Mantém o contraste AA já validado; componentes prontos do Material herdam as cores |
+| A1-4 | Montserrat embutida (400/500/600/700, subconjunto latino com acentos), sem fontes baixáveis | Funciona sem internet e sem Google Play Services |
+| A1-5 | Ícones do Lucide redesenhados como `ImageVector`, sem a biblioteca de ícones do Material | Mesmo traço do protótipo e APK menor |
+| A1-6 | Abertura em duas fases: a do sistema (Android 12+) só enquanto as preferências carregam; depois a animada do protótipo (2,4 s, toque pula) | O Android 12+ sempre mostra a abertura do sistema; assim a transição fica contínua |
+| A1-7 | Livros de exemplo criados uma vez, com marca no DataStore (`demo_seeded`) | Se o usuário apagar tudo no A2, os exemplos não voltam |
+| A1-8 | Banco com chave estrangeira em cascata (apagar livro apaga capítulos) e esquema exportado em `schemas/` | Base para migrações sem perder a biblioteca |
+| A1-9 | Valores desconhecidos no banco viram padrão seguro (mapper), como o `validate.ts` | Dado estranho não derruba o app |
+| A1-10 | Abas pela Navigation Compose: voltar de qualquer aba leva ao Início; no Início fecha o app | Comportamento padrão do Android que o usuário espera |
+| A1-11 | Testes no computador com Robolectric (banco, preferências, telas e capturas) | Valida sem celular nem emulador; capturas servem de revisão visual |
+| A1-12 | Saudação "Olá, Bruno!" fixa, como no protótipo | Nome do usuário entra quando houver perfil (A7) |

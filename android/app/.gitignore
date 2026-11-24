@@ -1,0 +1,8 @@
+# Gerados pelo Gradle e pelo Android Studio — nunca vão para o Git
+.gradle/
+build/
+.idea/
+.kotlin/
+*.iml
+local.properties
+captures/

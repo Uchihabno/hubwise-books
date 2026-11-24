@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Só o que o sistema precisa antes do Compose existir (abertura e ícone).
+         As cores das telas ficam em ui/theme/Theme.kt. -->
+    <color name="navy">#FF101522</color>
+    <color name="primary_fill">#FF5F60E8</color>
+</resources>

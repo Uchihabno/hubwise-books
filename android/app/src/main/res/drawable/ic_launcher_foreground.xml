@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo (livro aberto + ondas) no formato de ícone adaptativo: caixa de 108,
+     com o desenho centralizado na área segura (círculo de 66). Mesmo traço do Logo.tsx. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="36"
+        android:pivotY="30"
+        android:scaleX="1.2"
+        android:scaleY="1.2"
+        android:translateX="18"
+        android:translateY="24">
+        <path
+            android:pathData="M14,46c7,-3 15,-3 22,1 7,-4 15,-4 22,-1V26c-7,-3 -15,-3 -22,1 -7,-4 -15,-4 -22,-1v20Z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M36,27v20M30,19v-3M36,20v-7M42,19v-3"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+    </group>
+</vector>
