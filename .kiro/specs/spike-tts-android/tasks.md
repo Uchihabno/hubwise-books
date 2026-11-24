@@ -14,12 +14,12 @@ Este plano segue `requirements.md` e `design.md` (versão 4). **Nenhuma tarefa f
 
 ## Grupo 1: Decisão da versão do sherpa-onnx [bloqueante]
 
-- [ ] 1. Escolher e fixar a versão do sherpa-onnx **[rede]**
-  - [ ] 1.1 Listar as releases 1.x e identificar a última que ainda usa `espeak-ng-data`. Registrar a tag e a data.
-  - [ ] 1.2 No código da tag escolhida, conferir os campos `dataDir` e `lang` do VITS/Piper e do Kokoro, o construtor que carrega de arquivos e a existência de geração com callback (e o significado do retorno do callback). **[a confirmar]**
-  - [ ] 1.3 Conferir quais artefatos Android a tag publica (AAR ou pacote `jniLibs`), seus nomes, tamanhos e se há hash. Conferir se o AAR traz as classes Kotlin. **[a confirmar]**
-  - [ ] 1.4 Conferir, no release `tts-models`, os arquivos dos 4 pacotes (`vits-piper-pt_BR-faber-medium`, `vits-piper-pt_BR-cadu-medium`, `kokoro-multi-lang-v1_0`, `kokoro-int8-multi-lang-v1_0`): nomes exatos, tamanhos, presença de `espeak-ng-data`, nome do arquivo do modelo int8 e o speaker ID de `pm_santa` (44, esperado). **[a confirmar]**
-  - [ ] 1.5 Atualizar o `design.md` (seções 3.4, 6.3, 7 e 14) com a versão escolhida, os motivos, os links e os itens resolvidos. Se nenhuma 1.x servir, PARAR e avisar o usuário.
+- [x] 1. Escolher e fixar a versão do sherpa-onnx **[rede]**. **Resultado: v1.13.8** (design, seção 3.5)
+  - [x] 1.1 Listar as releases 1.x e identificar a última que ainda usa `espeak-ng-data`. Resultado: v1.13.8, de 2026-09-10. A v2.0.0 é de 2026-10-23.
+  - [x] 1.2 Conferir no código da tag os campos `dataDir` e `lang`, o construtor que carrega de arquivos e a geração com callback. Tudo presente. O callback retorna 1 para continuar e 0 para parar.
+  - [x] 1.3 Conferir os artefatos Android. Existe `sherpa-onnx-1.13.8.aar` (50,1 MB, com SHA-256). O módulo do AAR inclui `Tts.kt`. A confirmação final fica para a tarefa 3.1, ao abrir o AAR baixado.
+  - [x] 1.4 Conferir os 4 pacotes de modelo: nomes, tamanhos, SHA-256, arquivos (pelo espelho no Hugging Face), `model.int8.onnx` e `sid = 44`. A conferência dos arquivos reais fica para a tarefa 3.2.
+  - [x] 1.5 Atualizar o `design.md` (seções 3.1, 3.5 e 14).
   - Requisitos: 1.4, 6.3, 6.13, 9.8
 
 ## Grupo 2: Esqueleto do projeto

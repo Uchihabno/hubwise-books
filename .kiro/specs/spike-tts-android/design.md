@@ -53,7 +53,7 @@ Essa evidência vem de outras bibliotecas e não do sherpa-onnx. O spike mostra 
 - `data_dir` do VITS e do Kokoro é obsoleto e ignorado, com a mensagem "espeak-ng is no longer used", desde a v2.0.0. O `lang` do Kokoro também é ignorado.
 - A documentação do pacote `kokoro-multi-lang-v1_0` diz que só inglês e chinês têm suporte oficial, e o pacote lista léxicos só desses dois idiomas. O pacote contém a pasta `espeak-ng-data`.
 
-**Decisão:** priorizar a **última versão 1.x** do sherpa-onnx que ainda use `espeak-ng-data`. A versão 2.x NÃO é usada. A versão 1.x exata é **[a confirmar na implementação]**.
+**Decisão:** priorizar a **última versão 1.x** do sherpa-onnx que ainda use `espeak-ng-data`. A versão 2.x NÃO é usada. **Resultado do Grupo 1: v1.13.8** (seção 3.5).
 
 Se nenhuma 1.x servir, o trabalho PARA e o problema vai para o usuário antes de qualquer mudança para a 2.x, porque isso altera o suporte às vozes e a licença.
 
@@ -85,6 +85,94 @@ Primeira tarefa de implementação (não executada nesta fase):
 3. Conferir quais artefatos Android a tag publica (AAR ou `jniLibs`).
 4. Registrar a escolha, os motivos e os links no README e no `LICENCAS.md`, e fixar a versão em `gradle/libs.versions.toml` e nos scripts.
 5. Se uma voz não funcionar na versão escolhida, o app mostra o erro legível e o RESULTADOS.md registra "não suportado nesta versão". Isso é um resultado válido do spike.
+### 3.5 Resultado do Grupo 1 (decisão tomada)
+
+Consultas feitas no GitHub (código e releases do k2-fsa/sherpa-onnx) e no Hugging Face (espelho dos pacotes de modelo, `csukuangfj/<nome-do-pacote>`). Nada foi baixado.
+
+**Versão escolhida: sherpa-onnx v1.13.8** (publicada em 2026-09-10).
+
+Motivos:
+
+1. É a última 1.x. Depois dela vem a v2.0.0 (2026-10-23), que abandona o espeak-ng.
+2. No código da tag v1.13.8, o espeak-ng é usado e obrigatório no Kokoro. `kokoro-data-dir` é descrito como "Path to the directory containing dict for espeak-ng", e a validação exige `phontab`, `phonindex`, `phondata` e `intonations` dentro dele. No VITS/Piper, `vits-data-dir` também aponta para o espeak-ng, e quando é informado o `lexicon` é ignorado.
+3. O `kokoro-lang` da v1.13.8 lista `pt-br (Brazilian Portuguese)` como valor aceito, em "Used only by kokoro >= 1.0".
+4. Ela publica um AAR pronto, com hash SHA-256.
+
+**Artefatos Android da v1.13.8** (API do release):
+
+| Arquivo | Tamanho (bytes) | SHA-256 |
+|---------|-----------------|---------|
+| `sherpa-onnx-1.13.8.aar` (escolhido) | 50.129.134 | `633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96` |
+| `sherpa-onnx-static-link-onnxruntime-1.13.8.aar` (alternativa) | 38.691.998 | `b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471` |
+
+URL: `https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-1.13.8.aar`.
+
+O módulo que gera o AAR (`android/SherpaOnnxAar/sherpa_onnx`) declara `namespace = "com.k2fsa.sherpa.onnx"` e `minSdk = 21`, e contém `Tts.kt` na pasta `java`, além de `jniLibs`. Portanto **o AAR traz as classes Kotlin da API**, e não é preciso copiar código para o projeto. Isso foi deduzido da estrutura do módulo. A confirmação final é abrir o AAR baixado na tarefa 3.1.
+
+O AAR padrão (com onnxruntime compartilhado) é o escolhido, por ser o usado nos exemplos oficiais. A variante estática fica como alternativa, se o APK sair grande demais.
+
+**API Kotlin da v1.13.8** (arquivo `sherpa-onnx/kotlin-api/Tts.kt` da tag):
+
+- `OfflineTtsVitsModelConfig(model, lexicon, tokens, dataDir, dictDir, noiseScale, noiseScaleW, lengthScale)`.
+- `OfflineTtsKokoroModelConfig(model, voices, tokens, dataDir, lexicon, lang, dictDir, lengthScale)`.
+- `OfflineTtsModelConfig(vits, kokoro, ..., numThreads, debug, provider)`. O número de threads vai em `numThreads`.
+- `OfflineTtsConfig(model, ruleFsts, ruleFars, maxNumSentences = 1, silenceScale = 0.2f)`.
+- `OfflineTts(assetManager = null, config)` carrega do sistema de arquivos quando `assetManager` é nulo (`newFromFile`).
+- `sampleRate()`, `numSpeakers()`, `generate(text, sid, speed)`, `generateWithCallback(text, sid, speed, callback: (FloatArray) -> Int)`, `free()` e `release()`.
+- `dictDir` não é usado desde a v1.12.15, e a biblioteca avisa se for informado. O app deixa o campo vazio.
+
+**Geração com callback:** existe. No código nativo da v1.13.8:
+
+- o callback é chamado **na mesma thread** da geração, a cada `max_num_sentences` frases (padrão 1);
+- retornar `1` continua e `0` interrompe;
+- o array recebido só vale durante a chamada. O app copia os dados se precisar guardá-los;
+- no Kokoro, `max_num_sentences` diferente de 1 é ignorado.
+
+Portanto `primeiro_audio_ms` é suportado, e o "primeiro trecho" é a primeira frase gerada.
+
+**Pacotes de modelo** (release `tts-models`; tamanhos e hash da API; arquivos listados no espelho do Hugging Face):
+
+| Voz | Pacote | Tamanho | SHA-256 |
+|-----|--------|---------|---------|
+| Piper faber | `vits-piper-pt_BR-faber-medium.tar.bz2` | 67.183.065 bytes (64,1 MB) | `7add3f923ad6bc25ca8a192805fd1a64d1b3893e4611c4a9719545a825039a83` |
+| Piper cadu | `vits-piper-pt_BR-cadu-medium.tar.bz2` | 67.207.562 bytes (64,1 MB) | `aba78157d4b89acc17ddef15a70f4b2474f4c189d4de6035002ac7fec9d5d303` |
+| Kokoro | `kokoro-multi-lang-v1_0.tar.bz2` | 349.886.476 bytes (333,7 MB) | `60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4` |
+| Kokoro int8 | `kokoro-int8-multi-lang-v1_0.tar.bz2` | 132.353.410 bytes (126,2 MB) | `72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653` |
+
+O nome do pacote int8 está confirmado: `kokoro-int8-multi-lang-v1_0.tar.bz2`.
+
+Arquivos de cada pacote, conforme o espelho no Hugging Face:
+
+| Voz | Arquivos usados pelo app | Outros arquivos no pacote |
+|-----|--------------------------|---------------------------|
+| Piper faber | `pt_BR-faber-medium.onnx`, `tokens.txt`, `espeak-ng-data/` | `pt_BR-faber-medium.onnx.json`, `MODEL_CARD` |
+| Piper cadu | `pt_BR-cadu-medium.onnx`, `tokens.txt`, `espeak-ng-data/` | `pt_BR-cadu-medium.onnx.json`, `MODEL_CARD` |
+| Kokoro | `model.onnx`, `voices.bin`, `tokens.txt`, `espeak-ng-data/` | `LICENSE`, `README.md`, `dict/`, `lexicon-*.txt` (inglês e chinês), `*-zh.fst` |
+| Kokoro int8 | `model.int8.onnx`, `voices.bin`, `tokens.txt`, `espeak-ng-data/` | igual ao Kokoro |
+
+O `espeak-ng-data/` dos pacotes contém `phontab`, `phonindex`, `phondata` e `intonations`, que são os arquivos que a v1.13.8 valida.
+
+**Configuração por voz:**
+
+- **Piper:** `vits.model` aponta para o `.onnx`, `vits.tokens` para `tokens.txt`, `vits.dataDir` para `espeak-ng-data` e `vits.lexicon` fica vazio. `sid = 0`.
+- **Kokoro (normal e int8):** `kokoro.model`, `kokoro.voices`, `kokoro.tokens`, `kokoro.dataDir = espeak-ng-data`, `kokoro.lang = "pt-br"` e `kokoro.lexicon` vazio. O código exige `lexicon` ou `lang` em modelos multilíngues, e o app usa `lang`. `sid = 44`.
+
+**Speaker ID de `pm_santa`: 44.** A documentação do pacote mapeia `pm_santa` para 44. O `README.md` atual do pacote diz que a tabela tem 54 vozes, que `em_santa` foi acrescentada no ID 53 e que **os IDs de 0 a 52 não mudaram**. O mesmo `voices.bin` (28.200.960 bytes) está nos dois pacotes Kokoro, então o int8 também usa o 44.
+
+**Taxa de amostragem:** os `MODEL_CARD` de faber e cadu declaram **22.050 Hz**. A do Kokoro vem dos metadados do modelo. O app a lê com `sampleRate()` e a registra (`sr_hz`), sem valor fixo no código.
+
+**Licenças dos dados de treino** (dos `MODEL_CARD`, a detalhar no `LICENCAS.md`):
+
+- faber: dataset NabuCasa/voice-datasets, CC0;
+- cadu: dataset OHF-Voice/voice-datasets, CC0;
+- ambos são ajustes finos da voz inglesa "lessac" (medium), cuja licença ainda não foi consultada;
+- os pacotes Kokoro trazem um arquivo `LICENSE` (11.358 bytes), que ainda não foi lido.
+
+**Pontos de atenção:**
+
+1. **Data dos pacotes Kokoro:** os pacotes foram atualizados no release em 2026-10-26, depois da v2.0.0. Eles continuam trazendo `espeak-ng-data/` e os mesmos arquivos, e o README diz que os IDs 0 a 52 não mudaram. Mesmo assim, um metadado novo pode não ser lido pela v1.13.8. Isso só se confirma ao carregar o modelo no aparelho. Se falhar, o resultado é "não suportado nesta versão", e eu aviso você antes de procurar outro pacote.
+2. **Fonte das listagens:** a lista de arquivos veio do espelho no Hugging Face, e não de dentro dos `.tar.bz2`. A tarefa 3.2 confere os arquivos reais após a extração.
+
 ## 4. Estrutura do projeto
 
 ```
@@ -502,15 +590,15 @@ Sem esse resultado, o relatório NÃO afirmará que o projeto compila (Requisito
 
 | # | Item | Seção |
 |---|------|-------|
-| 1 | Qual é a última versão 1.x do sherpa-onnx que ainda usa espeak-ng-data, e se ela aceita `lang = "pt-br"` no Kokoro e carrega os pacotes Piper pt_BR | 3 |
-| 2 | Como a biblioteca da versão 1.x é obtida (AAR ou `jniLibs`, URL exata, hash) e se há coordenada Maven | 2, 3.2, 4 |
-| 3 | O AAR traz as classes Kotlin da API ou é preciso copiar o Kotlin da mesma tag | 3.2, 4 |
-| 3a | Nome real do pacote int8 (`kokoro-int8-multi-lang-v1_0.tar.bz2` na listagem observada) e seus arquivos, incluindo o speaker ID 44 | 6.2, 7 |
-| 3b | Onde o espeak-ng aparece (lib nativa, dados ou ambos) e os dados para a seção "Risco R1" do `LICENCAS.md` | 3.3 |
-| 4 | Campos exigidos de `OfflineTtsVitsModelConfig` e `OfflineTtsKokoroModelConfig` na versão escolhida | 7, 8.1 |
-| 5 | Arquivos obrigatórios de cada pacote de modelo | 6.3 |
-| 6 | Speaker ID 44 para `pm_santa` e idioma pt-br do Kokoro | 7 |
-| 7 | Existência e semântica da geração com callback, e granularidade dos trechos | 8.1 |
+| 1 | ~~Última 1.x com espeak-ng-data e suporte a `pt-br`~~ **Resolvido:** v1.13.8 (seção 3.5) | 3 |
+| 2 | ~~Como obter a biblioteca~~ **Resolvido:** `sherpa-onnx-1.13.8.aar`, URL e SHA-256 na seção 3.5. Coordenada Maven não foi procurada, pois o AAR basta | 2, 3.2, 4 |
+| 3 | ~~O AAR traz as classes Kotlin~~ **Resolvido em parte:** o módulo do AAR inclui `Tts.kt`. Falta abrir o AAR baixado (tarefa 3.1) | 3.2, 4 |
+| 3a | ~~Nome do pacote int8~~ **Resolvido:** `kokoro-int8-multi-lang-v1_0.tar.bz2`, com `model.int8.onnx` e o mesmo `voices.bin` | 6.2, 7 |
+| 3b | Onde o espeak-ng aparece. **Em parte:** os dados (`espeak-ng-data/`) vêm nos pacotes de modelo, e o código do espeak-ng é usado pela biblioteca nativa. Falta confirmar na fonte se ele é ligado estaticamente no `.so` e a licença exata | 3.3 |
+| 4 | ~~Campos de configuração~~ **Resolvido:** seção 3.5 | 7, 8.1 |
+| 5 | ~~Arquivos obrigatórios~~ **Resolvido pelo espelho no Hugging Face** (seção 3.5). Conferir após a extração (tarefa 3.2) | 6.3 |
+| 6 | ~~Speaker ID e idioma~~ **Resolvido:** `sid = 44`, `lang = "pt-br"`. O carregamento real só se confirma no aparelho (ponto de atenção 1 da seção 3.5) | 7 |
+| 7 | ~~Geração com callback~~ **Resolvido:** existe, roda na mesma thread, retorna 1 para continuar e 0 para parar, um trecho por frase | 8.1 |
 | 8 | Que o callback não distorce o RTF (limiar de 5%) | 8.1 |
 | 9 | Custo da amostragem de PSS e intervalo de 100 ms | 8.3 |
 | 10 | `MODE_STATIC` do `AudioTrack` com áudios longos | 8.5 |
