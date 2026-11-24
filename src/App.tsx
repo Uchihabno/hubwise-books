@@ -6,7 +6,6 @@
    ============================================================= */
 
 import { useCallback, useState } from 'react';
-import { Headphones } from 'lucide-react';
 import { StoreProvider, useStore } from './state/store';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { NavProvider, ROUTES_WITH_NAV, useNav } from './navigation/NavProvider';
@@ -17,8 +16,9 @@ import { BottomNav } from './components/BottomNav';
 import { MiniPlayer } from './components/MiniPlayer';
 import { Splash } from './screens/Splash';
 import { Onboarding } from './screens/Onboarding';
-import { TabPlaceholder } from './screens/TabPlaceholder';
-import { ProfileFoundation } from './screens/ProfileFoundation';
+import { Player } from './screens/Player';
+import { Profile } from './screens/Profile';
+import { usePlaybackClock } from './hooks/usePlaybackClock';
 import { ComponentsGuide } from './screens/ComponentsGuide';
 import { Home } from './screens/Home';
 import { Library } from './screens/Library';
@@ -35,22 +35,9 @@ function TabScreen({ tab }: { tab: TabId }) {
     case 'library':
       return <Library />;
     case 'player':
-      return (
-        <TabPlaceholder
-          title="Player"
-          icon={Headphones}
-          increment={4}
-          upcoming={[
-            'Capa em destaque, play/pause, voltar 15s e avançar 30s',
-            'Barra de progresso interativa, capítulos e velocidade',
-            'Timer de desligamento, favoritos e texto sincronizado',
-          ]}
-        >
-          <LoadedBookNote />
-        </TabPlaceholder>
-      );
+      return <Player />;
     case 'profile':
-      return <ProfileFoundation />;
+      return <Profile />;
   }
 }
 
@@ -71,22 +58,10 @@ function RouteScreen({ route }: { route: Route }) {
 
 const routeKey = (r: Route): string => ('bookId' in r ? `${r.name}:${r.bookId}` : r.name);
 
-/** Na aba Player (Incremento 4), mostra qual livro já está carregado. */
-function LoadedBookNote() {
-  const { state } = useStore();
-  const book = state.books.find((b) => b.id === state.player.bookId);
-  if (!book) return null;
-  return (
-    <p className="t-body loaded-note">
-      Livro carregado: <strong>{book.title}</strong>, {book.chapters[book.position.chapterIndex]?.title}. Os controles de
-      reprodução chegam no Incremento 4.
-    </p>
-  );
-}
-
 function MainApp() {
   const { tab, stack, current, setTab } = useNav();
-  const { state } = useStore();
+  const { state, dispatch } = useStore();
+  usePlaybackClock(); // o tempo do livro anda em qualquer tela, como num app de áudio
   const showNav = !current || ROUTES_WITH_NAV.includes(current.name);
 
   // Mini-player: só com livro carregado, fora da aba Player e onde há barra inferior
@@ -107,7 +82,7 @@ function MainApp() {
           art={loaded.cover}
           progress={chapterProgress(loaded)}
           playing={state.player.isPlaying}
-          onTogglePlay={() => setTab('player')}
+          onTogglePlay={() => dispatch({ type: state.player.isPlaying ? 'player/pause' : 'player/play' })}
           onOpen={() => setTab('player')}
         />
       )}
@@ -128,7 +103,7 @@ function Root() {
   else content = <MainApp />;
 
   return (
-    <PhoneFrame theme={state.prefs.theme} caption="Protótipo interativo · Incremento 3 — Criar · conversão e áudio do livro simulados">
+    <PhoneFrame theme={state.prefs.theme} caption="Protótipo interativo · Incremento 4 — Ouvir e ajustar · conversão e áudio do livro simulados">
       {/* key: ao reiniciar a demo, a navegação volta do zero (aba Início) */}
       <NavProvider key={String(state.onboardingDone)}>
         <ToastProvider>{content}</ToastProvider>

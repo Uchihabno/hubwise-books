@@ -86,6 +86,8 @@ export interface Prefs {
 export interface SleepTimer {
   mode: 'off' | 'minutes' | 'chapter';
   remainingSec: number;
+  /** opção escolhida no modo "minutes" (15, 30, 45, 60) — só para marcar na tela */
+  chosenMin?: number;
 }
 
 export interface PlayerState {

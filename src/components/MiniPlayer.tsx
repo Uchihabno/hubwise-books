@@ -36,7 +36,7 @@ export function MiniPlayer({ title, author, chapter, art, progress, playing, onT
           type="button"
           className="miniplayer__play"
           onClick={onTogglePlay}
-          aria-label={playing ? 'Pausar' : 'Reproduzir'}
+          aria-label={playing ? 'Pausar' : 'Tocar'}
         >
           {playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
         </button>

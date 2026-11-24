@@ -224,7 +224,7 @@ export function ComponentsGuide() {
             progress={0.38}
             playing={miniPlaying}
             onTogglePlay={() => setMiniPlaying((p) => !p)}
-            onOpen={() => toast('O player completo chega no Incremento 4')}
+            onOpen={() => toast('Exemplo: no app, este toque abre o Player')}
           />
         </Block>
 
