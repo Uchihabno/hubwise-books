@@ -118,7 +118,7 @@ Créditos obrigatórios a manter no app: Kokoro (Apache 2.0), Piper/vozes Faber 
 | T51 | Duração estimada: ~66 s de narração por página em 1x, distribuída entre os capítulos | Ordem de grandeza realista para o resumo e a narração | Duração real vem do áudio gerado |
 | T52 | `book/setNarration` grava voz e velocidade e marca o livro como pronto; "Usar nos próximos livros" atualiza o padrão nas preferências | Separa a configuração do livro da preferência geral | ViewModel da Narração + DataStore |
 | T53 | Etapas simuladas encurtam com "reduzir movimento" | Respeita a preferência de acessibilidade do sistema | `Settings.Global.ANIMATOR_DURATION_SCALE` |
-| T54 | Cancelar a **geração** não pede confirmação (só o processamento pede) | Na geração nada é perdido: o livro continua na biblioteca e recomeçar é um toque. No processamento, cancelar descarta o arquivo | — |
+| T54 | Cancelar a **geração** não pede confirmação (só o processamento pede) — aprovado pelo Bruno em 23/11/2026 | Na geração nada é perdido: o livro continua na biblioteca e recomeçar é um toque. No processamento, cancelar descarta o arquivo | — |
 
 ### Correções da revisão independente do Incremento 3 (23/11/2026)
 
