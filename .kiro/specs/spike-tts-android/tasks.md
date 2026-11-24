@@ -34,35 +34,35 @@ Este plano segue `requirements.md` e `design.md` (versão 4). **Nenhuma tarefa f
 
 ## Grupo 3: Scripts de download (PowerShell)
 
-- [ ] 3. Escrever os scripts em `android/spike-tts/scripts/`
-  - [ ] 3.1 `baixar-sherpa-onnx.ps1`: baixa a biblioteca Android da versão fixada para o local ignorado pelo Git. Idempotente, com validação de tamanho e `.part` renomeado só no fim. **[rede, a confirmar]**
-  - [ ] 3.2 `baixar-modelos.ps1`: baixa os 4 pacotes do release `tts-models`, extrai com `tar`, renomeia as pastas para `piper-faber`, `piper-cadu`, `kokoro-multi-lang-v1_0` e `kokoro-int8-multi-lang-v1_0` dentro de `modelos/`, confere os arquivos obrigatórios, informa falhas com clareza e imprime o tamanho de cada modelo em MB. **[rede, a confirmar]**
-  - [ ] 3.3 Parâmetro opcional para baixar só um modelo (útil para testes).
-  - [ ] 3.4 Rodar os scripts duas vezes e conferir a idempotência. **[rede]**
+- [ ] 3. Escrever os scripts em `android/spike-tts/scripts/` (commit `90d6740`)
+  - [x] 3.1 `baixar-sherpa-onnx.ps1`: rodado. O AAR (50.129.134 bytes) está em `app/libs/`, e o SHA-256 confere (também conferido pelo usuário). O AAR traz `classes.jar` e as bibliotecas nativas `arm64-v8a` (`libsherpa-onnx-jni.so`, `libonnxruntime.so`, `libsherpa-onnx-c-api.so`, `libsherpa-onnx-cxx-api.so`). As classes dentro do `classes.jar` e o manifesto do AAR não foram abertos.
+  - [x] 3.2 `baixar-modelos.ps1`: escrito, com tamanho e SHA-256 fixos dos 4 pacotes. **Não rodado** (~590 MB, aguarda autorização do usuário).
+  - [x] 3.3 Parâmetro `-Modelo` (`todos`, `piper-faber`, `piper-cadu`, `kokoro`, `kokoro-int8`).
+  - [ ] 3.4 Idempotência: conferida só no `baixar-sherpa-onnx.ps1`, onde a segunda execução não baixou de novo. Falta o `baixar-modelos.ps1`.
   - Requisitos: 6.6 a 6.9, 6.12 a 6.14
 
 ## Grupo 4: Lógica pura e testes unitários (sem sherpa-onnx)
 
-- [ ] 4. Dicionário de pronúncia
-  - [ ] 4.1 Implementar `PronunciationDictionary` (design 8.2): uma regex, mais longa primeiro, `IGNORE_CASE`, substituição por lambda.
-  - [ ] 4.2 Escrever `PronunciationDictionaryTest` com os casos da tabela do design (inclui variações de caixa e texto vazio).
+- [x] 4. Dicionário de pronúncia
+  - [x] 4.1 `PronunciationDictionary`: uma regex, mais longa primeiro, `IGNORE_CASE`, substituição por lambda.
+  - [x] 4.2 `PronunciationDictionaryTest`: casos da tabela do design, mais um teste de que o resultado não é reprocessado.
   - Requisitos: 5.1 a 5.9
 
-- [ ] 5. Métricas e estatísticas
-  - [ ] 5.1 Implementar `RunMetrics`: duração (amostras ÷ taxa), RTF e formatação da linha de log com `Locale.US` (inclui `carga_ms=reutilizado`, `primeiro_audio_ms=nao_suportado`, `mem_mb`, `mem_pico_mb`, `sr_hz`, `erro`).
-  - [ ] 5.2 Implementar `RunStats`: média e pior RTF, média de `primeiro_audio_ms` e maior `mem_pico_mb` das execuções 2 a 4. Execução 1 e execuções a partir da 5 não entram.
-  - [ ] 5.3 Escrever `RunMetricsTest` e `RunStatsTest` (taxas 22050 e 24000, formatação exata da linha, exclusão do aquecimento).
+- [x] 5. Métricas e estatísticas
+  - [x] 5.1 `RunMetrics`: duração, RTF, `linhaLog()` com `Locale.US` e `linhaErro()`.
+  - [x] 5.2 `RunStats`: média e pior RTF, maior `mem_pico_mb` e média de `primeiro_audio_ms` das execuções 2 a 4. A linha `RESUMO` também traz `medidas` e `mem_mb` (acréscimo ao design, para facilitar a planilha).
+  - [x] 5.3 `RunMetricsTest` e `RunStatsTest`.
   - Requisitos: 3.1 a 3.12, 3.14, 3.16
 
-- [ ] 6. Catálogo de vozes e localizador de modelos
-  - [ ] 6.1 Implementar `Voice` com as 4 vozes, usando os nomes de arquivo obtidos na tarefa 1.4. Speaker ID 44 para os dois Kokoro. **[a confirmar]**
-  - [ ] 6.2 Implementar `ModelLocator`: pasta `getExternalFilesDir/modelos`, criação da pasta, lista de arquivos faltantes, caminho esperado na mensagem.
-  - [ ] 6.3 Escrever `ModelLocatorTest` com pasta temporária (pasta ausente, arquivo faltando, tudo presente).
-  - [ ] 6.4 Colocar o parágrafo de exemplo (586 caracteres, do design) em recurso de string e escrever o teste de tamanho (550 a 650) e de presença de "HubWise Books" e "HubWise".
+- [x] 6. Catálogo de vozes e localizador de modelos
+  - [x] 6.1 `Voice` e `Vozes`: as 4 vozes, `sid = 44` e `lang = "pt-br"` nos dois Kokoro.
+  - [x] 6.2 `ModelLocator`: pasta `getExternalFilesDir/modelos`, criação, arquivos faltantes e mensagem com o caminho esperado.
+  - [x] 6.3 `ModelLocatorTest` com `TemporaryFolder`.
+  - [x] 6.4 Parágrafo em `TextoExemplo.kt` e `TextoExemploTest`. **Desvio do design:** o texto ficou numa constante Kotlin, e não em `strings.xml`, para que o teste rode na JVM sem Robolectric.
   - Requisitos: 2.2 a 2.4, 6.3 a 6.5, 6.10, 6.11
 
 - [ ] 7. Ponto de controle dos testes
-  - [ ] 7.1 Garantir que os testes unitários do grupo 4 compilam e passam. A execução é feita pelo usuário (tarefa 14), ou pelo agente se o ambiente tiver JDK e SDK. Não afirmar que passaram sem rodar.
+  - [ ] 7.1 Garantir que os testes unitários do grupo 4 compilam e passam. A execução é feita pelo usuário (tarefa 14), ou pelo agente se o ambiente tiver JDK e SDK. Não afirmar que passaram sem rodar. **Pendente:** esta máquina não tem JDK utilizável nem Gradle, então os testes foram escritos, mas não rodados.
 
 ## Grupo 5: Integração com o sherpa-onnx e áudio
 
