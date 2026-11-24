@@ -109,7 +109,7 @@ Este plano segue `requirements.md` e `design.md` (versão 4). **Nenhuma tarefa f
   - [ ] 13.3 Conferir que `RESULTADOS.md` não tem números inventados.
 
 - [ ] 14. Build e testes **[usuário]**
-  - [ ] 14.1 O usu��rio abre `android/spike-tts/` no Android Studio, aceita as instalações do SDK pedidas e espera o Gradle Sync.
+  - [ ] 14.1 O usuário abre `android/spike-tts/` no Android Studio, aceita as instalações do SDK pedidas e espera o Gradle Sync.
   - [ ] 14.2 O usuário roda os testes unitários e "Build > Build APK(s)", e envia ao agente o resultado (sucesso, ou a mensagem de erro).
   - [ ] 14.3 O agente corrige os erros recebidos. Repetir até o build passar. O relatório de entrega registra o resultado informado, com as versões das ferramentas.
   - Requisitos: 1.5, 10.6
