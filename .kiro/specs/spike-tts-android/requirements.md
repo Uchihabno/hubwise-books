@@ -16,6 +16,14 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 | 7 | Medir o tempo até o primeiro áudio (`primeiro_audio_ms`) se a API oferecer geração com callback. Se não oferecer, registrar "não suportado", sem bloquear. | Requisitos 3 e 8 |
 | 8 | Velocidade da fala fixa em 1.0 para todas as vozes. Registrar a taxa de amostragem (Hz) de cada modelo no RESULTADOS.md. | Requisitos 2, 3 e 8 |
 
+### Acréscimos da revisão 4
+
+| # | Acréscimo | Onde se aplica |
+|---|-----------|----------------|
+| 9 | Quarta voz no seletor: "Kokoro pm_santa (int8)". As 12 combinações (4 vozes × 1, 2 e 4 threads) entram no RESULTADOS.md. | Escopo e Requisitos 2, 4, 5, 6, 8 e 9 |
+| 10 | Prioridade a uma versão 1.x do sherpa-onnx com espeak-ng-data, com a evidência registrada. Risco R1 (GPL-3.0) documentado no LICENCAS.md. | Requisito 9 e design, seção 3 |
+| 11 | Scripts somente em PowerShell. Build feito pelo usuário no Android Studio. `applicationId` `com.hubwise.books.spiketts`. | Requisitos 6, 7 e 10 |
+
 ### Decisões da revisão (versão 2)
 
 | # | Decisão | Onde se aplica |
@@ -39,6 +47,7 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 | 1 | Piper pt_BR "faber" (medium) | Piper / VITS | Release `tts-models` do k2-fsa/sherpa-onnx |
 | 2 | Piper pt_BR "cadu" (medium) | Piper / VITS | Release `tts-models` do k2-fsa/sherpa-onnx |
 | 3 | Kokoro multilíngue v1.0, voz `pm_santa`, idioma pt-br | Kokoro | Release `tts-models` do k2-fsa/sherpa-onnx |
+| 4 | Kokoro multilíngue v1.0 **int8**, voz `pm_santa`, idioma pt-br | Kokoro (quantizado) | Pacote int8 da release `tts-models`. Mede se o modelo reduzido mantém a qualidade e cabe melhor no celular (risco R4). O nome do arquivo na listagem observada é `kokoro-int8-multi-lang-v1_0.tar.bz2`. |
 
 ### Glossário
 
@@ -77,7 +86,7 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 #### Critérios de aceitação
 
 1. O app DEVE ter uma única tela com um seletor de voz, um campo de texto e o botão "Gerar e tocar".
-2. O seletor DEVE listar exatamente as 3 vozes avaliadas: Piper faber, Piper cadu e Kokoro pm_santa.
+2. O seletor DEVE listar exatamente as 4 vozes avaliadas: "Piper faber", "Piper cadu", "Kokoro pm_santa" e "Kokoro pm_santa (int8)".
 3. O campo de texto DEVE vir preenchido com um parágrafo de exemplo em português do Brasil, com cerca de 600 caracteres (faixa aceitável: 550 a 650).
 4. O parágrafo de exemplo DEVE conter "HubWise Books" e "HubWise", para exercitar o dicionário de pronúncia.
 5. O campo de texto DEVE ser editável.
@@ -116,7 +125,7 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
     2. SE a versão escolhida NÃO oferecer essa geração, ENTÃO o app DEVE exibir e registrar `primeiro_audio_ms=nao_suportado`. Isso NÃO é bloqueante para o spike.
     3. O tempo DEVE ser contado a partir do toque, e portanto inclui a aplicação do dicionário. QUANDO o toque também disparar a carga do modelo, o tempo de carga estará incluído. O README e o RESULTADOS.md DEVEM orientar a comparar o `primeiro_audio_ms` das execuções medidas (exec 2 a 4), nas quais o modelo já está carregado.
     4. Se o callback for usado para gerar o áudio medido, o RTF e o tempo de geração DEVEM vir dessa mesma chamada. O design DEVE definir como verificar que o uso do callback não distorce o RTF. A forma exata fica "a confirmar na implementação".
-15. **Velocidade fixa.** O app DEVE gerar o áudio com velocidade 1.0 para as 3 vozes. A velocidade NÃO DEVE ser configurável na tela.
+15. **Velocidade fixa.** O app DEVE gerar o áudio com velocidade 1.0 para as 4 vozes. A velocidade NÃO DEVE ser configurável na tela.
 16. **Taxa de amostragem.** O app DEVE ler a taxa de amostragem (Hz) de cada modelo carregado, exibi-la na tela e registrá-la no log (`sr_hz`). A duração do áudio (item 3) DEVE usar essa taxa.
 
 ### Requisito 4: Teste com 1, 2 e 4 threads
@@ -125,7 +134,7 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 
 #### Critérios de aceitação
 
-1. O app DEVE permitir gerar com 1, 2 e 4 threads para cada uma das 3 vozes, o que dá 9 combinações.
+1. O app DEVE permitir gerar com 1, 2 e 4 threads para cada uma das 4 vozes, o que dá 12 combinações.
 2. O número de threads escolhido DEVE ser aplicado de fato na configuração do motor de inferência ao carregar o modelo.
 3. O número de threads DEVE aparecer na tela de resultados e no log de cada geração.
 4. O README DEVE orientar a registrar o número de núcleos do aparelho em RESULTADOS.md, para que se interprete que 4 threads em um aparelho de 4 núcleos disputa recursos com o sistema.
@@ -142,7 +151,7 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 2. A substituição mais longa ("HubWise Books") DEVE ser aplicada antes da mais curta ("HubWise"), para que a entrada longa não seja quebrada pela curta.
 3. A substituição NÃO DEVE diferenciar maiúsculas de minúsculas. "hubwise books", "HUBWISE" e "HubWise" DEVEM ser substituídos. O texto de substituição é sempre o do dicionário, exatamente como escrito, independentemente da caixa original.
 4. A substituição DEVE ocorrer em todas as ocorrências no texto, e não só na primeira.
-5. O dicionário DEVE valer para as 3 vozes.
+5. O dicionário DEVE valer para as 4 vozes.
 6. O texto exibido no campo de edição NÃO DEVE ser alterado. A substituição vale apenas para o texto enviado ao motor.
 7. O app DEVE registrar no Logcat o texto efetivamente enviado ao motor, ou um trecho dele, para permitir conferir a aplicação do dicionário.
 8. O dicionário DEVE ficar definido em um único local do código, em formato de dados e não espalhado em condicionais, para facilitar ajustes.
@@ -164,7 +173,7 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 3. Os modelos NÃO DEVEM ser empacotados no APK. O app DEVE ler cada modelo da pasta específica do app no armazenamento externo, obtida com `getExternalFilesDir` (caminho típico: `/sdcard/Android/data/<applicationId>/files/`). O `applicationId` e a estrutura de subpastas por voz ficam para o design.
 4. O app DEVE criar essa pasta ao iniciar, se ela não existir, e DEVE mostrar na tela o caminho completo dela, para o usuário saber onde copiar os modelos.
 5. O app NÃO DEVE exigir permissão de armazenamento para ler essa pasta. Em `minSdk 26`, a pasta específica do app dispensa permissão em todas as versões suportadas, e isso DEVE ser confirmado na implementação.
-6. O projeto DEVE oferecer um script de download para o computador do desenvolvedor, que baixe os 3 modelos da release `tts-models` do projeto k2-fsa/sherpa-onnx, extraia cada um e deixe a estrutura pronta para copiar, em uma pasta local ignorada pelo Git (por exemplo `android/spike-tts/modelos/`).
+6. O projeto DEVE oferecer um script de download para o computador do desenvolvedor, que baixe os 4 pacotes de modelo da release `tts-models` do projeto k2-fsa/sherpa-onnx, extraia cada um e deixe a estrutura pronta para copiar, em uma pasta local ignorada pelo Git (por exemplo `android/spike-tts/modelos/`).
 7. O script DEVE ser idempotente. Se o modelo já existir, não baixa de novo.
 8. O script DEVE informar claramente falha de rede ou arquivo corrompido, sem deixar um download parcial parecendo válido.
 9. O README DEVE explicar, como alternativa manual ao script, de onde baixar cada modelo e como extrair.
@@ -209,7 +218,7 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 2. O arquivo DEVE conter uma tabela de desempenho em Markdown com no mínimo estas colunas: **Aparelho**, **Voz**, **Threads**, **Tempo de carga**, **RTF médio (3 medidas)**, **RTF pior caso (3 medidas)**, **Memória (MB)**, **Primeiro áudio (ms)** e **Observações**.
 2b. A coluna **Memória (MB)** DEVE registrar os dois valores de cada combinação: PSS após a carga (`mem_mb`) e pico durante a geração (`mem_pico_mb`, o maior das 3 medidas). A coluna **Primeiro áudio (ms)** DEVE registrar a média das 3 medidas, ou "não suportado".
 2a. O arquivo DEVE conter uma tabela de tamanhos, separada da de desempenho, com: **Tamanho de cada modelo (MB)**, **Taxa de amostragem (Hz)** (um valor por voz) e **Tamanho do APK sem modelos (MB)**. O tamanho do APK é único para o spike, e não por linha de desempenho. O arquivo DEVE informar que a velocidade da fala foi fixada em 1.0.
-3. A tabela de desempenho DEVE vir pré-estruturada com as linhas das 9 combinações (3 vozes × 1, 2 e 4 threads) por aparelho, e células vazias a preencher.
+3. A tabela de desempenho DEVE vir pré-estruturada com as linhas das 12 combinações (4 vozes × 1, 2 e 4 threads) por aparelho, e células vazias a preencher.
 4. O arquivo DEVE ter uma seção para identificar cada aparelho testado: modelo, chipset, número de núcleos, RAM e versão do Android.
 5. O arquivo DEVE indicar a unidade de cada coluna (por exemplo, "s" ou "ms" para tempo, e "MB" para tamanho).
 6. O arquivo DEVE explicar como cada valor foi obtido: 1 execução de aquecimento descartada, 3 execuções medidas, média aritmética e pior caso (maior RTF das 3). O tempo de carga é o da carga que precede o aquecimento. O arquivo DEVE apontar para o README.
@@ -225,13 +234,14 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 
 1. O projeto DEVE conter uma nota de licenças em português do Brasil, em arquivo separado: `android/spike-tts/LICENCAS.md`. O `RESULTADOS.md` e o README DEVEM apontar para ele.
 2. A nota DEVE listar, para cada componente: nome, versão usada, licença (identificador SPDX, quando existir), origem (URL) e se o componente é redistribuído dentro do APK.
-3. A nota DEVE cobrir no mínimo: sherpa-onnx, onnxruntime, espeak-ng-data, o modelo Piper pt_BR faber, o modelo Piper pt_BR cadu e o modelo Kokoro multilíngue v1.0 com a voz pm_santa.
+3. A nota DEVE cobrir no mínimo: sherpa-onnx, onnxruntime, espeak-ng, espeak-ng-data, o modelo Piper pt_BR faber, o modelo Piper pt_BR cadu, o modelo Kokoro multilíngue v1.0 com a voz pm_santa e o pacote Kokoro int8 (a confirmar se tem a mesma licença do modelo original).
 4. A nota DEVE cobrir, quando aplicável, os dados de treino e as bases das vozes. Por exemplo, a licença do dataset usado para treinar cada voz Piper pode ser mais restritiva que a do código.
 5. As licenças DEVEM ser confirmadas na fonte (arquivo de licença do modelo, cartão do modelo ou repositório), e NÃO por memória. QUANDO não for possível confirmar, ENTÃO a nota DEVE marcar o item como "não confirmado" e indicar o que falta verificar.
 6. A nota DEVE destacar qualquer restrição relevante para uso comercial ou redistribuição: atribuição obrigatória, copyleft, limitação de uso comercial ou termos do dataset.
 7. A nota DEVE avisar que não é aconselhamento jurídico.
 
-**Ponto a confirmar na implementação:** o espeak-ng-data é citado no pedido, mas as versões recentes do sherpa-onnx podem ter deixado de usar o espeak-ng. Se isso se confirmar para a versão escolhida, a nota DEVE registrar que o componente não é usado ou não é redistribuído, em vez de omiti-lo. A licença do espeak-ng é GPL v3 ou posterior, e por isso a pergunta importa para o produto.
+8. **Risco R1: espeak-ng (GPL-3.0).** As vozes foram aprovadas com fonemização pelo espeak-ng (Kokoro via `espeakng_loader`, Piper com espeak-ng embutido). Por isso o spike usa uma versão 1.x do sherpa-onnx que ainda usa o espeak-ng-data (design, seção 3). A nota DEVE ter uma seção própria "Risco R1: espeak-ng" com: a licença (GPL-3.0, a confirmar na fonte), onde o componente aparece (biblioteca nativa, pasta de dados dos modelos, ou ambos), se é redistribuído dentro do APK, a versão do sherpa-onnx escolhida e o motivo, o efeito possível sobre o produto (a avaliar com apoio jurídico, sem conclusão no documento) e alternativas a estudar fora do spike.
+9. SE a versão escolhida do sherpa-onnx deixar de usar o espeak-ng, ENTÃO a nota DEVE registrar que ele não é usado ou não é redistribuído, em vez de omiti-lo.
 
 ### Requisito 10: Qualidade, reprodutibilidade e entrega
 
@@ -253,7 +263,7 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 |---|-------------------|---------|
 | 1 | O Kokoro multilíngue v1.0 é anunciado pelo sherpa-onnx com suporte oficial a inglês e chinês. O português (pt-br) pode ter suporte parcial ou depender de configuração específica. | A voz 3 pode soar incorreta ou falhar. O spike deve registrar isso como resultado, e não esconder. |
 | 2 | O modelo Kokoro (cerca de 300 MB sem quantização) é bem maior que os Piper medium. | Pesa no tempo de carga e no uso de memória. Como os modelos ficam fora do APK, o tamanho do APK medido NÃO reflete o custo de distribuição do produto. O tamanho dos modelos deve ser lido junto com ele. |
-| 3 | O comportamento do espeak-ng mudou entre versões do sherpa-onnx (ver nota no Requisito 9). | Afeta a pronúncia, o tamanho dos modelos e a nota de licenças. |
+| 3 | **R1.** O espeak-ng mudou entre versões do sherpa-onnx (a 2.x não o usa) e é GPL-3.0. O spike prioriza uma versão 1.x com espeak-ng-data (Requisito 9.8). | Afeta a pronúncia, o tamanho dos modelos, a nota de licenças e, no produto, a distribuição do app. |
 | 4 | Os nomes de classes e parâmetros de configuração do sherpa-onnx variam entre versões. | Ficam para o design, marcados como "a confirmar na implementação". |
 | 5 | A medição depende do aparelho, da temperatura e da carga do sistema. | Os resultados só valem para o aparelho listado. Por isso o RESULTADOS.md exige a identificação dele. |
 | 6 | O ambiente de desenvolvimento pode não ter JDK, Android SDK ou Gradle instalados. | A verificação de build (Requisito 10.6) pode exigir a instalação feita pelo Android Studio. |
