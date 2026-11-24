@@ -89,8 +89,7 @@ class DataLayerTest {
 
     @Test fun atualizar_livro_nao_apaga_os_capitulos() = runBlocking {
         repo.seedDemoIfNeeded()
-        val dom = repo.books.first().first { it.id == "dom-casmurro" }
-        repo.update(dom.copy(favorite = false, title = "Dom Casmurro (editado)"))
+        repo.update("dom-casmurro") { it.copy(favorite = false, title = "Dom Casmurro (editado)") }
         val depois = repo.books.first().first { it.id == "dom-casmurro" }
         assertEquals("Dom Casmurro (editado)", depois.title)
         assertFalse(depois.favorite)
@@ -99,11 +98,25 @@ class DataLayerTest {
 
     @Test fun adicionar_e_remover_livro() = runBlocking {
         repo.seedDemoIfNeeded()
-        repo.add(com.hubwise.books.domain.Discover.all.first().toBook(1L))
+        assertTrue(repo.add(com.hubwise.books.domain.Discover.all.first().toBook(1L)))
+        assertFalse(repo.add(com.hubwise.books.domain.Discover.all.first().toBook(2L))) // repetido: ignora, sem erro
         assertEquals(5, repo.books.first().size)
         assertEquals(5, repo.books.first().first { it.id == "quincas-borba" }.chapters.size)
         repo.remove("quincas-borba")
         assertEquals(4, repo.books.first().size)
+    }
+
+    @Test fun alteracoes_seguidas_nao_se_apagam() = runBlocking {
+        repo.seedDemoIfNeeded()
+        // favoritar duas vezes volta ao valor original; editar logo depois não desfaz o favorito
+        repo.update("o-alienista") { it.copy(favorite = !it.favorite) }
+        repo.update("o-alienista") { it.copy(favorite = !it.favorite) }
+        repo.update("o-alienista") { it.copy(favorite = !it.favorite) }
+        repo.update("o-alienista") { it.copy(title = "Novo título") }
+        val b = repo.books.first().first { it.id == "o-alienista" }
+        assertTrue(b.favorite)
+        assertEquals("Novo título", b.title)
+        assertEquals(null, repo.update("nao-existe") { it })
     }
 
     @Test fun remover_o_livro_do_player_esvazia_o_player() = runBlocking {

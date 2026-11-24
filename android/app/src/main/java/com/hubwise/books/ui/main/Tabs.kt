@@ -63,7 +63,6 @@ private fun TabPage(title: String, content: @Composable () -> Unit) {
     }
 }
 
-
 @Composable
 fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (String) -> Unit) {
     val c = HubWiseTheme.colors

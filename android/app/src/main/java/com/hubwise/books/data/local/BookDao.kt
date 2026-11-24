@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import com.hubwise.books.domain.Book
 import kotlinx.coroutines.flow.Flow
 
 /** DAO = "objeto de acesso aos dados": as consultas que o app faz no banco. */
@@ -31,6 +32,13 @@ interface BookDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertChapters(chapters: List<ChapterEntity>)
 
+    @Query("SELECT EXISTS(SELECT 1 FROM books WHERE id = :id)")
+    suspend fun exists(id: String): Boolean
+
+    @Transaction
+    @Query("SELECT * FROM books WHERE id = :id")
+    suspend fun getBook(id: String): BookWithChapters?
+
     /** Atualiza só a linha do livro (capítulos ficam intactos). */
     @Update
     suspend fun updateBook(book: BookEntity)
@@ -38,6 +46,20 @@ interface BookDao {
     /** Apaga o livro; o CASCADE apaga os capítulos junto. */
     @Query("DELETE FROM books WHERE id = :id")
     suspend fun deleteBook(id: String)
+
+    /**
+     * Lê o livro ATUAL do banco, aplica a mudança e grava — tudo numa transação.
+     * Duas mudanças seguidas (favoritar e editar, ou o player salvando a posição
+     * no A5) nunca apagam uma à outra, porque cada uma parte do que está gravado.
+     * Devolve o livro como ficou (ou null se ele não existe mais).
+     */
+    @Transaction
+    suspend fun updateWith(id: String, change: (Book) -> Book): Book? {
+        val current = getBook(id)?.toDomain() ?: return null
+        val updated = change(current)
+        updateBook(updated.toEntity())
+        return updated
+    }
 
     /** livro e capítulos entram juntos ou nada entra */
     @Transaction

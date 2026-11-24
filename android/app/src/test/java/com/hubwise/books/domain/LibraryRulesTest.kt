@@ -110,10 +110,13 @@ class LibraryRulesTest {
 
     @Test fun velocidade_e_tempo_restante() {
         assertEquals("1.25x", formatSpeed(1.25f))
-        assertEquals("1x", formatSpeed(1f))
+        assertEquals("1.0x", formatSpeed(1f))
         assertEquals("0.75x", formatSpeed(0.75f))
-        assertEquals("2x", formatSpeed(2f))
+        assertEquals("2.0x", formatSpeed(2f))
         assertEquals(2352, b("dom-casmurro").remainingAtSpeedSec) // 2.940 s ÷ 1,25
+        // 1 s restante a 2x = 0,5 s → ainda "menos de 1 min" (não "0min")
+        val quase = b("dom-casmurro").copy(position = Position(9, 384), speed = 2f)
+        assertEquals("menos de 1 min", formatDuration(quase.remainingAtSpeedSec))
     }
 
     @Test fun descubra() {

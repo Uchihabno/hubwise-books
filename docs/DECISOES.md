@@ -202,3 +202,32 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | A1-21 | Abertura recomeça se a tela girar durante os 2,4 s (aceito) | Caso raro e inofensivo; não vale a complexidade |
 | A1-22 | `allowBackup` ligado sem regras por enquanto; regras de backup entram no A3, junto com os arquivos importados (limite de 25 MB) | Hoje banco e preferências voltam juntos sem risco |
 | A1-23 | Testes reforçados: toque que pula a abertura, girar a tela mantém a aba, "Pular" grava a apresentação vista, CASCADE sem ajuda manual | Pontos da revisão que passavam sem provar o critério |
+
+## Técnica — A2 · Biblioteca e Detalhes (24/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A2-1 | Regras de busca, filtro, ordenação, estado dos capítulos e "ouvir" em `domain/Library.kt` (Kotlin puro, testadas) | Mesma separação do protótipo (T32): telas não fazem contas |
+| A2-2 | Busca sem acento com `Normalizer` (NFD) e ordem alfabética com `Collator` pt-BR | "memorias" acha "Memórias"; "Á" ordena junto com "A" |
+| A2-3 | Atualizar livro com `@Update` (só a linha do livro); adicionar com `@Insert(ABORT)`; remover por id | Nunca apaga capítulos (A1-14) |
+| A2-4 | Livro carregado no player guardado no DataStore (`player_book_id`); remover esse livro esvazia o player; o player só mostra livro com narração pronta | Mesma regra do protótipo (T37, T74) |
+| A2-5 | Cada aba tem a própria pilha (Início → Detalhes, Biblioteca → Detalhes); tocar na aba em que você já está volta ao começo dela | Detalhes "por cima" da aba de origem, com a barra inferior marcando a aba certa |
+| A2-6 | Ações de livro num lugar só (`BookActionsHost` + `BookActionsState` com `Saver`) usado pela Biblioteca e pelos Detalhes | Mesmo comportamento nas duas telas (T36); girar a tela não fecha o menu |
+| A2-7 | Avisos curtos do ViewModel por um canal (`Channel`) mostrados em snackbar, um de cada vez | Cada aviso aparece uma vez, mesmo se a tela girar |
+| A2-8 | Botões de funções futuras (Importar, Configurar narração) avisam em qual incremento chegam | Sem botão sem ação (T14) |
+| A2-9 | Player provisório: mostra o livro carregado, capítulo e progresso, e avisa que o áudio chega no A5 | O fluxo "Ouvir → Player" já fica ligado de ponta a ponta |
+| A2-10 | Testes de tela acionam botões pela ação de acessibilidade (`OnClick`) | No Robolectric, toques simulados não chegam às janelas de folhas e diálogos; a ação é a mesma que o TalkBack usa |
+
+### Correções da revisão independente do A2 (24/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A2-11 | Toda mudança em livro lê o registro atual do banco e grava numa transação (`BookDao.updateWith`) | Favoritar e editar seguidos (e, no A5, o player salvando a posição) não apagam mais um ao outro |
+| A2-12 | Adicionar livro já existente é ignorado sem erro, e o aviso só aparece se o livro entrou | Dois toques em "Adicionar" fechavam o app; o mesmo caminho servirá à importação (A3) |
+| A2-13 | A busca da Biblioteca some ao trocar de aba ou girar a tela | Igual ao protótipo: a busca é momentânea (T35) |
+| A2-14 | Na grade, capa, progresso, título e situação formam um botão só, lido inteiro pelo TalkBack | Tocar no título também abre; sem leitura duplicada |
+| A2-15 | Velocidade como no protótipo ("1.0x", "1.25x"); tempo restante arredonda para cima ("menos de 1 min", nunca "0min") | Fidelidade (formatSpeed e T75) |
+| A2-16 | Favorito nos Detalhes é uma chave liga/desliga ("Favorito, ligado"); ordenação é um grupo de opções únicas | Acessibilidade (igual ao `aria-pressed` e radiogroup do protótipo) |
+| A2-17 | Ids de livro codificados nas rotas de navegação | Arquivos importados no A3 podem ter "/" ou "?" no nome |
+| A2-18 | Estante da Início e "Mais recentes" mostram os livros importados mais recentemente primeiro (aceito) | Diferença pequena da ordem do protótipo; mais útil quando a biblioteca crescer |
+| A2-19 | Testes novos: corridas e duplicidade no ViewModel, recomeçar, livro não encontrado, Detalhes pela Início, player esvaziado, estados vazios, busca ao trocar de aba; toques reais fora de folhas | Pontos que a revisão apontou sem cobertura |

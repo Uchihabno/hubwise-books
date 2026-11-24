@@ -1,5 +1,6 @@
 package com.hubwise.books.ui.main
 
+import android.net.Uri
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +50,7 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     val start: String get() = "$route/main"
 
     /** Detalhes abertos DENTRO desta aba (a barra inferior continua nela) */
-    fun details(bookId: String) = "$route/details/$bookId"
+    fun details(bookId: String) = "$route/details/${Uri.encode(bookId)}" // id com "/" ou "?" não quebra a rota
 }
 
 /*

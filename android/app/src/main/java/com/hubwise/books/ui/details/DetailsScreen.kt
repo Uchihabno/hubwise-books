@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,12 +82,21 @@ fun DetailsScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit, onListen
             IconAction(AppIcons.ArrowLeft, "Voltar", onBack)
             Spacer(Modifier.weight(1f))
             if (book != null) {
-                IconAction(
-                    if (book.favorite) AppIcons.HeartFilled else AppIcons.Heart,
-                    if (book.favorite) "Remover dos favoritos" else "Adicionar aos favoritos",
-                    { vm.toggleFavorite(book.id) },
-                    tint = if (book.favorite) c.accent else c.text,
-                )
+                // chave liga/desliga: o TalkBack lê "Favorito, ligado"
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .toggleable(value = book.favorite, role = Role.Switch) { vm.toggleFavorite(book.id) }
+                        .semantics { contentDescription = "Favorito" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (book.favorite) AppIcons.HeartFilled else AppIcons.Heart,
+                        contentDescription = null,
+                        tint = if (book.favorite) c.accent else c.text,
+                    )
+                }
                 IconAction(AppIcons.More, "Mais ações", { actions.openMenu(book.id) })
             }
         }

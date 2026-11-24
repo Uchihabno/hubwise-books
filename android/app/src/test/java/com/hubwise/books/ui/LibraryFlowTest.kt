@@ -4,7 +4,13 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -57,13 +63,14 @@ class LibraryFlowTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var db: AppDatabase
     private lateinit var prefs: PrefsRepository
+    private lateinit var vm: AppViewModel
 
     @Before fun start() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
         prefs = PrefsRepository(PreferenceDataStoreFactory.create(scope = scope) { java.io.File(tmp.root, "p.preferences_pb") })
         runBlocking { prefs.setOnboardingDone() }
-        val vm = AppViewModel(prefs, BookRepository(db.bookDao(), prefs))
+        vm = AppViewModel(prefs, BookRepository(db.bookDao(), prefs))
         compose.setContent { HubWiseBooksApp(vm) }
         // passa a abertura
         compose.mainClock.autoAdvance = false
@@ -127,12 +134,12 @@ class LibraryFlowTest {
 
     @Test fun busca_sem_acento() {
         openLibrary()
-        compose.onNodeWithContentDescription("Buscar na biblioteca").performTextInput("memorias")
+        compose.onNodeWithTag("busca").performTextInput("memorias")
         waitFor("1 livro · Mais recentes")
-        compose.onNodeWithText("Memórias Póstumas de Brás Cubas").assertExists()
+        compose.onNodeWithContentDescription("Memórias Póstumas de Brás Cubas, Machado de Assis", substring = true).assertExists()
         compose.onNodeWithContentDescription("Limpar busca").click()
         waitFor("4 livros · Mais recentes")
-        compose.onNodeWithContentDescription("Buscar na biblioteca").performTextInput("tolkien")
+        compose.onNodeWithTag("busca").performTextInput("tolkien")
         waitFor("Nenhum livro encontrado")
         compose.onNodeWithText("Limpar filtros").click()
         waitFor("4 livros · Mais recentes")
@@ -230,16 +237,16 @@ class LibraryFlowTest {
         compose.onNode(hasSetTextAction() and hasText("Título")).performTextInput("O Alienista (ed.)") // campo pelo rótulo
         compose.onNodeWithText("Salvar").click()
         waitFor("Informações salvas")
-        waitFor("O Alienista (ed.)")
+        eventually { compose.onAllNodes(hasContentDescription("O Alienista (ed.)", substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun favoritar_pelos_detalhes() {
         openLibrary()
         compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. 32% ouvido").click()
         waitFor("Capítulos")
-        compose.onNodeWithContentDescription("Remover dos favoritos").click()
+        compose.onNodeWithContentDescription("Favorito").assertIsOn().performClick() // toque real (fora de folha)
         waitFor("Removido dos favoritos")
-        compose.onNodeWithContentDescription("Adicionar aos favoritos").assertExists()
+        compose.onNodeWithContentDescription("Favorito").assertIsOff()
     }
 
     @Test fun descubra_adiciona_a_biblioteca() {
@@ -256,5 +263,68 @@ class LibraryFlowTest {
     private fun openLibraryCount(text: String) {
         compose.onNodeWithText("Biblioteca").click()
         waitFor(text)
+    }
+
+    @Test fun recomecar_pede_confirmacao_e_zera() {
+        openLibrary()
+        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. 32% ouvido").performClick()
+        waitFor("Recomeçar")
+        compose.onNodeWithText("Recomeçar").performClick()
+        waitFor("Recomeçar o livro?")
+        compose.onAllNodes(hasText("Recomeçar") and hasClickAction())[1].click() // o do diálogo
+        waitFor("Progresso reiniciado")
+        waitFor("Ainda não iniciado", substring = true)
+        compose.onNodeWithText("Ouvir").assertExists()
+    }
+
+    @Test fun detalhes_abertos_pela_inicio_mantem_a_aba_inicio() {
+        compose.onNodeWithContentDescription("Ver detalhes de Dom Casmurro").performClick()
+        waitFor("Capítulos")
+        compose.onNode(hasText("Início") and hasClickAction()).assertIsSelected()
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        waitFor("Olá, Bruno!")
+    }
+
+    @Test fun remover_livro_do_player_esvazia_o_player() {
+        compose.onNodeWithText("Continuar").performClick()
+        waitFor("Livro pronto no player", substring = true)
+        compose.onNodeWithText("Ver detalhes").performClick()
+        waitFor("Capítulos")
+        compose.onNodeWithContentDescription("Mais ações").performClick()
+        waitFor("Remover da biblioteca")
+        compose.onNodeWithText("Remover da biblioteca").click()
+        waitFor("Remover da biblioteca?")
+        compose.onNodeWithText("Remover").click()
+        waitFor("Nada tocando agora")
+    }
+
+    @Test fun continue_ouvindo_vazio() {
+        vm.restart("dom-casmurro")
+        vm.restart("o-alienista")
+        waitFor("Nada em andamento")
+        compose.onNodeWithText("Abrir biblioteca").performClick()
+        waitFor("4 livros · Mais recentes")
+    }
+
+    @Test fun descubra_esvaziado() {
+        com.hubwise.books.domain.Discover.all.forEach { vm.addFromDiscover(it) }
+        waitFor("Você já adicionou todas as sugestões. Novas obras chegam em breve.")
+    }
+
+    @Test fun livro_nao_encontrado() {
+        compose.onNodeWithContentDescription("Ver detalhes de Dom Casmurro").performClick()
+        waitFor("Capítulos")
+        vm.removeBook("dom-casmurro") // removido "por fora" (ex.: outra tela)
+        waitFor("Livro não encontrado")
+    }
+
+    @Test fun busca_some_ao_trocar_de_aba() {
+        openLibrary()
+        compose.onNodeWithTag("busca").performTextInput("memorias")
+        waitFor("1 livro · Mais recentes")
+        compose.onNode(hasText("Perfil") and hasClickAction()).performClick()
+        waitFor("Tema escuro")
+        compose.onNode(hasText("Biblioteca") and hasClickAction()).performClick()
+        waitFor("4 livros · Mais recentes")
     }
 }

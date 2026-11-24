@@ -102,25 +102,23 @@ class AppViewModel(
 
     fun addFromDiscover(item: DiscoverItem) {
         viewModelScope.launch {
-            bookRepo.add(item.toBook(now()))
-            notify("“${item.title}” está na sua biblioteca")
+            // só avisa se entrou de verdade (dois toques rápidos não duplicam nem fecham o app)
+            if (bookRepo.add(item.toBook(now()))) notify("“${item.title}” está na sua biblioteca")
         }
     }
 
     fun toggleFavorite(id: String) {
-        val b = find(id) ?: return
         viewModelScope.launch {
-            bookRepo.update(b.copy(favorite = !b.favorite))
-            notify(if (b.favorite) "Removido dos favoritos" else "Adicionado aos favoritos")
+            val b = bookRepo.update(id) { it.copy(favorite = !it.favorite) } ?: return@launch
+            notify(if (b.favorite) "Adicionado aos favoritos" else "Removido dos favoritos")
         }
     }
 
     /** Editar: devolve false (e não salva) se título ou autor estiverem vazios. */
     fun editBook(id: String, title: String, author: String, category: Category): Boolean {
-        val b = find(id) ?: return false
-        if (title.isBlank() || author.isBlank()) return false
+        if (find(id) == null || title.isBlank() || author.isBlank()) return false
         viewModelScope.launch {
-            bookRepo.update(b.copy(title = title.trim(), author = author.trim(), category = category))
+            bookRepo.update(id) { it.copy(title = title.trim(), author = author.trim(), category = category) } ?: return@launch
             notify("Informações salvas")
         }
         return true
@@ -135,9 +133,8 @@ class AppViewModel(
     }
 
     fun restart(id: String) {
-        val b = find(id) ?: return
         viewModelScope.launch {
-            bookRepo.update(b.restarted())
+            bookRepo.update(id) { it.restarted() } ?: return@launch
             notify("Progresso reiniciado")
         }
     }
@@ -152,9 +149,11 @@ class AppViewModel(
             notify("A escolha de voz e a narração chegam no incremento A4.")
             return false
         }
+        val at = now()
         viewModelScope.launch {
-            bookRepo.update(b.loadedForListening(now(), chapterIndex))
+            // o player aponta para o livro primeiro, para a aba Player já abrir com ele
             prefsRepo.setPlayerBook(id)
+            bookRepo.update(id) { it.loadedForListening(at, chapterIndex) }
         }
         return true
     }

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -120,7 +121,7 @@ class ScreenshotTest {
         shot("13-inicio-descubra")
         compose.onNodeWithText("Biblioteca").performClick(); waitFor("4 livros · Mais recentes")
         compose.onNodeWithContentDescription("Mostrar em lista").performClick(); waitFor("Mostrar em grade", desc = true); shot("14-biblioteca-lista")
-        compose.onNodeWithContentDescription("Buscar na biblioteca").performTextInput("memorias"); waitFor("1 livro · Mais recentes"); shot("15-busca")
+        compose.onNodeWithTag("busca").performTextInput("memorias"); waitFor("1 livro · Mais recentes"); shot("15-busca")
         compose.onNodeWithContentDescription("Limpar busca").performClick(); waitFor("4 livros · Mais recentes")
         compose.onNodeWithText("Dom Casmurro").performClick(); waitFor("Capítulos"); shot("16-detalhes")
         compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("X · Aceito a teoria", substring = true)); shot("17-detalhes-capitulos")

@@ -186,7 +186,7 @@ class AppFlowTest {
         waitFor("Olá, Bruno!")
         compose.onNodeWithText("Biblioteca").performClick()
         waitFor("4 livros · Mais recentes")
-        compose.onNodeWithText("Aguardando narração").assertExists()
+        compose.onNodeWithContentDescription("Aguardando narração", substring = true).assertExists() // o bloco do livro é lido inteiro
         compose.onNodeWithText("Player").performClick()
         waitFor("Nada tocando agora")
         // voltar de qualquer aba leva ao Início

@@ -2,6 +2,7 @@ package com.hubwise.books.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -168,11 +168,16 @@ fun SheetRow(
 ) {
     val c = HubWiseTheme.colors
     val color = if (danger) c.error else c.text
+    // com "selected": opção de escolha única (o TalkBack lê "selecionado"); sem: botão comum
+    val click = if (selected != null) {
+        Modifier.selectable(selected = selected, role = role, onClick = onClick)
+    } else {
+        Modifier.clickable(role = role, onClick = onClick)
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(role = role, onClick = onClick)
-            .semantics { if (selected != null) this.selected = selected }
+            .then(click)
             .heightIn(min = 56.dp)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,

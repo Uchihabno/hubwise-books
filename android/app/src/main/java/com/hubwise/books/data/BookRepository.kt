@@ -5,6 +5,7 @@ import com.hubwise.books.data.local.chapterEntities
 import com.hubwise.books.data.local.toDomain
 import com.hubwise.books.data.local.toEntity
 import com.hubwise.books.domain.Book
+import android.database.sqlite.SQLiteConstraintException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -17,18 +18,25 @@ class BookRepository(private val dao: BookDao, private val prefs: PrefsRepositor
 
     val books: Flow<List<Book>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
 
-    /** Adiciona um livro novo (Descubra; no A3, importação). */
-    suspend fun add(book: Book) {
-        dao.insertAll(listOf(book.toEntity()), book.chapterEntities())
+    /**
+     * Adiciona um livro novo (Descubra; no A3, importação).
+     * Devolve false, sem erro, se já existe um livro com o mesmo id.
+     */
+    suspend fun add(book: Book): Boolean {
+        if (dao.exists(book.id)) return false
+        return try {
+            dao.insertAll(listOf(book.toEntity()), book.chapterEntities())
+            true
+        } catch (e: SQLiteConstraintException) {
+            false // dois toques quase juntos: o segundo encontra o livro já gravado
+        }
     }
 
     /**
-     * Salva mudanças do livro (título, favorito, posição...).
-     * Os capítulos não mudam aqui, por isso só a linha do livro é atualizada.
+     * Muda um livro a partir do que está gravado agora (veja BookDao.updateWith).
+     * Os capítulos não mudam aqui. Devolve o livro como ficou, ou null se não existe.
      */
-    suspend fun update(book: Book) {
-        dao.updateBook(book.toEntity())
-    }
+    suspend fun update(id: String, change: (Book) -> Book): Book? = dao.updateWith(id, change)
 
     /** Remove o livro; se ele estava no player, o player fica vazio. */
     suspend fun remove(bookId: String) {

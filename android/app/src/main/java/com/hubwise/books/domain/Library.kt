@@ -3,6 +3,7 @@ package com.hubwise.books.domain
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
+import kotlin.math.ceil
 
 /*
  * Regras da Biblioteca e das ações de livro, portadas de
@@ -97,14 +98,11 @@ val Book.mainActionLabel: String
         else -> "Ouvir"
     }
 
-/** "1.25x" */
-fun formatSpeed(speed: Float): String {
-    val s = if (speed == speed.toInt().toFloat()) "${speed.toInt()}" else speed.toString().trimEnd('0')
-    return "${s}x"
-}
+/** 1.25 → "1.25x" · 1 → "1.0x" (igual ao protótipo) */
+fun formatSpeed(speed: Float): String = "${speed}x"
 
 /** Tempo que falta ouvindo na velocidade do livro */
-val Book.remainingAtSpeedSec: Int get() = (remainingSec / speed.coerceAtLeast(0.1f)).toInt()
+val Book.remainingAtSpeedSec: Int get() = ceil(remainingSec / speed.coerceAtLeast(0.1f)).toInt() // 0,5 s ainda é "menos de 1 min"
 
 /** O que significa tocar num capítulo da lista */
 enum class ChapterTap { RESUME, START_HERE, ASK_CONFIRM }

@@ -40,7 +40,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -88,7 +91,8 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
     val c = HubWiseTheme.colors
     val books by vm.books.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
-    var query by rememberSaveable { mutableStateOf("") }
+    // a busca NÃO fica salva: ao trocar de aba e voltar, a lista aparece completa (como no protótipo)
+    var query by remember { mutableStateOf("") }
     var sortOpen by rememberSaveable { mutableStateOf(false) }
     val actions = rememberBookActions()
 
@@ -153,7 +157,7 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
                     unfocusedLeadingIconColor = c.text2,
                     cursorColor = c.primary,
                 ),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Buscar na biblioteca" },
+                modifier = Modifier.fillMaxWidth().testTag("busca"),
             )
         }
         item(key = "chips", span = { GridItemSpan(maxLineSpan) }) {
@@ -225,7 +229,7 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = c.surface,
         ) {
-            Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+            Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp).selectableGroup()) {
                 Text("Ordenar por", style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 LibrarySort.entries.forEach { s ->
                     SheetRow(
@@ -249,27 +253,27 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
 @Composable
 private fun BookTile(book: Book, onOpen: () -> Unit, onMore: () -> Unit) {
     val c = HubWiseTheme.colors
-    Column {
-        BoxWithConstraints(
+    Row(verticalAlignment = Alignment.Top) {
+        // capa, barra, título e situação formam UM botão (tocar no título também abre)
+        Column(
             Modifier
-                .fillMaxWidth()
+                .weight(1f)
                 .clip(RoundedCornerShape(10.dp))
                 .clickable(role = Role.Button, onClick = onOpen)
-                .semantics(mergeDescendants = true) { contentDescription = "${book.title}, ${book.author}. ${book.statusLabel}" },
+                .clearAndSetSemantics { contentDescription = "${book.title}, ${book.author}. ${book.statusLabel}" },
         ) {
-            BookCover(book.title, book.author, book.cover, width = maxWidth, decorative = true)
-        }
-        if (book.status == BookStatus.READY && !book.completed && book.isStarted) {
-            Spacer(Modifier.height(8.dp))
-            ProgressLine(book.progress, thin = true)
-        }
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f).padding(top = 8.dp)) {
-                Text(book.title, style = MaterialTheme.typography.labelMedium, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(book.statusLabel, style = MaterialTheme.typography.labelSmall, color = if (book.status == BookStatus.READY) c.text2 else c.warning)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                BookCover(book.title, book.author, book.cover, width = maxWidth, decorative = true)
             }
-            IconAction(AppIcons.More, "Mais ações: ${book.title}", onMore, tint = c.text2)
+            if (book.status == BookStatus.READY && !book.completed && book.isStarted) {
+                Spacer(Modifier.height(8.dp))
+                ProgressLine(book.progress, thin = true)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(book.title, style = MaterialTheme.typography.labelMedium, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(book.statusLabel, style = MaterialTheme.typography.labelSmall, color = if (book.status == BookStatus.READY) c.text2 else c.warning)
         }
+        IconAction(AppIcons.More, "Mais ações: ${book.title}", onMore, tint = c.text2, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -298,10 +302,6 @@ private fun BookRow(book: Book, onOpen: () -> Unit, onMore: () -> Unit) {
                 Text(book.title, style = MaterialTheme.typography.labelLarge, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(book.author, style = MaterialTheme.typography.labelSmall, color = c.text2)
                 Spacer(Modifier.height(4.dp))
-                if (book.status == BookStatus.READY && !book.completed && book.isStarted) {
-                    ProgressLine(book.progress, thin = true)
-                    Spacer(Modifier.height(4.dp))
-                }
                 Text(book.statusLabel, style = MaterialTheme.typography.labelSmall, color = if (book.status == BookStatus.READY) c.text3 else c.warning)
             }
         }
