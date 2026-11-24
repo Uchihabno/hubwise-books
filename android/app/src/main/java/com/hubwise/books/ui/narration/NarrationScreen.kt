@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -85,12 +86,12 @@ fun NarrationScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit) {
             return@Column
         }
 
-        // livro sem narração abre com o padrão; livro pronto abre com a escolha dele
-        val startVoice = if (book.status == BookStatus.READY) book.voice else p.defaultVoice
-        val startSpeed = if (book.status == BookStatus.READY) book.speed else p.defaultSpeed
-        var voice by rememberSaveable(bookId) { mutableStateOf(startVoice) }
-        var speed by rememberSaveable(bookId) { mutableStateOf(startSpeed) }
-        var asDefault by rememberSaveable(bookId) { mutableStateOf(false) }
+        // abre com a escolha guardada no livro (livros novos já nascem com o padrão)
+        var voice by rememberSaveable { mutableStateOf(book.voice) }
+        var speed by rememberSaveable { mutableStateOf(book.speed) }
+        var asDefault by rememberSaveable { mutableStateOf(false) }
+        // trava contra toque duplo em "Salvar" (salvaria duas vezes e voltaria duas telas)
+        var saved by rememberSaveable { mutableStateOf(false) }
 
         Column(
             Modifier
@@ -121,10 +122,10 @@ fun NarrationScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Text("Velocidade", style = MaterialTheme.typography.labelLarge, color = c.text2, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(8.dp))
-            SpeedStepper(speed) {
+            SpeedStepper(speed, onChange = {
                 preview.stop() // a prévia em andamento estava na velocidade antiga
                 speed = it
-            }
+            })
             Spacer(Modifier.height(8.dp))
             Text(
                 "Duração estimada: ${formatDuration(book.totalAtSpeedSec(speed))} em ${formatSpeed(speed)}",
@@ -154,9 +155,12 @@ fun NarrationScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit) {
             AppButton(
                 "Salvar escolha",
                 {
-                    preview.stop()
-                    vm.saveNarration(book.id, voice, speed, asDefault)
-                    onBack()
+                    if (!saved) {
+                        saved = true
+                        preview.stop()
+                        vm.saveNarration(book.id, voice, speed, asDefault)
+                        onBack()
+                    }
                 },
                 Modifier.fillMaxWidth(),
                 icon = AppIcons.Check,
@@ -189,7 +193,13 @@ fun VoicePicker(selected: VoiceId, playing: VoiceId?, onSelect: (VoiceId) -> Uni
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(36.dp).clip(CircleShape).background(if (isSel) c.primaryFill else c.surface2), contentAlignment = Alignment.Center) {
-                        Icon(AppIcons.Headphones, contentDescription = null, tint = if (isSel) c.onPrimary else c.text2, modifier = Modifier.size(18.dp))
+                        // um ícone por voz, como no protótipo (VoiceCard.tsx)
+                        val icon = when (v.id) {
+                            VoiceId.SANTA -> AppIcons.BookOpen
+                            VoiceId.FABER -> AppIcons.AudioLines
+                            VoiceId.CADU -> AppIcons.Mic
+                        }
+                        Icon(icon, contentDescription = null, tint = if (isSel) c.onPrimary else c.text2, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
@@ -199,7 +209,7 @@ fun VoicePicker(selected: VoiceId, playing: VoiceId?, onSelect: (VoiceId) -> Uni
                 }
                 val isPlaying = playing == v.id
                 IconAction(
-                    if (isPlaying) AppIcons.Close else AppIcons.Play,
+                    if (isPlaying) AppIcons.Stop else AppIcons.Play,
                     if (isPlaying) "Parar prévia: ${v.id.label}" else "Ouvir prévia: ${v.id.label}",
                     { onPreview(v.id) },
                     tint = c.accent,
@@ -210,23 +220,27 @@ fun VoicePicker(selected: VoiceId, playing: VoiceId?, onSelect: (VoiceId) -> Uni
     }
 }
 
-/** − 1.25x + (SpeedStepper do protótipo) */
+/**
+ * − 1.25x + (SpeedStepper do protótipo). Nos limites, o botão fica
+ * desativado (o TalkBack lê "desativado"). O valor é anunciado pela linha
+ * de duração da tela (um anúncio por toque, não dois).
+ */
 @Composable
-fun SpeedStepper(speed: Float, onChange: (Float) -> Unit) {
+fun SpeedStepper(speed: Float, label: String = "velocidade", onChange: (Float) -> Unit) {
     val c = HubWiseTheme.colors
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconAction(AppIcons.Minus, "Diminuir velocidade", { onChange(stepSpeed(speed, -1)) }, tint = if (speed > SPEEDS.first()) c.text else c.text3)
+        IconAction(AppIcons.Minus, "Diminuir $label", { onChange(stepSpeed(speed, -1)) }, enabled = speed > SPEEDS.first())
         Text(
             formatSpeed(speed),
             style = MaterialTheme.typography.titleMedium,
             color = c.text,
-            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.weight(1f).semantics { contentDescription = "${label.replaceFirstChar { it.uppercase() }}: ${formatSpeed(speed)}" },
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        IconAction(AppIcons.Plus, "Aumentar velocidade", { onChange(stepSpeed(speed, +1)) }, tint = if (speed < SPEEDS.last()) c.text else c.text3)
+        IconAction(AppIcons.Plus, "Aumentar $label", { onChange(stepSpeed(speed, +1)) }, enabled = speed < SPEEDS.last())
     }
 }
 

@@ -155,7 +155,8 @@ class AppViewModel(
     fun addFromDiscover(item: DiscoverItem) {
         viewModelScope.launch {
             // só avisa se entrou de verdade (dois toques rápidos não duplicam nem fecham o app)
-            if (bookRepo.add(item.toBook(now()))) notify("“${item.title}” está na sua biblioteca")
+            val (voice, speed) = bookRepo.narrationDefaults()
+            if (bookRepo.add(item.toBook(now(), voice, speed))) notify("“${item.title}” está na sua biblioteca")
         }
     }
 
@@ -196,8 +197,12 @@ class AppViewModel(
         }
     }
 
-    fun setDefaultNarration(voice: VoiceId, speed: Float) {
-        viewModelScope.launch { prefsRepo.setDefaultNarration(voice, speed) }
+    fun setDefaultVoice(voice: VoiceId) {
+        viewModelScope.launch { prefsRepo.setDefaultVoice(voice) }
+    }
+
+    fun stepDefaultSpeed(delta: Int) {
+        viewModelScope.launch { prefsRepo.stepDefaultSpeed(delta) }
     }
 
     fun restart(id: String) {

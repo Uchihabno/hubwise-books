@@ -161,15 +161,20 @@ fun ProfileTab(vm: AppViewModel) {
         Spacer(Modifier.height(24.dp))
         Text("Narração padrão", style = MaterialTheme.typography.labelMedium, color = c.text3)
         Spacer(Modifier.height(4.dp))
-        Text("A tela Narração dos próximos livros já abre com esta voz e velocidade.", style = MaterialTheme.typography.bodyMedium, color = c.text2)
-        Spacer(Modifier.height(8.dp))
+        Text("Os próximos livros já chegam com esta voz e velocidade.", style = MaterialTheme.typography.bodyMedium, color = c.text2)
+        Spacer(Modifier.height(12.dp))
         val voice = prefs?.defaultVoice ?: VoiceId.SANTA
         val speed = prefs?.defaultSpeed ?: 1f
-        VoicePicker(selected = voice, playing = preview.playing, onSelect = { vm.setDefaultNarration(it, speed) }, onPreview = { preview.toggle(it, speed) })
-        Spacer(Modifier.height(10.dp))
-        SpeedStepper(speed) {
+        Text("Voz padrão", style = MaterialTheme.typography.labelLarge, color = c.text2, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(8.dp))
+        // cada toque grava só o que mudou (voz OU velocidade): toques rápidos não se desfazem
+        VoicePicker(selected = voice, playing = preview.playing, onSelect = { vm.setDefaultVoice(it) }, onPreview = { preview.toggle(it, speed) })
+        Spacer(Modifier.height(16.dp))
+        Text("Velocidade padrão", style = MaterialTheme.typography.labelLarge, color = c.text2, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(8.dp))
+        SpeedStepper(speed, label = "velocidade padrão") { next ->
             preview.stop()
-            vm.setDefaultNarration(voice, it)
+            vm.stepDefaultSpeed(if (next > speed) +1 else -1)
         }
 
         Spacer(Modifier.height(24.dp))

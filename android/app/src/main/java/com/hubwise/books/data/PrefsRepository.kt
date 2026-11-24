@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import com.hubwise.books.domain.SPEEDS
+import com.hubwise.books.domain.stepSpeed
 import com.hubwise.books.domain.VoiceId
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -79,6 +80,24 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
             it[Keys.defaultSpeed] = speed
         }
     }
+
+    suspend fun setDefaultVoice(voice: VoiceId) {
+        store.edit { it[Keys.defaultVoice] = voice.name }
+    }
+
+    /**
+     * Sobe/desce a velocidade padrão lendo e gravando de uma vez só:
+     * dois toques rápidos em "+" dão +2 passos (não se perdem).
+     */
+    suspend fun stepDefaultSpeed(delta: Int) {
+        store.edit {
+            val current = it[Keys.defaultSpeed]?.takeIf { s -> s in SPEEDS } ?: 1f
+            it[Keys.defaultSpeed] = stepSpeed(current, delta)
+        }
+    }
+
+    /** voz e velocidade padrão, lidas agora (para livros novos) */
+    suspend fun narrationDefaults(): Pair<VoiceId, Float> = prefs.first().let { it.defaultVoice to it.defaultSpeed }
 
     suspend fun setLibraryView(v: LibraryView) {
         store.edit { it[Keys.libraryView] = v.name }

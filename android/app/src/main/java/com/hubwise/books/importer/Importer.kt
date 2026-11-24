@@ -105,6 +105,8 @@ object Importer {
         sizeBytes: Long,
         hash: String,
         now: Long,
+        voice: VoiceId = VoiceId.SANTA,
+        speed: Float = 1f,
     ): Book {
         val title = extracted.title ?: titleFromFileName(fileName)
         val id = "${slug(title)}-${hash.take(8)}"
@@ -125,8 +127,8 @@ object Importer {
             cover = CoverArt(hue, motif),
             chapters = extracted.chapters.mapIndexed { i, c -> Chapter("$id-c${i + 1}", c.title, Chapters.estimateSec(c.text)) },
             status = BookStatus.NEEDS_NARRATION,
-            voice = VoiceId.SANTA,
-            speed = 1f,
+            voice = voice,
+            speed = speed,
             favorite = false,
             position = Position(0, 0),
             lastPlayedAt = null,

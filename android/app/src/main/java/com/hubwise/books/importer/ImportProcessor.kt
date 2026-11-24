@@ -66,7 +66,9 @@ class ImportProcessor(
 
         // 2 · capítulos e duração
         onStep(2)
-        val book = Importer.toBook(extracted, format, fileName, file.length(), hash, now())
+        // o livro novo já nasce com a voz e a velocidade padrão (a tela Narração abre com elas)
+        val (voice, speed) = repo.narrationDefaults()
+        val book = Importer.toBook(extracted, format, fileName, file.length(), hash, now(), voice, speed)
         pause()
 
         // 3 · guardar o texto e pôr o livro na biblioteca

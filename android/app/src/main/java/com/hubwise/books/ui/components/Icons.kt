@@ -53,6 +53,14 @@ object AppIcons {
     val Play = lucide("play", "M6 3l14 9-14 9V3z")
     val Plus = lucide("plus", "M5 12h14", "M12 5v14")
     val Minus = lucide("minus", "M5 12h14")
+    val Stop = lucide("square", "M6 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z")
+    val AudioLines = lucide("audio-lines", "M2 10v3", "M6 6v11", "M10 3v18", "M14 8v7", "M18 5v13", "M22 10v3")
+    val Mic = lucide(
+        "mic",
+        "M12 19v3",
+        "M19 10v2a7 7 0 0 1-14 0v-2",
+        "M12 2h0a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z",
+    )
     val Search = lucide("search", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0", "m21 21-4.3-4.3")
     val Close = lucide("x", "M18 6 6 18", "m6 6 12 12")
     val Sort = lucide("arrow-down-wide-narrow", "m3 16 4 4 4-4", "M7 20V4", "M11 4h10", "M11 8h7", "M11 12h4")

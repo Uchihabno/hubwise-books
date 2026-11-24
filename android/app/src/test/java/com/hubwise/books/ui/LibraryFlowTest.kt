@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -222,16 +223,74 @@ class LibraryFlowTest {
         compose.onNode(hasText("Faber") and hasClickAction()).assertIsSelected()
     }
 
+    private fun openNarrationOfMemorias() {
+        openLibrary()
+        moreActions("Memórias Póstumas de Brás Cubas")
+        waitFor("Configurar narração")
+        compose.onNodeWithText("Configurar narração").click()
+        waitFor("Salvar escolha")
+    }
+
+    @Test fun reabrir_mostra_a_escolha_salva_e_sem_mudar_o_padrao() {
+        openNarrationOfMemorias()
+        compose.onNode(hasText("Cadu") and hasClickAction()).click()
+        compose.onNodeWithContentDescription("Aumentar velocidade").click()
+        compose.onNodeWithText("Salvar escolha").click() // "Usar nos próximos livros" desligado
+        waitFor("Voz Cadu e 1.25x salvas", substring = true)
+        compose.onNodeWithContentDescription("Memórias Póstumas de Brás Cubas, Machado de Assis", substring = true).click()
+        waitFor("Capítulos")
+        waitFor("Voz escolhida: Cadu · 1.25x (aguardando geração)") // os Detalhes mostram a escolha
+        compose.onNodeWithText("Configurar narração").performClick()
+        waitFor("Salvar escolha")
+        compose.onNode(hasText("Cadu") and hasClickAction()).assertIsSelected()
+        compose.onNodeWithContentDescription("Velocidade: 1.25x").assertExists()
+        // o padrão não mudou
+        assertEquals(VoiceId.SANTA, runBlocking { prefs.prefs.first().defaultVoice })
+    }
+
+    @Test fun toque_duplo_em_salvar_volta_so_uma_tela() {
+        openLibrary()
+        compose.onNodeWithContentDescription("Memórias Póstumas de Brás Cubas, Machado de Assis", substring = true).performClick()
+        waitFor("Capítulos")
+        compose.onNodeWithText("Configurar narração").performClick()
+        waitFor("Salvar escolha")
+        // dois toques na MESMA batida, antes de a tela sair (o dedo é mais rápido que a animação)
+        val tap = compose.onNodeWithText("Salvar escolha").fetchSemanticsNode().config[SemanticsActions.OnClick].action
+        compose.runOnUiThread {
+            tap?.invoke()
+            tap?.invoke()
+        }
+        waitFor("Capítulos") // continua nos Detalhes
+        compose.onNodeWithText("4 livros · Mais recentes").assertDoesNotExist()
+    }
+
+    @Test fun perfil_toques_rapidos_nao_se_desfazem() {
+        compose.onNode(hasText("Perfil") and hasClickAction()).performClick()
+        waitFor("Narração padrão")
+        compose.onNode(hasText("Faber") and hasClickAction()).click()
+        compose.onNodeWithContentDescription("Aumentar velocidade padrão").click()
+        compose.onNodeWithContentDescription("Aumentar velocidade padrão").click()
+        eventually { runBlocking { prefs.prefs.first() }.let { it.defaultVoice == VoiceId.FABER && it.defaultSpeed == 1.5f } }
+    }
+
+    @Test fun livro_do_descubra_nasce_com_o_padrao() {
+        runBlocking { prefs.setDefaultNarration(VoiceId.CADU, 1.75f) }
+        vm.addFromDiscover(com.hubwise.books.domain.Discover.all.first())
+        eventually { runBlocking { db.bookDao().getBook("quincas-borba") }?.book?.let { it.voice == "CADU" && it.speed == 1.75f } == true }
+    }
+
     @Test fun velocidade_tem_limites() {
         openLibrary()
         moreActions("Memórias Póstumas de Brás Cubas")
         waitFor("Configurar narração")
         compose.onNodeWithText("Configurar narração").click()
         waitFor("Salvar escolha")
-        repeat(6) { compose.onNodeWithContentDescription("Diminuir velocidade").click() }
+        repeat(2) { compose.onNodeWithContentDescription("Diminuir velocidade").click() }
         waitFor("0.75x")
-        repeat(8) { compose.onNodeWithContentDescription("Aumentar velocidade").click() }
+        compose.onNodeWithContentDescription("Diminuir velocidade").assertIsNotEnabled() // no limite, desativado
+        repeat(5) { compose.onNodeWithContentDescription("Aumentar velocidade").click() }
         waitFor("2.0x")
+        compose.onNodeWithContentDescription("Aumentar velocidade").assertIsNotEnabled()
     }
 
     @Test fun remover_pelo_menu_pede_confirmacao() {
