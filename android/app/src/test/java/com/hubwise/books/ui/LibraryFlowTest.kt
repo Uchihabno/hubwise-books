@@ -31,6 +31,7 @@ import com.hubwise.books.data.BookRepository
 import com.hubwise.books.data.PrefsRepository
 import com.hubwise.books.data.local.AppDatabase
 import com.hubwise.books.domain.LibraryView
+import com.hubwise.books.domain.VoiceId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -188,12 +189,49 @@ class LibraryFlowTest {
         waitFor("Capítulo 6 de 10", substring = true)
     }
 
-    @Test fun livro_sem_narracao_avisa_o_a4() {
+    @Test fun livro_sem_narracao_abre_a_tela_narracao() {
         openLibrary()
         moreActions("Memórias Póstumas de Brás Cubas")
         waitFor("Configurar narração")
         compose.onNodeWithText("Configurar narração").click()
-        waitFor("A escolha de voz e a narração chegam no incremento A4.")
+        waitFor("Salvar escolha")
+        compose.onNodeWithText("Memórias Póstumas de Brás Cubas").assertExists()
+    }
+
+    @Test fun narracao_salva_voz_velocidade_e_padrao() {
+        openLibrary()
+        compose.onNodeWithContentDescription("Memórias Póstumas de Brás Cubas, Machado de Assis", substring = true).performClick()
+        waitFor("Capítulos")
+        compose.onNodeWithText("Configurar narração").performClick()
+        waitFor("Salvar escolha")
+        compose.onNode(hasText("Faber") and hasClickAction()).click()
+        compose.onNodeWithContentDescription("Aumentar velocidade").click()
+        waitFor("1.25x")
+        waitFor("Duração estimada: 41min em 1.25x") // 3.070 s de narração ÷ 1,25
+        compose.onNodeWithText("Usar nos próximos livros").click()
+        compose.onNodeWithText("Salvar escolha").click()
+        waitFor("Voz Faber e 1.25x salvas", substring = true)
+        eventually {
+            val b = runBlocking { db.bookDao().getBook("memorias-postumas") }
+            b?.book?.voice == "FABER" && b.book.speed == 1.25f
+        }
+        eventually { runBlocking { prefs.prefs.first() }.let { it.defaultVoice == VoiceId.FABER && it.defaultSpeed == 1.25f } }
+        // o Perfil mostra o novo padrão
+        compose.onNode(hasText("Perfil") and hasClickAction()).performClick()
+        waitFor("Narração padrão")
+        compose.onNode(hasText("Faber") and hasClickAction()).assertIsSelected()
+    }
+
+    @Test fun velocidade_tem_limites() {
+        openLibrary()
+        moreActions("Memórias Póstumas de Brás Cubas")
+        waitFor("Configurar narração")
+        compose.onNodeWithText("Configurar narração").click()
+        waitFor("Salvar escolha")
+        repeat(6) { compose.onNodeWithContentDescription("Diminuir velocidade").click() }
+        waitFor("0.75x")
+        repeat(8) { compose.onNodeWithContentDescription("Aumentar velocidade").click() }
+        waitFor("2.0x")
     }
 
     @Test fun remover_pelo_menu_pede_confirmacao() {

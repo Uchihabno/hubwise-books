@@ -6,6 +6,8 @@ import com.hubwise.books.ui.components.ButtonKind
 import com.hubwise.books.ui.components.ProgressLine
 import com.hubwise.books.domain.remainingAtSpeedSec
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +39,10 @@ import com.hubwise.books.domain.formatDuration
 import com.hubwise.books.domain.progress
 import com.hubwise.books.domain.statusLabel
 import com.hubwise.books.ui.AppViewModel
+import com.hubwise.books.domain.VoiceId
+import com.hubwise.books.ui.narration.SpeedStepper
+import com.hubwise.books.ui.narration.VoicePicker
+import com.hubwise.books.ui.narration.rememberVoicePreview
 import com.hubwise.books.ui.components.AppIcons
 import com.hubwise.books.ui.components.BookCover
 import com.hubwise.books.ui.theme.HubWiseTheme
@@ -53,6 +59,7 @@ private fun TabPage(title: String, content: @Composable () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(c.bg)
+            .verticalScroll(rememberScrollState())
             // a barra de status já vem descontada pelo Scaffold (MainScaffold)
             .padding(horizontal = 20.dp),
     ) {
@@ -60,6 +67,7 @@ private fun TabPage(title: String, content: @Composable () -> Unit) {
         Text(title, style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(16.dp))
         content()
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -120,6 +128,7 @@ fun ProfileTab(vm: AppViewModel) {
             .getOrNull()
             .orEmpty()
     }
+    val preview = rememberVoicePreview()
     TabPage("Perfil") {
         Text("Aparência", style = MaterialTheme.typography.labelMedium, color = c.text3)
         Spacer(Modifier.height(8.dp))
@@ -150,11 +159,26 @@ fun ProfileTab(vm: AppViewModel) {
             )
         }
         Spacer(Modifier.height(24.dp))
+        Text("Narração padrão", style = MaterialTheme.typography.labelMedium, color = c.text3)
+        Spacer(Modifier.height(4.dp))
+        Text("A tela Narração dos próximos livros já abre com esta voz e velocidade.", style = MaterialTheme.typography.bodyMedium, color = c.text2)
+        Spacer(Modifier.height(8.dp))
+        val voice = prefs?.defaultVoice ?: VoiceId.SANTA
+        val speed = prefs?.defaultSpeed ?: 1f
+        VoicePicker(selected = voice, playing = preview.playing, onSelect = { vm.setDefaultNarration(it, speed) }, onPreview = { preview.toggle(it, speed) })
+        Spacer(Modifier.height(10.dp))
+        SpeedStepper(speed) {
+            preview.stop()
+            vm.setDefaultNarration(voice, it)
+        }
+
+        Spacer(Modifier.height(24.dp))
         Text("Sobre", style = MaterialTheme.typography.labelMedium, color = c.text3)
         Spacer(Modifier.height(8.dp))
         Text("HubWise Books $version", style = MaterialTheme.typography.bodyLarge, color = c.text)
         Text(
-            "Fonte Montserrat (SIL Open Font License) · Ícones Lucide (ISC)",
+            "Vozes: Santa (Kokoro, Apache 2.0), Faber e Cadu (Piper, dados de treino CC0). " +
+                "Fonte Montserrat (SIL Open Font License) · Ícones Lucide (ISC) · jsoup (MIT) · PdfBox-Android (Apache 2.0)",
             style = MaterialTheme.typography.bodyMedium,
             color = c.text2,
         )

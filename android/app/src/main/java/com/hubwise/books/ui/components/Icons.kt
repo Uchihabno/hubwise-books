@@ -52,6 +52,7 @@ object AppIcons {
     val ArrowRight = lucide("arrow-right", "M5 12h14", "m12 5 7 7-7 7")
     val Play = lucide("play", "M6 3l14 9-14 9V3z")
     val Plus = lucide("plus", "M5 12h14", "M12 5v14")
+    val Minus = lucide("minus", "M5 12h14")
     val Search = lucide("search", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0", "m21 21-4.3-4.3")
     val Close = lucide("x", "M18 6 6 18", "m6 6 12 12")
     val Sort = lucide("arrow-down-wide-narrow", "m3 16 4 4 4-4", "M7 20V4", "M11 4h10", "M11 8h7", "M11 12h4")

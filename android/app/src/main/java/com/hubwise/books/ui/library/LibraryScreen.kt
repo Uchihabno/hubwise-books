@@ -87,7 +87,7 @@ import com.hubwise.books.ui.theme.HubWiseTheme
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened: () -> Unit, onImport: () -> Unit) {
+fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened: () -> Unit, onImport: () -> Unit, onNarration: (String) -> Unit) {
     val c = HubWiseTheme.colors
     val books by vm.books.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -247,7 +247,7 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
         }
     }
 
-    BookActionsHost(actions, vm, all, onListened = onListened, onOpenDetails = onOpenDetails)
+    BookActionsHost(actions, vm, all, onListened = onListened, onOpenDetails = onOpenDetails, onNarration = onNarration)
 }
 
 @Composable

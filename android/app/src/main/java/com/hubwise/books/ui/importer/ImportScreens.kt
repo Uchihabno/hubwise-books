@@ -187,6 +187,7 @@ fun ProcessingScreen(
     onClose: () -> Unit,
     onChooseAnother: () -> Unit,
     onOpenDetails: (String) -> Unit,
+    onNarration: (String) -> Unit,
 ) {
     val c = HubWiseTheme.colors
     val info by remember(workId) { vm.observeImport(workId) }.collectAsStateWithLifecycle(initialValue = null)
@@ -343,7 +344,7 @@ fun ProcessingScreen(
                         Spacer(Modifier.height(20.dp))
                         AppButton(
                             "Configurar narração",
-                            { vm.notify("A escolha de voz e a narração chegam no incremento A4.") },
+                            { onNarration(book.id) },
                             Modifier.fillMaxWidth(),
                             icon = AppIcons.Wand,
                         )

@@ -18,6 +18,8 @@ import com.hubwise.books.domain.DiscoverItem
 import com.hubwise.books.domain.LibraryFilter
 import com.hubwise.books.domain.LibrarySort
 import com.hubwise.books.domain.LibraryView
+import com.hubwise.books.domain.VoiceId
+import com.hubwise.books.domain.formatSpeed
 import com.hubwise.books.domain.continueListening
 import com.hubwise.books.domain.loadedForListening
 import com.hubwise.books.domain.restarted
@@ -182,6 +184,22 @@ class AppViewModel(
         }
     }
 
+    /**
+     * Salva voz e velocidade escolhidas na tela Narração (A4a). O livro
+     * continua "Aguardando narração": o áudio é gerado no A4b.
+     */
+    fun saveNarration(id: String, voice: VoiceId, speed: Float, asDefault: Boolean) {
+        viewModelScope.launch {
+            bookRepo.update(id) { it.copy(voice = voice, speed = speed) } ?: return@launch
+            if (asDefault) prefsRepo.setDefaultNarration(voice, speed)
+            notify("Voz ${voice.label} e ${formatSpeed(speed)} salvas. A geração do áudio chega no incremento A4b.")
+        }
+    }
+
+    fun setDefaultNarration(voice: VoiceId, speed: Float) {
+        viewModelScope.launch { prefsRepo.setDefaultNarration(voice, speed) }
+    }
+
     fun restart(id: String) {
         viewModelScope.launch {
             bookRepo.update(id) { it.restarted() } ?: return@launch
@@ -195,10 +213,7 @@ class AppViewModel(
      */
     fun listen(id: String, chapterIndex: Int? = null): Boolean {
         val b = find(id) ?: return false
-        if (b.status != BookStatus.READY) {
-            notify("A escolha de voz e a narração chegam no incremento A4.")
-            return false
-        }
+        if (b.status != BookStatus.READY) return false // sem narração: a tela abre a Narração
         val at = now()
         viewModelScope.launch {
             // o player aponta para o livro primeiro, para a aba Player já abrir com ele

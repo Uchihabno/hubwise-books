@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
  * estado: Ouvir / Continuar / Ouvir de novo / Configurar narração.
  */
 @Composable
-fun DetailsScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit, onListened: () -> Unit) {
+fun DetailsScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit, onListened: () -> Unit, onNarration: (String) -> Unit) {
     val c = HubWiseTheme.colors
     val books by vm.books.collectAsStateWithLifecycle()
     val actions = rememberBookActions()
@@ -107,11 +107,11 @@ fun DetailsScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit, onListen
             }
             return@Column
         }
-        DetailsBody(book, onListen = { ch -> actions.listen(vm, book, ch, onListened) }, onRestart = { actions.restartId = book.id })
+        DetailsBody(book, onListen = { ch -> actions.listen(vm, book, ch, onListened, onNarration) }, onRestart = { actions.restartId = book.id })
     }
 
     // depois de remover, volta para a tela anterior
-    BookActionsHost(actions, vm, all, onListened = onListened, onOpenDetails = null, onRemoved = onBack)
+    BookActionsHost(actions, vm, all, onListened = onListened, onOpenDetails = null, onNarration = onNarration, onRemoved = onBack)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
