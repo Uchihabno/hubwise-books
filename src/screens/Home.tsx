@@ -137,7 +137,7 @@ export function Home() {
             {discover.map((d) => (
               <li key={d.id}>
                 <button type="button" className="discover__item" onClick={() => setDiscoverOpen(d)}>
-                  <Cover title={d.title} author={d.author} art={d.cover} width={64} showText={false} />
+                  <Cover title={d.title} author={d.author} art={d.cover} width={64} showText={false} decorative />
                   <span className="discover__text">
                     <span className="t-label">{d.title}</span>
                     <span className="t-caption c-2">

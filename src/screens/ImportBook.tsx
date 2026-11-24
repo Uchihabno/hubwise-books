@@ -29,7 +29,9 @@ export function ImportBook() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
 
-  const recent = [...state.books]
+  // Só livros que vieram do importador (não os de demonstração nem os do Descubra)
+  const recent = state.books
+    .filter((b) => IMPORT_FILES.some((f) => f.book?.id === b.id))
     .sort((a, b) => (Date.parse(b.importedAt) || 0) - (Date.parse(a.importedAt) || 0))
     .slice(0, 3);
 
@@ -91,7 +93,7 @@ export function ImportBook() {
               {recent.map((b) => (
                 <li key={b.id}>
                   <button type="button" className="recent__item" onClick={() => push({ name: 'details', bookId: b.id })}>
-                    <Cover title={b.title} author={b.author} art={b.cover} width={44} showText={false} />
+                    <Cover title={b.title} author={b.author} art={b.cover} width={44} showText={false} decorative />
                     <span className="recent__text">
                       <span className="t-label">{b.title}</span>
                       <span className="t-caption c-2">

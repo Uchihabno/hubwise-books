@@ -104,3 +104,31 @@ Créditos obrigatórios a manter no app: Kokoro (Apache 2.0), Piper/vozes Faber 
 | T42 | Tema claro: `--warning` #8F5C0F e `--error` #C23A3A | "Aguardando narração" e "Remover" estavam abaixo do AA |
 | T43 | Overlays mantêm o conteúdo durante a animação de saída; menu abre o próximo passo sem intervalo; foco volta ao título quando a origem some | Sheet piscava vazio, Esc no intervalo fechava a tela e o foco se perdia |
 | T44 | Edição dentro de `<form>` (Enter salva); tempo restante considera a velocidade do livro; contagem oculta quando não há resultado; "Progresso" ordena em andamento → não iniciados → concluídos; aviso sobe quando há mini-player | Ajustes de uso e leitura apontados na revisão |
+
+## Técnica — Incremento 3 (Criar)
+
+| # | Decisão | Motivo | Equivalente no Android |
+|---|---|---|---|
+| T45 | Seletor de demonstração com 7 arquivos fixos (`data/importCatalog.ts`): 3 livros em domínio público e 4 casos de erro | O navegador do protótipo não lê arquivos do celular; os erros que o app real terá ficam demonstráveis | Seletor do sistema (`ACTION_OPEN_DOCUMENT`) |
+| T46 | Cada erro aparece na etapa em que seria descoberto (formato na seleção; corrompido ao ler; vazio e escaneado ao extrair) | O usuário entende o que deu errado e o app real seguirá a mesma ordem | Exceções tipadas no leitor de arquivos |
+| T47 | Importação → Processamento → Narração usam `replace` na pilha | "Voltar" leva para onde o usuário começou, e não para uma etapa já concluída | `popUpTo` no Navigation Compose |
+| T48 | O livro entra na biblioteca ao fim do processamento, antes da narração | Se o usuário sair, não perde o trabalho; o livro fica "Aguardando narração" | Gravação no Room ao fim do Worker |
+| T49 | Enquanto processa ou gera, o "voltar" é interceptado (`registerOverlay`): no processamento pede confirmação; na geração, cancela e fica na tela | Evita perder trabalho por um toque acidental | `BackHandler(enabled = emAndamento)` |
+| T50 | Livro de duplicata detectado pelo id da obra; o app oferece abrir o existente | Evita duas cópias com progresso separado | Chave única no Room |
+| T51 | Duração estimada: ~66 s de narração por página em 1x, distribuída entre os capítulos | Ordem de grandeza realista para o resumo e a narração | Duração real vem do áudio gerado |
+| T52 | `book/setNarration` grava voz e velocidade e marca o livro como pronto; "Usar nos próximos livros" atualiza o padrão nas preferências | Separa a configuração do livro da preferência geral | ViewModel da Narração + DataStore |
+| T53 | Etapas simuladas encurtam com "reduzir movimento" | Respeita a preferência de acessibilidade do sistema | `Settings.Global.ANIMATOR_DURATION_SCALE` |
+| T54 | Cancelar a **geração** não pede confirmação (só o processamento pede) | Na geração nada é perdido: o livro continua na biblioteca e recomeçar é um toque. No processamento, cancelar descarta o arquivo | — |
+
+### Correções da revisão independente do Incremento 3 (23/11/2026)
+
+| # | Decisão | Motivo |
+|---|---|---|
+| T55 | Durante a geração, voz, velocidade e "Usar nos próximos livros" ficam travados, e a escolha é congelada no toque em "Gerar audiobook" | Trocar a voz no meio gravava a voz errada e reiniciava a geração |
+| T56 | O foco acompanha o conteúdo: aviso de erro, título do resumo, bloco de progresso e, ao cancelar, o botão "Gerar audiobook" | Botões que somem deixavam o foco perdido no teclado e no leitor de tela |
+| T57 | "Gerar audiobook" fica fixo no rodapé da Narração | No celular o botão ficava abaixo da dobra |
+| T58 | "Importados recentemente" mostra só livros vindos do importador; título do resumo é "Livro importado" | Rótulos precisam dizer a verdade: livros de demonstração não foram importados, e o livro ainda não tem narração |
+| T59 | Capas dentro de botões que já dizem o título são decorativas para leitores de tela (`decorative`) | Evita o título lido duas vezes |
+| T60 | Trocar a velocidade para a prévia em andamento | A prévia seguia na velocidade antiga |
+
+Pendência registrada para a Etapa 2: a lógica de processamento e geração vive nas telas (timers). No Android ela vai para um ViewModel + Worker; no protótipo fica assim por ser simulação.

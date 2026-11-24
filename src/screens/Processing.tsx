@@ -11,6 +11,7 @@
    ============================================================= */
 
 import { useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { Check, CircleAlert, FileSearch, Loader, Wand2 } from 'lucide-react';
 import { Button } from '../components/controls';
 import { EmptyState, TopBar } from '../components/layout';
@@ -40,6 +41,13 @@ export function Processing({ fileId }: { fileId: string }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [book, setBook] = useState<Book | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  // Revisão do Inc. 3: quando "Cancelar" some (erro ou fim), o foco vai para o novo conteúdo
+  const errorRef = useRef<HTMLDivElement>(null);
+  const summaryTitleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const target: RefObject<HTMLElement | null> = phase === 'error' ? errorRef : summaryTitleRef;
+    if (phase !== 'running') window.setTimeout(() => target.current?.focus(), 0);
+  }, [phase]);
 
   // Avança uma etapa por vez. Para na etapa do erro, se houver.
   useEffect(() => {
@@ -88,14 +96,14 @@ export function Processing({ fileId }: { fileId: string }) {
     <div className="screen-scroll enter-push">
       <TopBar
         onBack={() => (phase === 'running' ? setConfirmCancel(true) : pop())}
-        title={phase === 'done' ? 'Livro pronto' : 'Processando'}
+        title={phase === 'done' ? 'Livro importado' : 'Processando'}
       />
       <div className="screen-pad flow">
         {phase !== 'done' && (
           <>
             <p className="t-label processing__file">{file.fileName}</p>
             <ProgressBar value={progress} label="Progresso do processamento" />
-            <ol className="steps" aria-live="polite">
+            <ol className="steps" aria-live={phase === 'running' ? 'polite' : 'off'}>
               {PROCESS_STEPS.map((label, i) => {
                 const st = i < step ? 'done' : i === step ? (phase === 'error' ? 'error' : 'active') : 'todo';
                 return (
@@ -130,7 +138,7 @@ export function Processing({ fileId }: { fileId: string }) {
 
         {err && (
           <>
-            <div className="notice is-error" role="alert">
+            <div className="notice is-error" role="alert" ref={errorRef} tabIndex={-1}>
               <CircleAlert size={22} aria-hidden="true" />
               <div>
                 <p className="t-label">{err.title}</p>
@@ -151,7 +159,7 @@ export function Processing({ fileId }: { fileId: string }) {
         {phase === 'done' && book && (
           <section className="summary" aria-labelledby="summary-title">
             <Cover title={book.title} author={book.author} art={book.cover} width={132} />
-            <h2 id="summary-title" className="t-title">
+            <h2 id="summary-title" className="t-title" ref={summaryTitleRef} tabIndex={-1}>
               {book.title}
             </h2>
             <p className="t-body c-2">{book.author}</p>

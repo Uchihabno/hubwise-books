@@ -185,7 +185,7 @@ function BookRow({ book, onOpen, onMore }: ItemProps) {
   return (
     <div className="row">
       <button type="button" className="row__open" onClick={onOpen}>
-        <Cover title={book.title} author={book.author} art={book.cover} width={52} showText={false} />
+        <Cover title={book.title} author={book.author} art={book.cover} width={52} showText={false} decorative />
         <span className="row__text">
           <span className="t-label row__title">{book.title}</span>
           <span className="t-caption c-2">{book.author}</span>

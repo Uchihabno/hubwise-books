@@ -214,12 +214,7 @@
   color: var(--error);
 }
 .spin {
-  animation: spin 1s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+  animation: spin 1s linear infinite; /* @keyframes spin vem de controls.css */
 }
 @keyframes pop-in {
   from {
@@ -309,4 +304,29 @@
   .step.is-done .step__mark {
     animation: none;
   }
+}
+
+/* Revisão do Inc. 3: botão principal da Narração fica sempre visível */
+.narration__cta {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: var(--s-4) calc(var(--gutter) * -1) 0;
+  padding: var(--s-3) var(--gutter) var(--s-4);
+  background: linear-gradient(to top, var(--bg) 78%, transparent);
+}
+.narration fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.narration fieldset:disabled {
+  opacity: 0.55;
+}
+[tabindex='-1']:focus {
+  outline: none;
 }

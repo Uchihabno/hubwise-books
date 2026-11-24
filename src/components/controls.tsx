@@ -5,7 +5,7 @@
    ============================================================= */
 
 import { useId, useRef } from 'react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { LoaderCircle, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import './controls.css';
@@ -19,6 +19,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   iconRight?: LucideIcon;
   block?: boolean;
   loading?: boolean;
+  /** React 19: ref é uma prop comum e chega ao <button> pelo ...rest */
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Button({

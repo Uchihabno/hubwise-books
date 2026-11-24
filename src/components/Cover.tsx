@@ -17,6 +17,8 @@ interface Props {
   width?: number;
   /** capas pequenas escondem o texto (o título aparece fora) */
   showText?: boolean;
+  /** capa só ilustrativa (ex.: dentro de um botão que já diz o título): leitores de tela a ignoram */
+  decorative?: boolean;
 }
 
 function Motif({ motif, hue }: CoverArt) {
@@ -60,7 +62,7 @@ function Motif({ motif, hue }: CoverArt) {
   }
 }
 
-export function Cover({ title, author, art, width = 120, showText = true }: Props) {
+export function Cover({ title, author, art, width = 120, showText = true, decorative = false }: Props) {
   const height = Math.round(width * 1.5);
   const big = width >= 110;
   return (
@@ -72,8 +74,7 @@ export function Cover({ title, author, art, width = 120, showText = true }: Prop
         background: `hsl(${art.hue} 36% 24%)`,
         borderRadius: width < 70 ? 6 : 10,
       }}
-      role="img"
-      aria-label={`Capa de ${title}, de ${author}`}
+      {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': `Capa de ${title}, de ${author}` })}
     >
       <svg className="cover__art" viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <Motif {...art} />

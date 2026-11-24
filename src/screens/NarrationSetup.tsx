@@ -40,6 +40,10 @@ export function NarrationSetup({ bookId }: { bookId: string }) {
   const [generating, setGenerating] = useState<number | null>(null); // 0 a 1
   const timer = useRef<number | undefined>(undefined);
   const finished = useRef(false); // garante que o "pronto" acontece uma vez só
+  // Revisão do Inc. 3: a escolha é "congelada" no toque em Gerar; mudar algo depois não vale
+  const choice = useRef({ voice, speed, asDefault });
+  const ctaRef = useRef<HTMLButtonElement>(null);
+  const genRef = useRef<HTMLDivElement>(null);
 
   // Para a prévia ao sair da tela
   const stopPreview = preview.stop;
@@ -51,8 +55,9 @@ export function NarrationSetup({ bookId }: { bookId: string }) {
     if (generating >= 1) {
       if (finished.current) return;
       finished.current = true;
-      dispatch({ type: 'book/setNarration', bookId: book.id, voice, speed });
-      if (asDefault) dispatch({ type: 'prefs/update', patch: { defaultVoice: voice, defaultSpeed: speed } });
+      const { voice: v, speed: sp, asDefault: def } = choice.current;
+      dispatch({ type: 'book/setNarration', bookId: book.id, voice: v, speed: sp });
+      if (def) dispatch({ type: 'prefs/update', patch: { defaultVoice: v, defaultSpeed: sp } });
       dispatch({ type: 'player/load', bookId: book.id, at: new Date().toISOString() });
       toast(`Audiobook pronto: ${book.title}`, 'success');
       setTab('player');
@@ -61,14 +66,23 @@ export function NarrationSetup({ bookId }: { bookId: string }) {
     const tick = prefersReducedMotion() ? 0.25 : 0.05;
     timer.current = window.setTimeout(() => setGenerating((g) => Math.min(1, (g ?? 0) + tick)), 120);
     return () => window.clearTimeout(timer.current);
-  }, [generating, book, voice, speed, asDefault, dispatch, setTab, toast]);
+  }, [generating, book, dispatch, setTab, toast]);
 
   // Durante a geração, o "voltar" cancela a geração (e não sai da tela)
+  // (cancelar a geração não pede confirmação: nada é perdido e recomeçar é um toque — decisão T54)
   const isGenerating = generating !== null;
   useEffect(() => {
     if (!isGenerating) return;
     return registerOverlay(() => setGenerating(null));
   }, [isGenerating, registerOverlay]);
+
+  // Foco acompanha o que está na tela: bloco de progresso ao gerar, botão ao cancelar
+  const wasGenerating = useRef(false);
+  useEffect(() => {
+    if (isGenerating) window.setTimeout(() => genRef.current?.focus(), 0);
+    else if (wasGenerating.current) window.setTimeout(() => ctaRef.current?.focus(), 0);
+    wasGenerating.current = isGenerating;
+  }, [isGenerating]);
 
   if (!book) {
     return (
@@ -95,6 +109,7 @@ export function NarrationSetup({ bookId }: { bookId: string }) {
           </div>
         </header>
 
+        <fieldset disabled={isGenerating} aria-label="Escolhas da narração">
         <h2 className="t-label flow__subtitle">Voz</h2>
         <div className="narration__voices" role="radiogroup" aria-label="Voz">
           {VOICES.map((v) => (
@@ -115,7 +130,13 @@ export function NarrationSetup({ bookId }: { bookId: string }) {
         </p>
 
         <h2 className="t-label flow__subtitle">Velocidade</h2>
-        <SpeedStepper value={speed} onChange={setSpeed} />
+        <SpeedStepper
+          value={speed}
+          onChange={(s) => {
+            preview.stop(); // a prévia em andamento estava na velocidade antiga
+            setSpeed(s);
+          }}
+        />
         <p className="t-caption c-2 narration__estimate">
           Duração estimada: {formatDuration(totalSec(book) / speed)} em {formatSpeed(speed)}
         </p>
@@ -126,22 +147,25 @@ export function NarrationSetup({ bookId }: { bookId: string }) {
           checked={asDefault}
           onChange={setAsDefault}
         />
+        </fieldset>
 
         <div className="narration__cta">
           {generating === null ? (
             <Button
+              ref={ctaRef}
               size="lg"
               block
               icon={Sparkles}
               onClick={() => {
                 preview.stop();
+                choice.current = { voice, speed, asDefault };
                 setGenerating(0);
               }}
             >
               Gerar audiobook
             </Button>
           ) : (
-            <div className="generating" role="status" aria-live="polite">
+            <div className="generating" role="status" aria-live="polite" ref={genRef} tabIndex={-1}>
               <p className="t-label">
                 Gerando a narração · capítulo {chapterNow} de {book.chapters.length}
               </p>
