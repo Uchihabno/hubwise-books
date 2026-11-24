@@ -23,6 +23,9 @@ import { ComponentsGuide } from './screens/ComponentsGuide';
 import { Home } from './screens/Home';
 import { Library } from './screens/Library';
 import { BookDetails } from './screens/BookDetails';
+import { ImportBook } from './screens/ImportBook';
+import { Processing } from './screens/Processing';
+import { NarrationSetup } from './screens/NarrationSetup';
 import { chapterProgress } from './state/selectors';
 
 function TabScreen({ tab }: { tab: TabId }) {
@@ -57,9 +60,12 @@ function RouteScreen({ route }: { route: Route }) {
       return <ComponentsGuide />;
     case 'details':
       return <BookDetails bookId={route.bookId} />;
-    default:
-      // Rotas dos próximos incrementos ainda não têm tela
-      return null;
+    case 'import':
+      return <ImportBook />;
+    case 'processing':
+      return <Processing fileId={route.fileId} />;
+    case 'narration':
+      return <NarrationSetup bookId={route.bookId} />;
   }
 }
 
@@ -122,7 +128,7 @@ function Root() {
   else content = <MainApp />;
 
   return (
-    <PhoneFrame theme={state.prefs.theme} caption="Protótipo interativo · Incremento 2 — Explorar · conversão e áudio do livro simulados">
+    <PhoneFrame theme={state.prefs.theme} caption="Protótipo interativo · Incremento 3 — Criar · conversão e áudio do livro simulados">
       {/* key: ao reiniciar a demo, a navegação volta do zero (aba Início) */}
       <NavProvider key={String(state.onboardingDone)}>
         <ToastProvider>{content}</ToastProvider>

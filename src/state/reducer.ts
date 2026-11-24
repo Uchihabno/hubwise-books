@@ -60,6 +60,12 @@ export function reducer(state: AppState, action: Action): AppState {
         books: mapBook(state.books, action.bookId, (b) => ({ ...b, position: { chapterIndex: 0, sec: 0 }, completed: false })),
       };
 
+    case 'book/setNarration':
+      return {
+        ...state,
+        books: mapBook(state.books, action.bookId, (b) => ({ ...b, voice: action.voice, speed: action.speed, status: 'ready' })),
+      };
+
     case 'player/load': {
       const book = state.books.find((b) => b.id === action.bookId);
       if (!book || book.status !== 'ready') return state; // sem narração configurada, não toca

@@ -20,7 +20,7 @@ export type TabId = 'home' | 'library' | 'player' | 'profile';
 export type Route =
   | { name: 'components' } // Guia de componentes (validação do Inc. 1)
   | { name: 'import' } // Inc. 3
-  | { name: 'processing' } // Inc. 3
+  | { name: 'processing'; fileId: string } // Inc. 3
   | { name: 'narration'; bookId: string } // Inc. 3
   | { name: 'details'; bookId: string }; // Inc. 2
 

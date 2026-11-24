@@ -34,8 +34,7 @@ interface Options {
  */
 export function useListen() {
   const { state, dispatch } = useStore();
-  const { setTab } = useNav();
-  const toast = useToast();
+  const { setTab, push } = useNav();
   const [pending, setPending] = useState<{ bookId: string; chapterIndex: number } | null>(null);
   const lastPending = useRef(pending);
   if (pending) lastPending.current = pending;
@@ -50,7 +49,8 @@ export function useListen() {
     const book = state.books.find((b) => b.id === bookId);
     if (!book) return;
     if (book.status === 'needs-narration') {
-      toast('Escolher a voz e gerar a narração chega no Incremento 3');
+      // Sem narração: abre a tela de Narração (Incremento 3)
+      push({ name: 'narration', bookId });
       return;
     }
     if (chapterIndex === undefined) return go(bookId);

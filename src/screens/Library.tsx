@@ -7,7 +7,7 @@
    ============================================================= */
 
 import { useState } from 'react';
-import { ArrowDownWideNarrow, Check, EllipsisVertical, LayoutGrid, List, Search, SearchX, Sparkles } from 'lucide-react';
+import { ArrowDownWideNarrow, Check, Plus, EllipsisVertical, LayoutGrid, List, Search, SearchX, Sparkles } from 'lucide-react';
 import { Chip, IconButton, TextField, Button } from '../components/controls';
 import { EmptyState, TopBar } from '../components/layout';
 import { Cover } from '../components/Cover';
@@ -29,7 +29,7 @@ const SORTS: Array<{ value: LibrarySort; label: string }> = [
 
 export function Library() {
   const { state, dispatch } = useStore();
-  const { push, setTab } = useNav();
+  const { push } = useNav();
   const actions = useBookActions();
   const [query, setQuery] = useState('');
   const [sortOpen, setSortOpen] = useState(false);
@@ -59,6 +59,7 @@ export function Library() {
         title="Biblioteca"
         actions={
           <>
+            <IconButton icon={Plus} label="Importar livro" onClick={() => push({ name: 'import' })} />
             <IconButton icon={ArrowDownWideNarrow} label="Ordenar" onClick={() => setSortOpen(true)} />
             <IconButton
               icon={view === 'grid' ? List : LayoutGrid}
@@ -96,10 +97,10 @@ export function Library() {
           <EmptyState
             icon={Sparkles}
             title="Sua biblioteca está vazia"
-            description="Adicione uma obra pelo Descubra, na tela Início. A importação de arquivos chega no Incremento 3."
+            description="Importe um PDF, EPUB ou TXT, ou adicione um clássico pelo Descubra, na tela Início."
             action={
-              <Button variant="tonal" size="sm" onClick={() => setTab('home')}>
-                Ir para o Início
+              <Button variant="tonal" size="sm" onClick={() => push({ name: 'import' })}>
+                Importar livro
               </Button>
             }
           />

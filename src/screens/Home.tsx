@@ -105,7 +105,7 @@ export function Home() {
             variant="primary"
             icon={BookPlus}
             block
-            onClick={() => toast('A importação de livros chega no Incremento 3')}
+            onClick={() => push({ name: 'import' })}
           >
             Importar livro
           </Button>

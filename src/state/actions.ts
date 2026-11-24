@@ -7,7 +7,7 @@
    (ex.: viewModel.completeOnboarding()).
    ============================================================= */
 
-import type { AppState, Book, Prefs } from '../types';
+import type { AppState, Book, Prefs, Speed, VoiceId } from '../types';
 
 export type Action =
   | { type: 'onboarding/complete' }
@@ -21,7 +21,10 @@ export type Action =
   | { type: 'book/add'; book: Book }
   | { type: 'book/restart'; bookId: string }
   /** carrega o livro no player; `chapterIndex` começa daquele capítulo; `at` = agora (ISO) */
-  | { type: 'player/load'; bookId: string; at: string; chapterIndex?: number };
+  | { type: 'player/load'; bookId: string; at: string; chapterIndex?: number }
+  // Incremento 3 — Criar
+  /** grava voz e velocidade escolhidas e deixa o livro pronto para ouvir */
+  | { type: 'book/setNarration'; bookId: string; voice: VoiceId; speed: Speed };
 // Próximos incrementos adicionam: player/play, player/pause, player/seek, player/tick…
 
 /* -------------------------------------------------------------
@@ -44,6 +47,7 @@ export const PERSIST_POLICY: Record<Action['type'], PersistPolicy> = {
   'book/add': 'immediate',
   'book/restart': 'immediate',
   'player/load': 'immediate',
+  'book/setNarration': 'immediate',
 };
 
 const RANK: Record<PersistPolicy, number> = { none: 0, debounced: 1, immediate: 2 };
