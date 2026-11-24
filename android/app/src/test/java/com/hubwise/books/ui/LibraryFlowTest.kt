@@ -1,0 +1,260 @@
+package com.hubwise.books.ui
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.hubwise.books.HubWiseBooksApp
+import com.hubwise.books.data.BookRepository
+import com.hubwise.books.data.PrefsRepository
+import com.hubwise.books.data.local.AppDatabase
+import com.hubwise.books.domain.LibraryView
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Fluxos do A2: Biblioteca, Detalhes, ações, Descubra e "Ouvir" → Player. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w400dp-h800dp-xxhdpi")
+class LibraryFlowTest {
+    /**
+     * Aciona o "clique" do elemento pela acessibilidade (o mesmo que o TalkBack faz).
+     * No Robolectric, toques simulados não chegam às janelas de folhas e diálogos.
+     */
+    private fun SemanticsNodeInteraction.click() = performSemanticsAction(SemanticsActions.OnClick)
+
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var db: AppDatabase
+    private lateinit var prefs: PrefsRepository
+
+    @Before fun start() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
+        prefs = PrefsRepository(PreferenceDataStoreFactory.create(scope = scope) { java.io.File(tmp.root, "p.preferences_pb") })
+        runBlocking { prefs.setOnboardingDone() }
+        val vm = AppViewModel(prefs, BookRepository(db.bookDao(), prefs))
+        compose.setContent { HubWiseBooksApp(vm) }
+        // passa a abertura
+        compose.mainClock.autoAdvance = false
+        compose.waitUntil(10_000) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.onAllNodes(hasContentDescription("HubWise Books. Toque para continuar")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("HubWise Books. Toque para continuar").click()
+        compose.mainClock.autoAdvance = true
+        waitFor("Olá, Bruno!")
+    }
+
+    // Fecha a tela ANTES do banco: fechar o banco com a tela ainda viva gerava
+    // erros "soltos" que vazavam para o teste seguinte.
+    @After fun tearDown() {
+        compose.activityRule.scenario.close()
+        db.close()
+        scope.cancel()
+    }
+
+    /**
+     * Espera uma condição dando tempo real entre as tentativas: folhas e
+     * diálogos abrem numa janela própria, que o Robolectric só cria depois
+     * de um ciclo da fila principal.
+     */
+    private fun eventually(timeoutMs: Long = 10_000, condition: () -> Boolean) {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            compose.waitForIdle()
+            if (condition()) return
+            if (System.currentTimeMillis() > end) throw AssertionError("condição não atendida em $timeoutMs ms")
+            Thread.sleep(50)
+        }
+    }
+
+    private fun waitFor(text: String, substring: Boolean = false) {
+        eventually { compose.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty() }
+        settle()
+    }
+
+    /** dá tempo para animações de folha/diálogo terminarem antes do próximo toque */
+    private fun settle() {
+        Thread.sleep(400)
+        compose.waitForIdle()
+    }
+
+    /** Abre o menu ⋮ de um livro (o clique por acessibilidade funciona mesmo atrás da barra inferior). */
+    private fun moreActions(title: String) {
+        eventually { compose.onAllNodes(hasContentDescription("Mais ações: $title")).fetchSemanticsNodes().size == 1 }
+        compose.onNode(hasContentDescription("Mais ações: $title")).click()
+    }
+
+    private fun waitGone(text: String) = eventually {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
+    }
+
+    private fun openLibrary() {
+        compose.onNodeWithText("Biblioteca").click()
+        waitFor("4 livros · Mais recentes")
+    }
+
+    @Test fun busca_sem_acento() {
+        openLibrary()
+        compose.onNodeWithContentDescription("Buscar na biblioteca").performTextInput("memorias")
+        waitFor("1 livro · Mais recentes")
+        compose.onNodeWithText("Memórias Póstumas de Brás Cubas").assertExists()
+        compose.onNodeWithContentDescription("Limpar busca").click()
+        waitFor("4 livros · Mais recentes")
+        compose.onNodeWithContentDescription("Buscar na biblioteca").performTextInput("tolkien")
+        waitFor("Nenhum livro encontrado")
+        compose.onNodeWithText("Limpar filtros").click()
+        waitFor("4 livros · Mais recentes")
+    }
+
+    @Test fun chip_favoritos_e_ordenacao_ficam_salvos() {
+        openLibrary()
+        compose.onNodeWithText("Favoritos").click()
+        waitFor("2 livros · Mais recentes")
+        compose.onNodeWithContentDescription("Ordenar").click()
+        waitFor("Ordenar por")
+        compose.onNodeWithText("Título (A–Z)").click()
+        waitFor("2 livros · Título (A–Z)")
+        compose.onNodeWithContentDescription("Mostrar em lista").click()
+        eventually { runBlocking { prefs.prefs.first().libraryView } == LibraryView.LIST }
+        compose.onNodeWithContentDescription("Mostrar em grade").assertExists()
+    }
+
+    @Test fun detalhes_pela_biblioteca_e_voltar() {
+        openLibrary()
+        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. 32% ouvido").click()
+        waitFor("Capítulos")
+        compose.onNodeWithText("Continuar").assertExists()
+        compose.onNodeWithText("Recomeçar").assertExists()
+        compose.onNodeWithText("Voz Santa · 1.25x").assertExists()
+        compose.onNodeWithContentDescription("Voltar").click()
+        waitFor("4 livros · Mais recentes")
+    }
+
+    @Test fun continuar_carrega_o_livro_no_player() {
+        compose.onNodeWithText("Continuar").click()
+        waitFor("Livro pronto no player", substring = true)
+        compose.onNodeWithText("Dom Casmurro").assertExists()
+        eventually { runBlocking { prefs.prefs.first().playerBookId } == "dom-casmurro" }
+    }
+
+    @Test fun capitulo_diferente_pede_confirmacao() {
+        openLibrary()
+        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. 32% ouvido").click()
+        waitFor("Capítulos")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("VI · Tio Cosme", substring = true))
+        compose.onNodeWithContentDescription("VI · Tio Cosme", substring = true).click()
+        waitFor("Ouvir a partir deste capítulo?")
+        compose.onNodeWithText("Ouvir daqui").click()
+        waitFor("Livro pronto no player", substring = true)
+        waitFor("Capítulo 6 de 10", substring = true)
+    }
+
+    @Test fun livro_sem_narracao_avisa_o_a4() {
+        openLibrary()
+        moreActions("Memórias Póstumas de Brás Cubas")
+        waitFor("Configurar narração")
+        compose.onNodeWithText("Configurar narração").click()
+        waitFor("A escolha de voz e a narração chegam no incremento A4.")
+    }
+
+    @Test fun remover_pelo_menu_pede_confirmacao() {
+        openLibrary()
+        moreActions("O Alienista")
+        waitFor("Remover da biblioteca")
+        compose.onNodeWithText("Remover da biblioteca").click()
+        waitFor("Remover da biblioteca?")
+        compose.onNodeWithText("Cancelar").click()
+        waitGone("Remover da biblioteca?")
+        moreActions("O Alienista")
+        waitFor("Remover da biblioteca")
+        compose.onNodeWithText("Remover da biblioteca").click()
+        waitFor("Remover da biblioteca?")
+        compose.onNodeWithText("Remover").click()
+        waitFor("3 livros · Mais recentes")
+        waitFor("“O Alienista” foi removido")
+    }
+
+    @Test fun remover_pelos_detalhes_volta_para_a_lista() {
+        openLibrary()
+        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. 32% ouvido").click()
+        waitFor("Capítulos")
+        compose.onNodeWithContentDescription("Mais ações").click()
+        waitFor("Remover da biblioteca")
+        compose.onNodeWithText("Remover da biblioteca").click()
+        waitFor("Remover da biblioteca?")
+        compose.onNodeWithText("Remover").click()
+        waitFor("3 livros · Mais recentes")
+    }
+
+    @Test fun editar_valida_titulo_vazio() {
+        openLibrary()
+        moreActions("O Alienista")
+        waitFor("Editar informações")
+        compose.onNodeWithText("Editar informações").click()
+        waitFor("Salvar")
+        compose.onNode(hasSetTextAction() and hasText("O Alienista")).performTextClearance() // campo Título
+        compose.onNodeWithText("Salvar").click()
+        waitFor("Informe o título")
+        compose.onNode(hasSetTextAction() and hasText("Título")).performTextInput("O Alienista (ed.)") // campo pelo rótulo
+        compose.onNodeWithText("Salvar").click()
+        waitFor("Informações salvas")
+        waitFor("O Alienista (ed.)")
+    }
+
+    @Test fun favoritar_pelos_detalhes() {
+        openLibrary()
+        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. 32% ouvido").click()
+        waitFor("Capítulos")
+        compose.onNodeWithContentDescription("Remover dos favoritos").click()
+        waitFor("Removido dos favoritos")
+        compose.onNodeWithContentDescription("Adicionar aos favoritos").assertExists()
+    }
+
+    @Test fun descubra_adiciona_a_biblioteca() {
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá, Bruno!"))).performScrollToNode(hasText("Quincas Borba"))
+        compose.onNodeWithText("Quincas Borba").click()
+        waitFor("Adicionar à biblioteca")
+        compose.onNodeWithText("Adicionar à biblioteca").click()
+        waitFor("“Quincas Borba” está na sua biblioteca")
+        val ids = runBlocking { db.bookDao().count() }
+        assertEquals(5, ids)
+        openLibraryCount("5 livros · Mais recentes")
+    }
+
+    private fun openLibraryCount(text: String) {
+        compose.onNodeWithText("Biblioteca").click()
+        waitFor(text)
+    }
+}

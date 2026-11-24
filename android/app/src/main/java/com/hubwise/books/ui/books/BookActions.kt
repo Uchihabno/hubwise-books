@@ -1,0 +1,277 @@
+package com.hubwise.books.ui.books
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import com.hubwise.books.domain.Book
+import com.hubwise.books.domain.BookStatus
+import com.hubwise.books.domain.Category
+import com.hubwise.books.domain.ChapterTap
+import com.hubwise.books.domain.chapterTap
+import com.hubwise.books.ui.AppViewModel
+import com.hubwise.books.ui.components.AppButton
+import com.hubwise.books.ui.components.AppChip
+import com.hubwise.books.ui.components.AppIcons
+import com.hubwise.books.ui.components.ConfirmDialog
+import com.hubwise.books.ui.components.SheetRow
+import com.hubwise.books.ui.theme.HubWiseTheme
+
+/*
+ * Ações sobre um livro, iguais na Biblioteca e nos Detalhes
+ * (useBookActions.tsx do protótipo): ouvir, ver detalhes, favoritar,
+ * editar e remover — com as folhas e diálogos já prontos.
+ *
+ * Uso numa tela:
+ *   val actions = rememberBookActions()
+ *   ... actions.openMenu(book.id) ...
+ *   BookActionsHost(actions, vm, books, onListened = ..., ...)
+ *
+ * O que está aberto fica guardado com rememberSaveable: girar a tela
+ * não fecha o menu nem perde o que foi digitado.
+ */
+
+@Stable
+class BookActionsState {
+    var menuId by mutableStateOf<String?>(null)
+    var editId by mutableStateOf<String?>(null)
+    var removeId by mutableStateOf<String?>(null)
+    var restartId by mutableStateOf<String?>(null)
+
+    /** livro e capítulo aguardando confirmação para ouvir dali */
+    var chapterAsk by mutableStateOf<Pair<String, Int>?>(null)
+
+    fun openMenu(id: String) {
+        menuId = id
+    }
+
+    companion object {
+        /** Ensina o Compose a guardar e restaurar este estado (ex.: ao girar a tela). */
+        val Saver: Saver<BookActionsState, Any> = listSaver(
+            save = { listOf(it.menuId, it.editId, it.removeId, it.restartId, it.chapterAsk?.first, it.chapterAsk?.second) },
+            restore = { v ->
+                BookActionsState().apply {
+                    menuId = v[0] as String?
+                    editId = v[1] as String?
+                    removeId = v[2] as String?
+                    restartId = v[3] as String?
+                    val book = v[4] as String?
+                    val ch = v[5] as Int?
+                    chapterAsk = if (book != null && ch != null) book to ch else null
+                }
+            },
+        )
+    }
+}
+
+@Composable
+fun rememberBookActions(): BookActionsState = rememberSaveable(saver = BookActionsState.Saver) { BookActionsState() }
+
+/**
+ * Ouvir um livro, com a regra dos capítulos (T40):
+ * - livro sem narração: avisa (A4);
+ * - capítulo atual ou livro novo: carrega e chama onListened (abre o Player);
+ * - outro capítulo de um livro já começado: pede confirmação.
+ */
+fun BookActionsState.listen(vm: AppViewModel, book: Book, chapterIndex: Int? = null, onListened: () -> Unit) {
+    if (book.status != BookStatus.READY || chapterIndex == null) {
+        if (vm.listen(book.id)) onListened()
+        return
+    }
+    when (book.chapterTap(chapterIndex)) {
+        ChapterTap.RESUME -> if (vm.listen(book.id)) onListened()
+        ChapterTap.START_HERE -> if (vm.listen(book.id, chapterIndex)) onListened()
+        ChapterTap.ASK_CONFIRM -> chapterAsk = book.id to chapterIndex
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BookActionsHost(
+    actions: BookActionsState,
+    vm: AppViewModel,
+    books: List<Book>,
+    onListened: () -> Unit,
+    onOpenDetails: ((String) -> Unit)?,
+    onRemoved: (() -> Unit)? = null,
+) {
+    val c = HubWiseTheme.colors
+    fun find(id: String?) = books.firstOrNull { it.id == id }
+
+    // ---- menu ⋮ ----
+    find(actions.menuId)?.let { b ->
+        ModalBottomSheet(
+            onDismissRequest = { actions.menuId = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = c.surface,
+        ) {
+            Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
+                Text(b.title, style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.padding(horizontal = 24.dp))
+                Text(b.author, style = MaterialTheme.typography.bodyMedium, color = c.text2, modifier = Modifier.padding(horizontal = 24.dp))
+                Spacer(Modifier.height(8.dp))
+                // fecha o menu e já abre o próximo passo
+                fun then(fn: () -> Unit) {
+                    actions.menuId = null
+                    fn()
+                }
+                if (b.status == BookStatus.READY) {
+                    SheetRow(if (b.completed) "Ouvir de novo" else "Ouvir", { then { actions.listen(vm, b, onListened = onListened) } }, AppIcons.Headphones)
+                } else {
+                    SheetRow("Configurar narração", { then { actions.listen(vm, b, onListened = onListened) } }, AppIcons.Wand)
+                }
+                if (onOpenDetails != null) SheetRow("Ver detalhes", { then { onOpenDetails(b.id) } }, AppIcons.BookOpen)
+                SheetRow(
+                    if (b.favorite) "Remover dos favoritos" else "Adicionar aos favoritos",
+                    { then { vm.toggleFavorite(b.id) } },
+                    if (b.favorite) AppIcons.HeartFilled else AppIcons.Heart,
+                )
+                SheetRow("Editar informações", { then { actions.editId = b.id } }, AppIcons.Pencil)
+                SheetRow("Remover da biblioteca", { then { actions.removeId = b.id } }, AppIcons.Trash, danger = true)
+            }
+        }
+    }
+
+    // ---- editar ----
+    find(actions.editId)?.let { b -> EditSheet(b, onDismiss = { actions.editId = null }, onSave = { t, a, cat -> vm.editBook(b.id, t, a, cat) }) }
+
+    // ---- remover ----
+    find(actions.removeId)?.let { b ->
+        ConfirmDialog(
+            title = "Remover da biblioteca?",
+            message = "“${b.title}” e o progresso salvo serão removidos deste aparelho. Essa ação não pode ser desfeita.",
+            confirmLabel = "Remover",
+            danger = true,
+            onDismiss = { actions.removeId = null },
+            onConfirm = {
+                actions.removeId = null
+                vm.removeBook(b.id)
+                onRemoved?.invoke()
+            },
+        )
+    }
+
+    // ---- recomeçar ----
+    find(actions.restartId)?.let { b ->
+        ConfirmDialog(
+            title = "Recomeçar o livro?",
+            message = "O progresso de “${b.title}” volta para o início do capítulo 1.",
+            confirmLabel = "Recomeçar",
+            onDismiss = { actions.restartId = null },
+            onConfirm = {
+                actions.restartId = null
+                vm.restart(b.id)
+            },
+        )
+    }
+
+    // ---- ouvir a partir de outro capítulo ----
+    actions.chapterAsk?.let { (id, ch) ->
+        val b = find(id) ?: return@let
+        ConfirmDialog(
+            title = "Ouvir a partir deste capítulo?",
+            message = "“${b.title}” passa a continuar do início de “${b.chapters.getOrNull(ch)?.title.orEmpty()}”. O ponto onde você parou será substituído.",
+            confirmLabel = "Ouvir daqui",
+            onDismiss = { actions.chapterAsk = null },
+            onConfirm = {
+                actions.chapterAsk = null
+                if (vm.listen(id, ch)) onListened()
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun EditSheet(book: Book, onDismiss: () -> Unit, onSave: (String, String, Category) -> Boolean) {
+    val c = HubWiseTheme.colors
+    var title by rememberSaveable(book.id) { mutableStateOf(book.title) }
+    var author by rememberSaveable(book.id) { mutableStateOf(book.author) }
+    var category by rememberSaveable(book.id) { mutableStateOf(book.category) }
+    var tried by rememberSaveable(book.id) { mutableStateOf(false) }
+    val titleError = tried && title.isBlank()
+    val authorError = tried && author.isBlank()
+    fun save() {
+        tried = true
+        if (onSave(title, author, category)) onDismiss()
+    }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = c.text,
+        unfocusedTextColor = c.text,
+        focusedBorderColor = c.primary,
+        unfocusedBorderColor = c.text3,
+        focusedLabelColor = c.accent,
+        unfocusedLabelColor = c.text2,
+        cursorColor = c.primary,
+        errorBorderColor = c.error,
+        errorLabelColor = c.error,
+        errorSupportingTextColor = c.error,
+    )
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = c.surface,
+    ) {
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
+            Text("Editar informações", style = MaterialTheme.typography.titleMedium, color = c.text)
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text("Título") },
+                isError = titleError,
+                supportingText = if (titleError) ({ Text("Informe o título") }) else null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                colors = fieldColors,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = author,
+                onValueChange = { author = it },
+                label = { Text("Autor") },
+                isError = authorError,
+                supportingText = if (authorError) ({ Text("Informe o autor") }) else null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { save() }), // Enter salva
+                colors = fieldColors,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("Categoria", style = MaterialTheme.typography.labelMedium, color = c.text2)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Category.entries.forEach { cat -> AppChip(cat.label, category == cat, { category = cat }) }
+            }
+            Spacer(Modifier.height(20.dp))
+            AppButton("Salvar", { save() }, Modifier.fillMaxWidth())
+        }
+    }
+}

@@ -12,7 +12,19 @@ import com.hubwise.books.data.BookRepository
 import com.hubwise.books.data.PrefsRepository
 import com.hubwise.books.data.ThemeMode
 import com.hubwise.books.domain.Book
+import com.hubwise.books.domain.BookStatus
+import com.hubwise.books.domain.Category
+import com.hubwise.books.domain.DiscoverItem
+import com.hubwise.books.domain.LibraryFilter
+import com.hubwise.books.domain.LibrarySort
+import com.hubwise.books.domain.LibraryView
 import com.hubwise.books.domain.continueListening
+import com.hubwise.books.domain.loadedForListening
+import com.hubwise.books.domain.restarted
+import com.hubwise.books.domain.toBook
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -27,6 +39,8 @@ import kotlinx.coroutines.launch
 class AppViewModel(
     private val prefsRepo: PrefsRepository,
     private val bookRepo: BookRepository,
+    /** relógio injetável: os testes usam uma hora fixa */
+    private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     /** null enquanto as preferências ainda estão sendo lidas (a splash do sistema espera) */
@@ -39,11 +53,28 @@ class AppViewModel(
     val continueListening: StateFlow<List<Book>?> =
         books.map { list -> list?.let(::continueListening) }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** Livro carregado no player — só se existir e tiver narração pronta */
+    val playerBook: StateFlow<Book?> =
+        combine(books, prefs) { list, p ->
+            val id = p?.playerBookId
+            list?.firstOrNull { it.id == id && it.status == BookStatus.READY }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Avisos curtos para a tela (snackbar). Cada aviso aparece uma vez. */
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
+    fun notify(message: String) {
+        _messages.trySend(message)
+    }
+
     init {
         viewModelScope.launch { bookRepo.seedDemoIfNeeded() }
     }
     // Obs.: na 1ª abertura a lista chega vazia por um instante antes da semeadura;
     // a semeadura leva milissegundos e acontece durante a abertura animada (2,4 s).
+
+    private fun find(id: String): Book? = books.value?.firstOrNull { it.id == id }
 
     fun completeOnboarding() {
         viewModelScope.launch { prefsRepo.setOnboardingDone() }
@@ -51,6 +82,81 @@ class AppViewModel(
 
     fun setTheme(mode: ThemeMode) {
         viewModelScope.launch { prefsRepo.setTheme(mode) }
+    }
+
+    // ---- Biblioteca (preferências que ficam salvas) ----
+
+    fun setLibraryView(v: LibraryView) {
+        viewModelScope.launch { prefsRepo.setLibraryView(v) }
+    }
+
+    fun setLibrarySort(s: LibrarySort) {
+        viewModelScope.launch { prefsRepo.setLibrarySort(s) }
+    }
+
+    fun setLibraryFilter(f: LibraryFilter) {
+        viewModelScope.launch { prefsRepo.setLibraryFilter(f) }
+    }
+
+    // ---- Ações sobre livros ----
+
+    fun addFromDiscover(item: DiscoverItem) {
+        viewModelScope.launch {
+            bookRepo.add(item.toBook(now()))
+            notify("“${item.title}” está na sua biblioteca")
+        }
+    }
+
+    fun toggleFavorite(id: String) {
+        val b = find(id) ?: return
+        viewModelScope.launch {
+            bookRepo.update(b.copy(favorite = !b.favorite))
+            notify(if (b.favorite) "Removido dos favoritos" else "Adicionado aos favoritos")
+        }
+    }
+
+    /** Editar: devolve false (e não salva) se título ou autor estiverem vazios. */
+    fun editBook(id: String, title: String, author: String, category: Category): Boolean {
+        val b = find(id) ?: return false
+        if (title.isBlank() || author.isBlank()) return false
+        viewModelScope.launch {
+            bookRepo.update(b.copy(title = title.trim(), author = author.trim(), category = category))
+            notify("Informações salvas")
+        }
+        return true
+    }
+
+    fun removeBook(id: String) {
+        val b = find(id) ?: return
+        viewModelScope.launch {
+            bookRepo.remove(id)
+            notify("“${b.title}” foi removido")
+        }
+    }
+
+    fun restart(id: String) {
+        val b = find(id) ?: return
+        viewModelScope.launch {
+            bookRepo.update(b.restarted())
+            notify("Progresso reiniciado")
+        }
+    }
+
+    /**
+     * Ouvir: carrega o livro no player (a tela então abre a aba Player).
+     * Devolve false quando o livro ainda não tem narração — nesse caso só avisa.
+     */
+    fun listen(id: String, chapterIndex: Int? = null): Boolean {
+        val b = find(id) ?: return false
+        if (b.status != BookStatus.READY) {
+            notify("A escolha de voz e a narração chegam no incremento A4.")
+            return false
+        }
+        viewModelScope.launch {
+            bookRepo.update(b.loadedForListening(now(), chapterIndex))
+            prefsRepo.setPlayerBook(id)
+        }
+        return true
     }
 
     companion object {

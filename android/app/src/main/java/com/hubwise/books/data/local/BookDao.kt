@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /** DAO = "objeto de acesso aos dados": as consultas que o app faz no banco. */
@@ -29,6 +30,14 @@ interface BookDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertChapters(chapters: List<ChapterEntity>)
+
+    /** Atualiza só a linha do livro (capítulos ficam intactos). */
+    @Update
+    suspend fun updateBook(book: BookEntity)
+
+    /** Apaga o livro; o CASCADE apaga os capítulos junto. */
+    @Query("DELETE FROM books WHERE id = :id")
+    suspend fun deleteBook(id: String)
 
     /** livro e capítulos entram juntos ou nada entra */
     @Transaction

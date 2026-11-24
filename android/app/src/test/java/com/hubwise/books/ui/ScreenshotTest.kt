@@ -4,7 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -51,8 +58,9 @@ class ScreenshotTest {
         }
     }
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) {
-        compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private fun waitFor(text: String, substring: Boolean = false, desc: Boolean = false) = compose.waitUntil(10_000) {
+        val m = if (desc) hasContentDescription(text) else hasText(text, substring = substring)
+        compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     }
 
     private fun start(onboardingDone: Boolean, theme: ThemeMode = ThemeMode.DARK): PrefsRepository {
@@ -99,16 +107,38 @@ class ScreenshotTest {
         start(onboardingDone = true)
         passSplash()
         waitFor("Dom Casmurro"); shot("05-inicio")
-        compose.onNodeWithText("Biblioteca").performClick(); waitFor("4 livros"); shot("06-biblioteca")
+        compose.onNodeWithText("Biblioteca").performClick(); waitFor("4 livros · Mais recentes"); shot("06-biblioteca")
         compose.onNodeWithText("Player").performClick(); waitFor("Nada tocando agora"); shot("07-player")
         compose.onNodeWithText("Perfil").performClick(); waitFor("Tema escuro"); shot("08-perfil")
+    }
+
+    @Test fun capturas_a2() {
+        start(onboardingDone = true)
+        passSplash()
+        waitFor("Dom Casmurro")
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá, Bruno!"))).performScrollToNode(hasText("O Ateneu"))
+        shot("13-inicio-descubra")
+        compose.onNodeWithText("Biblioteca").performClick(); waitFor("4 livros · Mais recentes")
+        compose.onNodeWithContentDescription("Mostrar em lista").performClick(); waitFor("Mostrar em grade", desc = true); shot("14-biblioteca-lista")
+        compose.onNodeWithContentDescription("Buscar na biblioteca").performTextInput("memorias"); waitFor("1 livro · Mais recentes"); shot("15-busca")
+        compose.onNodeWithContentDescription("Limpar busca").performClick(); waitFor("4 livros · Mais recentes")
+        compose.onNodeWithText("Dom Casmurro").performClick(); waitFor("Capítulos"); shot("16-detalhes")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("X · Aceito a teoria", substring = true)); shot("17-detalhes-capitulos")
+        // tocar na aba em que já estou volta ao começo dela
+        compose.onNode(hasText("Biblioteca") and hasClickAction()).performClick()
+        waitFor("4 livros · Mais recentes")
+        compose.onNodeWithText("Memórias Póstumas de Brás Cubas").performClick(); waitFor("Capítulos"); shot("18-detalhes-sem-narracao")
+        compose.onNodeWithText("Início").performClick(); waitFor("Olá, Bruno!")
+        // a Início guardou a rolagem lá embaixo (Descubra): volta até o "Continuar"
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá, Bruno!"))).performScrollToNode(hasText("Continuar"))
+        compose.onNodeWithText("Continuar").performClick(); waitFor("Livro pronto no player", substring = true); shot("19-player-provisorio")
     }
 
     @Test fun capturas_tema_claro() {
         start(onboardingDone = true, theme = ThemeMode.LIGHT)
         passSplash()
         waitFor("Dom Casmurro"); shot("09-inicio-claro")
-        compose.onNodeWithText("Biblioteca").performClick(); waitFor("4 livros"); shot("10-biblioteca-claro")
+        compose.onNodeWithText("Biblioteca").performClick(); waitFor("4 livros · Mais recentes"); shot("10-biblioteca-claro")
         compose.onNodeWithText("Perfil").performClick(); waitFor("Tema escuro"); shot("11-perfil-claro")
     }
 

@@ -14,12 +14,12 @@ import androidx.compose.ui.unit.dp
  * do Material e mantém o traço igual ao validado.
  */
 object AppIcons {
-    private fun lucide(name: String, vararg paths: String): ImageVector =
+    private fun lucide(name: String, vararg paths: String, filled: Boolean = false): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             paths.forEach { d ->
                 addPath(
                     pathData = addPathNodes(d),
-                    fill = null,
+                    fill = if (filled) SolidColor(Color.Black) else null,
                     stroke = SolidColor(Color.Black), // o Icon() troca pela cor do tema
                     strokeLineWidth = 2f,
                     strokeLineCap = StrokeCap.Round,
@@ -51,4 +51,56 @@ object AppIcons {
     val ArrowLeft = lucide("arrow-left", "m12 19-7-7 7-7", "M19 12H5")
     val ArrowRight = lucide("arrow-right", "M5 12h14", "m12 5 7 7-7 7")
     val Play = lucide("play", "M6 3l14 9-14 9V3z")
+    val Plus = lucide("plus", "M5 12h14", "M12 5v14")
+    val Search = lucide("search", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0", "m21 21-4.3-4.3")
+    val Close = lucide("x", "M18 6 6 18", "m6 6 12 12")
+    val Sort = lucide("arrow-down-wide-narrow", "m3 16 4 4 4-4", "M7 20V4", "M11 4h10", "M11 8h7", "M11 12h4")
+    val Grid = lucide(
+        "layout-grid",
+        "M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z",
+        "M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z",
+        "M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z",
+        "M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z",
+    )
+    val List = lucide("list", "M3 12h.01", "M3 18h.01", "M3 6h.01", "M8 12h13", "M8 18h13", "M8 6h13")
+    val More = lucide(
+        "ellipsis-vertical",
+        "M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
+        "M11 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
+        "M11 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
+    )
+    private const val HEART =
+        "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
+    val Heart = lucide("heart", HEART)
+    val HeartFilled = lucide("heart-filled", HEART, filled = true)
+    val Pencil = lucide(
+        "pencil",
+        "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+        "m15 5 4 4",
+    )
+    val Trash = lucide(
+        "trash-2",
+        "M3 6h18", "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6", "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2", "M10 11v6", "M14 11v6",
+    )
+    val BookOpen = lucide(
+        "book-open-text",
+        "M12 7v14", "M16 12h2", "M16 8h2", "M6 12h2", "M6 8h2",
+        "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z",
+    )
+    val Wand = lucide(
+        "wand-2",
+        "m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72",
+        "m14 7 3 3", "M5 6v4", "M19 14v4", "M10 2v2", "M7 8H3", "M21 16h-4", "M11 3H9",
+    )
+    val Restart = lucide("rotate-ccw", "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5")
+    val Check = lucide("check", "M20 6 9 17l-5-5")
+    val Sparkles = lucide(
+        "sparkles",
+        "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z",
+        "M20 3v4", "M22 5h-4", "M4 17v2", "M5 18H3",
+    )
+    private const val BOOK = "M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"
+    val BookPlus = lucide("book-plus", BOOK, "M12 7v6", "M15 10H9")
+    val BookX = lucide("book-x", BOOK, "m14.5 7-5 5", "m9.5 7 5 5")
+    val SearchX = lucide("search-x", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0", "m21 21-4.3-4.3", "m13.5 8.5-5 5", "m8.5 8.5 5 5")
 }

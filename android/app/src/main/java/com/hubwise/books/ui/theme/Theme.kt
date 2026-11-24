@@ -44,6 +44,8 @@ data class HubWiseColors(
     val text3: Color,
     val success: Color,
     val error: Color,
+    /** fundo de botões de perigo com texto branco (T21) */
+    val errorFill: Color,
     val warning: Color,
     val isDark: Boolean,
 )
@@ -65,6 +67,7 @@ val DarkColors = HubWiseColors(
     text3 = Color(0xFF8F98AB),
     success = Color(0xFF36C98F),
     error = Color(0xFFEF6262),
+    errorFill = Color(0xFFC93C3C),
     warning = Color(0xFFF2B95C),
     isDark = true,
 )
@@ -86,6 +89,7 @@ val LightColors = HubWiseColors(
     text3 = Color(0xFF5A6275),
     success = Color(0xFF1F9E6C),
     error = Color(0xFFC23A3A),
+    errorFill = Color(0xFFC73A3A),
     warning = Color(0xFF8F5C0F),
     isDark = false,
 )

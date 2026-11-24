@@ -55,7 +55,10 @@ class AppFlowTest {
     private lateinit var db: AppDatabase
     private lateinit var prefs: PrefsRepository
 
+    // Fecha a tela ANTES do banco: fechar o banco com a tela ainda viva gerava
+    // erros "soltos" que vazavam para o teste seguinte.
     @After fun tearDown() {
+        compose.activityRule.scenario.close()
         db.close()
         scope.cancel()
     }
@@ -106,9 +109,9 @@ class AppFlowTest {
         skipSplash()
         waitFor("Olá, Bruno!")
         compose.onNodeWithText("Biblioteca").performClick()
-        waitFor("4 livros")
+        waitFor("4 livros · Mais recentes")
         restore.emulateSavedInstanceStateRestore() // o que acontece ao girar a tela
-        waitFor("4 livros")
+        waitFor("4 livros · Mais recentes")
         compose.onNodeWithText("Olá, Bruno!").assertDoesNotExist()
     }
 
@@ -174,7 +177,7 @@ class AppFlowTest {
         start(onboardingDone = true)
         skipSplash()
         waitFor("Dom Casmurro")
-        waitFor("32% ouvido · faltam 49min")
+        waitFor("32% · faltam 39min") // 2.940 s restantes em 1,25x
     }
 
     @Test fun abas_e_botao_voltar_do_sistema() {
@@ -182,7 +185,7 @@ class AppFlowTest {
         skipSplash()
         waitFor("Olá, Bruno!")
         compose.onNodeWithText("Biblioteca").performClick()
-        waitFor("4 livros")
+        waitFor("4 livros · Mais recentes")
         compose.onNodeWithText("Aguardando narração").assertExists()
         compose.onNodeWithText("Player").performClick()
         waitFor("Nada tocando agora")

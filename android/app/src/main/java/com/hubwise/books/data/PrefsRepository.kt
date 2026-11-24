@@ -6,6 +6,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.hubwise.books.domain.LibraryFilter
+import com.hubwise.books.domain.LibrarySort
+import com.hubwise.books.domain.LibraryView
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -14,8 +17,16 @@ import java.io.IOException
 
 enum class ThemeMode { DARK, LIGHT }
 
-/** Preferências que as telas usam no A1. Novas entram nos próximos incrementos. */
-data class AppPrefs(val theme: ThemeMode, val onboardingDone: Boolean)
+/** Preferências que as telas usam. Novas entram nos próximos incrementos. */
+data class AppPrefs(
+    val theme: ThemeMode,
+    val onboardingDone: Boolean,
+    val libraryView: LibraryView = LibraryView.GRID,
+    val librarySort: LibrarySort = LibrarySort.RECENT,
+    val libraryFilter: LibraryFilter = LibraryFilter.All,
+    /** livro carregado no player (null = nenhum) */
+    val playerBookId: String? = null,
+)
 
 /*
  * Preferências pequenas (tema, "apresentação concluída"), guardadas
@@ -28,6 +39,10 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
         val theme = stringPreferencesKey("theme")
         val onboardingDone = booleanPreferencesKey("onboarding_done")
         val demoSeeded = booleanPreferencesKey("demo_seeded")
+        val libraryView = stringPreferencesKey("library_view")
+        val librarySort = stringPreferencesKey("library_sort")
+        val libraryFilter = stringPreferencesKey("library_filter")
+        val playerBookId = stringPreferencesKey("player_book_id")
     }
 
     // arquivo corrompido não derruba o app: volta aos padrões
@@ -40,7 +55,29 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
             // valor desconhecido volta ao padrão (escuro)
             theme = ThemeMode.entries.firstOrNull { it.name == p[Keys.theme] } ?: ThemeMode.DARK,
             onboardingDone = p[Keys.onboardingDone] ?: false,
+            libraryView = LibraryView.entries.firstOrNull { it.name == p[Keys.libraryView] } ?: LibraryView.GRID,
+            librarySort = LibrarySort.entries.firstOrNull { it.name == p[Keys.librarySort] } ?: LibrarySort.RECENT,
+            libraryFilter = LibraryFilter.fromKey(p[Keys.libraryFilter]),
+            playerBookId = p[Keys.playerBookId],
         )
+    }
+
+    suspend fun setLibraryView(v: LibraryView) {
+        store.edit { it[Keys.libraryView] = v.name }
+    }
+
+    suspend fun setLibrarySort(s: LibrarySort) {
+        store.edit { it[Keys.librarySort] = s.name }
+    }
+
+    suspend fun setLibraryFilter(f: LibraryFilter) {
+        store.edit { it[Keys.libraryFilter] = f.key }
+    }
+
+    suspend fun playerBookId(): String? = safeData.first()[Keys.playerBookId]
+
+    suspend fun setPlayerBook(id: String?) {
+        store.edit { if (id == null) it.remove(Keys.playerBookId) else it[Keys.playerBookId] = id }
     }
 
     suspend fun setTheme(mode: ThemeMode) {

@@ -1,28 +1,20 @@
 package com.hubwise.books.ui.main
 
+import com.hubwise.books.ui.components.EmptyState
+import com.hubwise.books.ui.components.AppButton
+import com.hubwise.books.ui.components.ButtonKind
+import com.hubwise.books.ui.components.ProgressLine
+import com.hubwise.books.domain.remainingAtSpeedSec
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -38,15 +30,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hubwise.books.data.ThemeMode
-import com.hubwise.books.domain.Book
-import com.hubwise.books.domain.BookStatus
 import com.hubwise.books.domain.formatDuration
 import com.hubwise.books.domain.progress
-import com.hubwise.books.domain.remainingSec
 import com.hubwise.books.domain.statusLabel
 import com.hubwise.books.ui.AppViewModel
 import com.hubwise.books.ui.components.AppIcons
@@ -54,9 +42,8 @@ import com.hubwise.books.ui.components.BookCover
 import com.hubwise.books.ui.theme.HubWiseTheme
 
 /*
- * Conteúdo PROVISÓRIO das abas no A1: prova que os dados reais do
- * banco e das preferências chegam às telas. O design completo de
- * Início, Biblioteca e Detalhes vem no A2; Player no A5; Perfil no A7.
+ * Abas ainda provisórias: Player (o áudio chega no A5) e Perfil
+ * (completo no A7). Início, Biblioteca e Detalhes têm telas próprias.
  */
 
 @Composable
@@ -76,138 +63,49 @@ private fun TabPage(title: String, content: @Composable () -> Unit) {
     }
 }
 
-@Composable
-private fun Loading() {
-    Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = HubWiseTheme.colors.primary)
-    }
-}
 
 @Composable
-fun HomeTab(vm: AppViewModel, onOpenLibrary: () -> Unit) {
+fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (String) -> Unit) {
     val c = HubWiseTheme.colors
-    val books by vm.books.collectAsStateWithLifecycle()
-    val resume by vm.continueListening.collectAsStateWithLifecycle()
-    val list = resume
-    TabPage("Olá, Bruno!") {
-        Text("Continue ouvindo", style = MaterialTheme.typography.titleMedium, color = c.text)
-        Spacer(Modifier.height(12.dp))
-        when {
-            books == null || list == null -> Loading()
-            list.isEmpty() -> Text("Nenhum livro em andamento.", style = MaterialTheme.typography.bodyLarge, color = c.text2)
-            else -> {
-                val b = list.first()
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(c.surface)
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BookCover(b.title, b.author, b.cover, width = 64.dp, showText = false, decorative = true)
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(b.title, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(b.author, style = MaterialTheme.typography.bodyMedium, color = c.text2)
-                        Spacer(Modifier.height(8.dp))
-                        ProgressBar(b)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "${b.statusLabel} · faltam ${formatDuration(b.remainingSec)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = c.text3,
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        Button(
-            onClick = onOpenLibrary,
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = c.surface2, contentColor = c.text),
-        ) { Text("Ver biblioteca", style = MaterialTheme.typography.labelLarge) }
-    }
-}
-
-@Composable
-private fun ProgressBar(b: Book) {
-    val c = HubWiseTheme.colors
-    LinearProgressIndicator(
-        progress = { b.progress },
-        modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-        color = if (b.completed) c.success else c.primary,
-        trackColor = c.surface3,
-        gapSize = 0.dp, // barra contínua, como no protótipo
-        drawStopIndicator = {},
-    )
-}
-
-@Composable
-fun LibraryTab(vm: AppViewModel) {
-    val c = HubWiseTheme.colors
-    val books by vm.books.collectAsStateWithLifecycle()
-    TabPage("Biblioteca") {
-        val list = books
-        if (list == null) {
-            Loading()
+    val book by vm.playerBook.collectAsStateWithLifecycle()
+    TabPage("Player") {
+        val b = book
+        if (b == null) {
+            EmptyState(
+                AppIcons.Headphones,
+                "Nada tocando agora",
+                "Escolha um livro na Biblioteca para começar a ouvir.",
+            ) { AppButton("Ir para a Biblioteca", onOpenLibrary, small = true) }
             return@TabPage
         }
-        Text(if (list.size == 1) "1 livro" else "${list.size} livros", style = MaterialTheme.typography.labelMedium, color = c.text3)
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(list, key = { it.id }) { b ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(c.surface)
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BookCover(b.title, b.author, b.cover, width = 52.dp, showText = false, decorative = true)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(b.title, style = MaterialTheme.typography.labelLarge, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(b.author, style = MaterialTheme.typography.bodyMedium, color = c.text2)
-                        Spacer(Modifier.height(6.dp))
-                        if (b.status == BookStatus.READY) ProgressBar(b)
-                        Spacer(Modifier.height(4.dp))
-                        Text(b.statusLabel, style = MaterialTheme.typography.labelSmall, color = c.text3)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun PlayerTab(onOpenLibrary: () -> Unit) {
-    val c = HubWiseTheme.colors
-    TabPage("Player") {
-        Column(
-            Modifier.fillMaxWidth().padding(top = 48.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(Modifier.size(88.dp).clip(CircleShape).background(c.primarySoft), contentAlignment = Alignment.Center) {
-                Icon(AppIcons.Headphones, contentDescription = null, tint = c.primary, modifier = Modifier.size(40.dp))
-            }
+        // Provisório até o A5: mostra o livro carregado, sem áudio ainda.
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(8.dp))
+            BookCover(b.title, b.author, b.cover, width = 176.dp)
             Spacer(Modifier.height(20.dp))
-            Text("Nada tocando agora", style = MaterialTheme.typography.titleMedium, color = c.text)
+            Text(b.title, style = MaterialTheme.typography.titleLarge, color = c.text, textAlign = TextAlign.Center)
+            Text(b.author, style = MaterialTheme.typography.bodyLarge, color = c.text2)
             Spacer(Modifier.height(8.dp))
             Text(
-                "Escolha um livro na Biblioteca para começar a ouvir. O player completo chega no incremento A5.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = c.text2,
+                "Capítulo ${b.position.chapterIndex + 1} de ${b.chapters.size} · ${b.chapters.getOrNull(b.position.chapterIndex)?.title.orEmpty()}",
+                style = MaterialTheme.typography.labelMedium,
+                color = c.accent,
                 textAlign = TextAlign.Center,
             )
+            Spacer(Modifier.height(16.dp))
+            ProgressLine(b.progress)
+            Spacer(Modifier.height(6.dp))
+            Text("${b.statusLabel} · faltam ${formatDuration(b.remainingAtSpeedSec)}", style = MaterialTheme.typography.labelSmall, color = c.text2)
             Spacer(Modifier.height(20.dp))
-            Button(
-                onClick = onOpenLibrary,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = c.primaryFill, contentColor = c.onPrimary),
-            ) { Text("Ir para a Biblioteca", style = MaterialTheme.typography.labelLarge) }
+            Text(
+                "Livro pronto no player. O áudio, os controles e a reprodução em segundo plano chegam no incremento A5.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.text2,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+            )
+            Spacer(Modifier.height(16.dp))
+            AppButton("Ver detalhes", { onOpenDetails(b.id) }, kind = ButtonKind.SECONDARY, small = true)
         }
     }
 }
