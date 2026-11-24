@@ -24,12 +24,12 @@ Este plano segue `requirements.md` e `design.md` (versão 4). **Nenhuma tarefa f
 
 ## Grupo 2: Esqueleto do projeto
 
-- [ ] 2. Criar o projeto Gradle em `android/spike-tts/`
-  - [ ] 2.1 Criar `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml` e `gradle/wrapper/gradle-wrapper.properties`, com versões fixadas (AGP, Gradle, Kotlin, Compose BOM, compileSdk). Escolher as versões compatíveis com o Android Studio do usuário. **[a confirmar]**
-  - [ ] 2.2 Criar `app/build.gradle.kts` com `namespace` e `applicationId` `com.hubwise.books.spiketts`, `minSdk 26`, `abiFilters arm64-v8a`, Compose habilitado e a dependência da biblioteca sherpa-onnx conforme a tarefa 1.3.
-  - [ ] 2.3 Criar `app/src/main/AndroidManifest.xml` sem a permissão `INTERNET` e com a `MainActivity`.
-  - [ ] 2.4 Criar `android/spike-tts/.gitignore`: `*.onnx`, `*.bin`, `*.tar.bz2`, `modelos/`, `app/libs/`, `build/`, `.gradle/`, `*.apk`, `local.properties`, `.idea/`, e a pasta de `jniLibs` baixada, se houver.
-  - [ ] 2.5 Verificar com `git status` e `git check-ignore` que modelos e bibliotecas baixadas ficam ignorados.
+- [x] 2. Criar o projeto Gradle em `android/spike-tts/`
+  - [x] 2.1 Versões fixas: AGP 8.7.3, Gradle 8.11.1, Kotlin 2.0.21 (iguais às do app principal), Compose BOM 2024.12.01, compileSdk e targetSdk 35. A tabela oficial mostra que o Android Studio Rabbit 2 (2026.2.2) aceita AGP de 7.1 a 9.5, então não há atualização obrigatória. O wrapper não tem `distributionSha256Sum`, porque não foi possível ler o checksum oficial.
+  - [x] 2.2 `app/build.gradle.kts`: `com.hubwise.books.spiketts`, `minSdk 26`, `abiFilters arm64-v8a`, Compose, e o AAR local `libs/sherpa-onnx-1.13.8.aar`. O AAR foi compilado com Kotlin 1.7.20, que o Kotlin 2.0.21 lê.
+  - [x] 2.3 `AndroidManifest.xml` sem `INTERNET`.
+  - [x] 2.4 `.gitignore` do spike.
+  - [x] 2.5 `git check-ignore` confirmou: `app/libs/*.aar`, `modelos/`, `*.tar.bz2` e `local.properties` ignorados.
   - Requisitos: 1.1 a 1.4, 1.6, 6.1, 6.2, 10.1 a 10.3
 
 ## Grupo 3: Scripts de download (PowerShell)

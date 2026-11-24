@@ -1,0 +1,27 @@
+# Build e IDE
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+captures/
+
+# Bibliotecas baixadas por script (não versionar)
+app/libs/
+*.aar
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Artefatos de build
+*.apk
+*.aab
+
+# Modelos de voz e dados (não versionar)
+modelos/
+*.onnx
+*.bin
+*.tar.bz2
+*.part
+espeak-ng-data/
