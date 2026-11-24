@@ -66,16 +66,16 @@ Este plano segue `requirements.md` e `design.md` (versão 4). **Nenhuma tarefa f
 
 ## Grupo 5: Integração com o sherpa-onnx e áudio
 
-- [ ] 8. `TtsEngine`, único arquivo que usa a API do sherpa-onnx
-  - [ ] 8.1 Implementar `carregar(voz, threads)`: monta a configuração Piper/VITS ou Kokoro com o `dataDir` do espeak-ng e, no Kokoro, `lang = "pt-br"`. Aplica o número de threads e devolve tempo de carga e taxa de amostragem. **[a confirmar]**
-  - [ ] 8.2 Implementar `gerar(texto, speakerId)` com velocidade 1.0. Usa geração com callback se existir (registra o instante do primeiro trecho, acumula os trechos, não toca nada no callback). Sem callback, usa a geração simples e devolve `primeiroTrecho = null`. **[a confirmar]**
-  - [ ] 8.3 Implementar `liberar()`.
-  - [ ] 8.4 Converter exceções da biblioteca em mensagens legíveis, com a causa no Logcat.
+- [x] 8. `TtsEngine`, único arquivo que usa a API do sherpa-onnx
+  - [x] 8.1 `carregar(voz, pasta, threads)`: configuração VITS ou Kokoro com `dataDir` apontando para `espeak-ng-data`, `lang = "pt-br"` no Kokoro e `numThreads`. Devolve tempo de carga, taxa de amostragem e número de falantes, e recusa `sid` fora do intervalo.
+  - [x] 8.2 `gerar(texto, speakerId)`: velocidade 1.0, sempre com `generateWithCallback` (a API da v1.13.8 tem callback). O callback é uma **classe explícita**, e não um lambda, porque o código nativo procura `invoke([F)Ljava/lang/Integer;` e o Kotlin 2.x gera lambdas via invokedynamic. **[a confirmar no aparelho]** O callback registra o primeiro trecho e acumula cópias, que só são usadas se o retorno vier incompleto.
+  - [x] 8.3 `liberar()`.
+  - [x] 8.4 `UnsatisfiedLinkError` e `IllegalArgumentException` viram `TtsException` com mensagem legível. O registro no Logcat fica no ViewModel (tarefa 10.4).
   - Requisitos: 3.3, 3.5, 3.14, 3.15, 3.16, 4.1, 4.2
 
-- [ ] 9. Memória e reprodução
-  - [ ] 9.1 Implementar `MemorySampler`: `Debug.getMemoryInfo`, PSS total em MB, amostragem a cada 100 ms em `Dispatchers.Default`, com leitura antes e depois da geração. Documentar o intervalo no código. **[a confirmar custo]**
-  - [ ] 9.2 Implementar `AudioPlayer` com `AudioTrack` mono `ENCODING_PCM_FLOAT` em `MODE_STATIC`, tocando só depois da geração. **[a confirmar com áudios longos]**
+- [x] 9. Memória e reprodução
+  - [x] 9.1 `MemorySampler`: `Debug.getMemoryInfo`, PSS total em MB, a cada 100 ms em `Dispatchers.Default`, com leitura antes e depois da geração. **[a confirmar custo no aparelho]**
+  - [x] 9.2 `AudioPlayer`: `AudioTrack` mono, `ENCODING_PCM_FLOAT`, só depois da geração. **Desvio do design:** usa `MODE_STREAM` em vez de `MODE_STATIC`, para evitar um buffer estático de mais de 3 MB com áudio de cerca de 40 s (o design já previa essa troca). A espera do fim da reprodução tem limite de 3 s.
   - Requisitos: 3.5, 3.13
 
 ## Grupo 6: ViewModel e tela
