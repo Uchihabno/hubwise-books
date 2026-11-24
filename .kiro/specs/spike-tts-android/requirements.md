@@ -8,6 +8,14 @@ O spike responde a uma pergunta: "Cada voz gera áudio mais rápido que o tempo 
 
 Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O protótipo web na raiz do repositório não deve ser alterado. A única exceção autorizada são os documentos desta spec, que ficam em `.kiro/specs/spike-tts-android/`, na raiz.
 
+### Acréscimos da revisão 3
+
+| # | Acréscimo | Onde se aplica |
+|---|-----------|----------------|
+| 6 | Medir e registrar a memória do app (PSS, em MB) logo após carregar o modelo e o pico durante a geração. Campo `mem_mb` no log e coluna "Memória (MB)" no RESULTADOS.md. | Requisitos 3 e 8 |
+| 7 | Medir o tempo até o primeiro áudio (`primeiro_audio_ms`) se a API oferecer geração com callback. Se não oferecer, registrar "não suportado", sem bloquear. | Requisitos 3 e 8 |
+| 8 | Velocidade da fala fixa em 1.0 para todas as vozes. Registrar a taxa de amostragem (Hz) de cada modelo no RESULTADOS.md. | Requisitos 2, 3 e 8 |
+
 ### Decisões da revisão (versão 2)
 
 | # | Decisão | Onde se aplica |
@@ -73,7 +81,7 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 3. O campo de texto DEVE vir preenchido com um parágrafo de exemplo em português do Brasil, com cerca de 600 caracteres (faixa aceitável: 550 a 650).
 4. O parágrafo de exemplo DEVE conter "HubWise Books" e "HubWise", para exercitar o dicionário de pronúncia.
 5. O campo de texto DEVE ser editável.
-6. A tela DEVE ter um seletor de threads com as opções 1, 2 e 4.
+6. A tela DEVE ter um seletor de threads com as opções 1, 2 e 4. A tela NÃO DEVE ter controle de velocidade, que fica fixa em 1.0 (Requisito 3.15).
 7. QUANDO o usuário tocar em "Gerar e tocar", ENTÃO o app DEVE gerar o áudio com a voz e o número de threads selecionados e reproduzi-lo no alto-falante do aparelho.
 8. ENQUANTO uma geração estiver em andamento, o app DEVE desabilitar o botão "Gerar e tocar" e indicar que está processando.
 9. A geração e o carregamento do modelo NÃO DEVEM rodar na thread principal da interface. A interface não deve travar durante eles.
@@ -85,18 +93,31 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 
 #### Critérios de aceitação
 
-1. PARA CADA geração, o app DEVE medir e exibir na tela: tempo de carregamento do modelo, tempo de geração, duração do áudio gerado e RTF.
+1. PARA CADA geração, o app DEVE medir e exibir na tela: tempo de carregamento do modelo, tempo de geração, duração do áudio gerado, RTF, memória (item 13) e tempo até o primeiro áudio (item 14).
 2. O RTF DEVE ser calculado como tempo de geração ÷ duração do áudio gerado.
 3. A duração do áudio DEVE ser calculada a partir do número de amostras e da taxa de amostragem retornados pelo motor, e NÃO pela duração da reprodução.
 4. Os tempos DEVEM ser medidos com um relógio monotônico, como `SystemClock.elapsedRealtimeNanos` ou `System.nanoTime`, e exibidos em milissegundos ou segundos com 2 casas decimais.
 5. O tempo de geração NÃO DEVE incluir o tempo de carregamento do modelo nem o de reprodução.
-6. PARA CADA geração, o app DEVE escrever no Logcat uma linha com a tag `SpikeTTS`. Essa linha DEVE conter: voz, número de threads, tempo de carga, tempo de geração, duração do áudio, RTF e número de caracteres do texto.
-7. O formato da linha de log DEVE ser estável e fácil de filtrar e copiar para a planilha. Exemplo: `voz=piper-faber threads=2 exec=2 carga_ms=1234 geracao_ms=5678 audio_s=38.40 rtf=0.15 chars=598`. O campo `exec` é o número da execução desde que o modelo foi carregado (1 = aquecimento).
+6. PARA CADA geração, o app DEVE escrever no Logcat uma linha com a tag `SpikeTTS`. Essa linha DEVE conter: voz, número de threads, número da execução, tempo de carga, tempo de geração, duração do áudio, RTF, memória, tempo até o primeiro áudio, taxa de amostragem e número de caracteres do texto.
+7. O formato da linha de log DEVE ser estável e fácil de filtrar e copiar para a planilha. Exemplo: `voz=piper-faber threads=2 exec=2 carga_ms=1234 geracao_ms=5678 audio_s=38.40 rtf=0.15 mem_mb=210 mem_pico_mb=265 primeiro_audio_ms=900 sr_hz=22050 chars=598`. O campo `exec` é o número da execução desde que o modelo foi carregado (1 = aquecimento). Quando o primeiro áudio não for suportado, o campo DEVE aparecer como `primeiro_audio_ms=nao_suportado`.
 8. QUANDO o modelo já estiver carregado com a mesma voz e o mesmo número de threads, ENTÃO o app DEVE reutilizá-lo. Nesse caso, o tempo de carga DEVE ser exibido e registrado como "reutilizado" (e NÃO como 0), sem induzir a erro.
 9. QUANDO a voz ou o número de threads mudar, ENTÃO o app DEVE liberar o modelo anterior e carregar o novo, medindo o tempo de carga. A execução seguinte é a execução 1 (aquecimento).
 10. O protocolo de medição de cada combinação de voz e threads DEVE ser: 1 execução de aquecimento, que é descartada, seguida de 3 execuções medidas. O app DEVE mostrar na tela o número da execução (`exec`) e indicar que a execução 1 é aquecimento.
 11. Para cada combinação, DEVE-SE registrar em RESULTADOS.md a **média** e o **pior caso** (maior RTF das 3 execuções medidas). O app PODE calcular e exibir esses valores, e o README DEVE explicar como calculá-los à mão a partir do Logcat.
 12. Esta é uma definição de medição, e o spike NÃO DEVE definir um valor "aprovado" de RTF no código. Os critérios de decisão ficam em RESULTADOS.md (Requisito 8).
+13. **Memória.** O app DEVE medir o PSS total do próprio processo, em MB, incluindo a memória nativa, por exemplo com `Debug.getMemoryInfo` ou `ActivityManager.getProcessMemoryInfo`:
+    1. `mem_mb`: PSS logo após carregar o modelo, antes da geração.
+    2. `mem_pico_mb`: maior PSS observado durante a geração.
+    3. O pico DEVE ser obtido por amostragem periódica durante a geração. O intervalo de amostragem DEVE ser documentado, e o README DEVE avisar que a amostragem pode subestimar um pico mais curto que o intervalo.
+    4. QUANDO o modelo for reutilizado, `mem_mb` DEVE ser a medição feita na carga original, ou DEVE ser marcado como "reutilizado". O comportamento exato fica para o design.
+    5. A medição de memória NÃO DEVE alterar de forma relevante o tempo de geração. A amostragem DEVE rodar fora da thread que gera o áudio.
+14. **Tempo até o primeiro áudio.**
+    1. SE a versão escolhida do sherpa-onnx oferecer geração com callback, com o áudio entregue em partes, ENTÃO o app DEVE medir o tempo entre o toque em "Gerar e tocar" e a chegada da primeira parte de áudio, e registrá-lo como `primeiro_audio_ms`.
+    2. SE a versão escolhida NÃO oferecer essa geração, ENTÃO o app DEVE exibir e registrar `primeiro_audio_ms=nao_suportado`. Isso NÃO é bloqueante para o spike.
+    3. O tempo DEVE ser contado a partir do toque, e portanto inclui a aplicação do dicionário. QUANDO o toque também disparar a carga do modelo, o tempo de carga estará incluído. O README e o RESULTADOS.md DEVEM orientar a comparar o `primeiro_audio_ms` das execuções medidas (exec 2 a 4), nas quais o modelo já está carregado.
+    4. Se o callback for usado para gerar o áudio medido, o RTF e o tempo de geração DEVEM vir dessa mesma chamada. O design DEVE definir como verificar que o uso do callback não distorce o RTF. A forma exata fica "a confirmar na implementação".
+15. **Velocidade fixa.** O app DEVE gerar o áudio com velocidade 1.0 para as 3 vozes. A velocidade NÃO DEVE ser configurável na tela.
+16. **Taxa de amostragem.** O app DEVE ler a taxa de amostragem (Hz) de cada modelo carregado, exibi-la na tela e registrá-la no log (`sr_hz`). A duração do áudio (item 3) DEVE usar essa taxa.
 
 ### Requisito 4: Teste com 1, 2 e 4 threads
 
@@ -173,6 +194,7 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 8. O README DEVE explicar como verificar que o aparelho foi detectado, com `adb devices` ou com o seletor de dispositivos do Android Studio.
 9. O README DEVE explicar como ler os resultados na tela e no Logcat, incluindo como filtrar pela tag `SpikeTTS` e como interpretar cada campo, com ênfase em tempo de carga, tempo de geração, duração do áudio e RTF.
 10. O README DEVE explicar o que significa RTF e como interpretar o valor (RTF < 1 é mais rápido que o tempo real), incluindo um exemplo numérico.
+10a. O README DEVE explicar `mem_mb`, `mem_pico_mb` (o que é PSS e por que é a medida usada), `primeiro_audio_ms` (inclusive o valor `nao_suportado`) e `sr_hz`.
 11. O README DEVE incluir um roteiro de medição: para cada voz e cada contagem de threads, fazer 1 execução de aquecimento (descartada) e 3 execuções medidas, e anotar em RESULTADOS.md a média e o pior caso (Requisito 3.10 e 3.11).
 12. O README DEVE incluir uma seção de problemas comuns, no mínimo: aparelho não detectado, modelo ausente, falta de memória ao carregar o modelo grande e falha no Gradle Sync.
 13. O README DEVE indicar como medir o tamanho do APK **sem modelos** e o tamanho de cada modelo em MB (soma de todos os arquivos da pasta do modelo).
@@ -184,8 +206,9 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 #### Critérios de aceitação
 
 1. O projeto DEVE conter `android/spike-tts/RESULTADOS.md`, em português do Brasil.
-2. O arquivo DEVE conter uma tabela de desempenho em Markdown com no mínimo estas colunas: **Aparelho**, **Voz**, **Threads**, **Tempo de carga**, **RTF médio (3 medidas)**, **RTF pior caso (3 medidas)** e **Observações**.
-2a. O arquivo DEVE conter uma tabela de tamanhos, separada da de desempenho, com: **Tamanho de cada modelo (MB)** (um por voz) e **Tamanho do APK sem modelos (MB)**. O tamanho do APK é único para o spike, e não por linha de desempenho.
+2. O arquivo DEVE conter uma tabela de desempenho em Markdown com no mínimo estas colunas: **Aparelho**, **Voz**, **Threads**, **Tempo de carga**, **RTF médio (3 medidas)**, **RTF pior caso (3 medidas)**, **Memória (MB)**, **Primeiro áudio (ms)** e **Observações**.
+2b. A coluna **Memória (MB)** DEVE registrar os dois valores de cada combinação: PSS após a carga (`mem_mb`) e pico durante a geração (`mem_pico_mb`, o maior das 3 medidas). A coluna **Primeiro áudio (ms)** DEVE registrar a média das 3 medidas, ou "não suportado".
+2a. O arquivo DEVE conter uma tabela de tamanhos, separada da de desempenho, com: **Tamanho de cada modelo (MB)**, **Taxa de amostragem (Hz)** (um valor por voz) e **Tamanho do APK sem modelos (MB)**. O tamanho do APK é único para o spike, e não por linha de desempenho. O arquivo DEVE informar que a velocidade da fala foi fixada em 1.0.
 3. A tabela de desempenho DEVE vir pré-estruturada com as linhas das 9 combinações (3 vozes × 1, 2 e 4 threads) por aparelho, e células vazias a preencher.
 4. O arquivo DEVE ter uma seção para identificar cada aparelho testado: modelo, chipset, número de núcleos, RAM e versão do Android.
 5. O arquivo DEVE indicar a unidade de cada coluna (por exemplo, "s" ou "ms" para tempo, e "MB" para tamanho).
@@ -240,6 +263,6 @@ Todo o código fica em `android/spike-tts/`, na branch `spike/tts-android`. O pr
 Não precisam de decisão agora. Serão propostos no design:
 
 1. `applicationId` do app e estrutura de subpastas de cada voz em `getExternalFilesDir`.
-2. Se o app calcula e exibe a média e o pior caso das 3 execuções medidas, ou se isso é feito à mão a partir do Logcat.
+2. Se o app calcula e exibe a média e o pior caso das 3 execuções medidas, ou se isso é feito à mão a partir do Logcat (inclui o intervalo de amostragem da memória, Requisito 3.13).
 3. Como carregar a biblioteca sherpa-onnx no projeto (AAR local, baixado por script, ou outra forma) e a versão exata. Os nomes de classes e parâmetros de configuração do VITS/Piper e do Kokoro ficam "a confirmar na implementação".
 4. Como o app reproduz o áudio gerado (por exemplo `AudioTrack`).
