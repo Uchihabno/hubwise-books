@@ -80,17 +80,17 @@ Este plano segue `requirements.md` e `design.md` (versão 4). **Nenhuma tarefa f
 
 ## Grupo 6: ViewModel e tela
 
-- [ ] 10. `SpikeViewModel`
-  - [ ] 10.1 Estado (`StateFlow`) com voz, threads, texto, fase, métricas, execuções e `RunStats`.
-  - [ ] 10.2 Fluxo de geração do design (seção 9): `t0`, verificação do modelo, dicionário, carga se preciso, `mem_mb`, amostragem, geração, cálculo, log, `RESUMO` na execução 4, reprodução.
-  - [ ] 10.3 `Mutex` contra gerações simultâneas. Trocar voz ou threads libera o modelo e zera o contador de execuções. `onCleared` libera o modelo.
-  - [ ] 10.4 Erros viram estado `Erro` com mensagem legível e `Log.e`, sem fechar o app.
+- [x] 10. `SpikeViewModel`
+  - [x] 10.1 `StateFlow<SpikeUiState>` com voz, threads (padrão 1), texto, caminho da pasta, fase, erro, taxa de amostragem, última execução, lista de execuções e `RunStats`.
+  - [x] 10.2 Fluxo do design (seção 9), com `t0` no toque, log `texto_efetivo` (até 200 caracteres), uma linha `carga ...` a cada carga e `RESUMO` na execução 4.
+  - [x] 10.3 `Mutex` em toda operação no motor nativo. Trocar voz ou threads libera o modelo e zera o contador. Os seletores ficam desabilitados durante o processamento. Em `onCleared`, o modelo é liberado depois que a geração em andamento soltar o `Mutex`, porque a chamada nativa não pode ser interrompida.
+  - [x] 10.4 Exceções viram `erro` na tela e `Log.e` com a linha `voz=... threads=... erro="..."`, sem fechar o app.
   - Requisitos: 2.7 a 2.10, 3.6 a 3.11, 4.3, 5.6, 5.7
 
-- [ ] 11. `SpikeScreen` e `MainActivity`
-  - [ ] 11.1 Tela única em Compose: caminho da pasta de modelos, seletor com as 4 vozes (a 4ª é "Kokoro pm_santa (int8)"), seletor de threads 1/2/4, campo de texto editável com o parágrafo de exemplo, botão "Gerar e tocar".
-  - [ ] 11.2 Painel da última execução (carga, geração, duração do áudio, RTF, memória após carga e pico, primeiro áudio, taxa de amostragem), lista de execuções com a 1 marcada como aquecimento, e média e pior caso da combinação.
-  - [ ] 11.3 Botão desabilitado durante o processamento e mensagens de erro visíveis, com o caminho esperado quando faltar modelo.
+- [x] 11. `SpikeScreen` e `MainActivity`
+  - [x] 11.1 Tela única: caminho da pasta (selecionável para copiar), seletor de voz, threads 1/2/4 com `RadioButton`, campo de texto e botão "Gerar e tocar". **Desvio do design:** o seletor de voz usa `OutlinedButton` com `DropdownMenu` (API estável), e não `ExposedDropdownMenuBox` (API experimental), para reduzir o risco de erro de compilação, já que o build não pôde ser testado aqui.
+  - [x] 11.2 Painel da última execução, painel da combinação (média e pior caso das execuções 2 a 4) e lista de execuções, com a 1 marcada como aquecimento e as de 5 em diante como "extra".
+  - [x] 11.3 Botão e seletores desabilitados durante o processamento, barra de progresso e erros em vermelho, com o caminho esperado quando falta modelo. Usa `safeDrawingPadding`, porque o targetSdk 35 força o modo edge-to-edge no Android 15.
   - Requisitos: 2.1 a 2.10, 3.1, 6.4, 6.10
 
 ## Grupo 7: Documentos de entrega
