@@ -24,7 +24,9 @@ import com.hubwise.books.domain.restarted
 import com.hubwise.books.domain.toBook
 import android.net.Uri
 import androidx.work.WorkInfo
+import com.hubwise.books.importer.ImportErrorKind
 import com.hubwise.books.importer.ImportStarter
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -110,12 +112,33 @@ class AppViewModel(
 
     val importMimeTypes: Array<String> get() = importer?.mimeTypes ?: arrayOf("*/*")
 
-    /** Copia o arquivo escolhido e agenda a importação; onStarted recebe o id da tarefa. */
-    fun startImport(uri: Uri, onStarted: (UUID) -> Unit) {
+    private val _importStarting = MutableStateFlow(false)
+
+    /** true enquanto o arquivo escolhido está sendo copiado (a tela mostra "Abrindo o arquivo") */
+    val importStarting: StateFlow<Boolean> = _importStarting
+
+    private val _startedImport = MutableStateFlow<UUID?>(null)
+
+    /**
+     * Id da importação que acabou de começar. A tela Importar navega para
+     * Processando e chama consumeStartedImport(). Fica no ViewModel (e não
+     * num callback da tela) para sobreviver a girar a tela durante a cópia.
+     */
+    val startedImport: StateFlow<UUID?> = _startedImport
+
+    fun consumeStartedImport() {
+        _startedImport.value = null
+    }
+
+    /** Copia o arquivo escolhido e agenda a importação. */
+    fun startImport(uri: Uri) {
         val imp = importer ?: return
+        if (_importStarting.value) return
+        _importStarting.value = true
         viewModelScope.launch {
             val id = runCatching { imp.start(uri) }.getOrNull()
-            if (id == null) notify("Não foi possível abrir o arquivo escolhido.") else onStarted(id)
+            _importStarting.value = false
+            if (id == null) notify("${ImportErrorKind.NOT_OPENED.title}. ${ImportErrorKind.NOT_OPENED.message}") else _startedImport.value = id
         }
     }
 

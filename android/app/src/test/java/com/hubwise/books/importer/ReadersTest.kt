@@ -92,13 +92,13 @@ class ReadersTest {
         val bytes = Samples.epub()
         val (fmt, b) = Importer.read("x.epub", bytes)
         val hash = Importer.sha256(bytes)
-        val book = Importer.toBook(b, fmt, "x.epub", bytes, hash, now = 5L)
+        val book = Importer.toBook(b, fmt, "x.epub", bytes.size.toLong(), hash, now = 5L)
         assertTrue(book.id.startsWith("a-biblioteca-da-rua-das-flores-"))
         assertEquals(BookStatus.NEEDS_NARRATION, book.status)
         assertEquals(3, book.chapters.size)
         assertTrue(book.chapters.all { it.durationSec > 0 })
         assertEquals(hash, book.sourceHash)
-        assertEquals(book, Importer.toBook(b, fmt, "x.epub", bytes, hash, now = 5L)) // mesmo arquivo, mesmo resultado
+        assertEquals(book, Importer.toBook(b, fmt, "x.epub", bytes.size.toLong(), hash, now = 5L)) // mesmo arquivo, mesmo resultado
         assertEquals("Dom Casmurro (1899)", Importer.titleFromFileName("Dom_Casmurro  (1899).pdf"))
         assertEquals("memorias-postumas", Importer.slug("Memórias Póstumas!"))
     }

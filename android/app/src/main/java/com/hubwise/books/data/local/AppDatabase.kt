@@ -25,9 +25,12 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** TODAS as migrações, em ordem. Toda versão nova do banco entra aqui (o teste confere). */
+        val MIGRATIONS = arrayOf(MIGRATION_1_2)
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "hubwise-books.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(*MIGRATIONS)
                 .build()
     }
 }

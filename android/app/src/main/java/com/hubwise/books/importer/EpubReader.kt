@@ -2,10 +2,14 @@ package com.hubwise.books.importer
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import org.jsoup.nodes.Node
+import org.jsoup.nodes.TextNode
 import org.jsoup.parser.Parser
-import java.io.ByteArrayInputStream
-import java.net.URLDecoder
-import java.util.zip.ZipInputStream
+import org.jsoup.select.NodeTraversor
+import org.jsoup.select.NodeVisitor
+import java.io.File
+import java.util.zip.ZipFile
 
 /*
  * Leitor de EPUB. Um EPUB é um ZIP com páginas HTML:
@@ -14,13 +18,37 @@ import java.util.zip.ZipInputStream
  *    ordem de leitura (spine);
  * 3. o sumário (nav do EPUB 3 ou NCX do EPUB 2) dá o nome dos capítulos.
  * O texto de cada página HTML é extraído com o jsoup (licença MIT).
+ *
+ * Segurança e memória (revisão do A3):
+ * - só lemos os arquivos de texto do ZIP (opf, ncx, html, xml), nunca imagens e fontes;
+ * - cada arquivo é lido com limite, e há um limite para a soma (evita "zip bomb");
+ * - nada é gravado no disco (sem risco de "zip slip").
  */
 object EpubReader {
-    /** limite de segurança: arquivos internos maiores que isso são ignorados */
-    private const val MAX_ENTRY_BYTES = 30L * 1024 * 1024
+    private const val MAX_ENTRY_BYTES = 20L * 1024 * 1024
+    private const val MAX_TOTAL_BYTES = 100L * 1024 * 1024
+    private val TEXT_EXTENSIONS = setOf("opf", "ncx", "xhtml", "html", "htm", "xml")
+    private val HTML_TYPES = setOf("application/xhtml+xml", "text/html")
 
+    /** Blocos que começam um parágrafo novo ao extrair o texto. */
+    private val BLOCKS = setOf(
+        "p", "div", "section", "article", "header", "footer", "aside", "main", "blockquote", "pre", "li", "ul", "ol",
+        "h1", "h2", "h3", "h4", "h5", "h6", "table", "tr", "dd", "dt", "figure", "figcaption", "hr",
+    )
+
+    /** Para os testes: lê a partir de bytes (o app usa o arquivo). */
     fun read(bytes: ByteArray): ExtractedBook {
-        val files = unzip(bytes)
+        val tmp = File.createTempFile("epub", ".epub")
+        return try {
+            tmp.writeBytes(bytes)
+            read(tmp)
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    fun read(file: File): ExtractedBook {
+        val files = unzip(file)
         if (files.isEmpty()) throw ImportException(ImportErrorKind.CORRUPTED)
         if (hasDrm(files)) throw ImportException(ImportErrorKind.PROTECTED)
 
@@ -33,41 +61,61 @@ object EpubReader {
         val title = opf.selectFirst("metadata > dc|title, metadata > title")?.text()?.trim()?.ifBlank { null }
         val author = opf.selectFirst("metadata > dc|creator, metadata > creator")?.text()?.trim()?.ifBlank { null }
 
-        // manifest: id → caminho do arquivo dentro do ZIP
-        val manifest = opf.select("manifest > item").associate { it.attr("id") to resolve(base, it.attr("href")) }
+        // manifest: id → (caminho dentro do ZIP, tipo)
+        val manifest = opf.select("manifest > item").associate {
+            it.attr("id") to (resolve(base, it.attr("href")) to it.attr("media-type").lowercase())
+        }
+        // ordem de leitura, só com páginas HTML (imagem na spine não vira "capítulo")
         val spine = opf.select("spine > itemref").mapNotNull { manifest[it.attr("idref")] }
+            .filter { (path, type) -> type in HTML_TYPES || path.substringAfterLast('.').lowercase() in setOf("xhtml", "html", "htm") }
+            .map { it.first }
         if (spine.isEmpty()) throw ImportException(ImportErrorKind.CORRUPTED)
 
-        val tocTitles = tocTitles(opf, files, base)
+        val toc = tocEntries(opf, files, base)
 
-        val chapters = spine.mapIndexedNotNull { i, path ->
-            val html = files[path] ?: return@mapIndexedNotNull null
+        val raw = spine.flatMap { path ->
+            val html = files[path] ?: return@flatMap emptyList()
             val doc = Jsoup.parse(String(html, Charsets.UTF_8))
-            val text = textOf(doc)
-            if (Chapters.wordCount(text) < Chapters.MIN_CHAPTER_WORDS) return@mapIndexedNotNull null // capa, créditos, sumário
-            val name = tocTitles[path]
-                ?: doc.selectFirst("h1, h2, h3")?.text()?.trim()?.ifBlank { null }
-                ?: "Capítulo ${i + 1}"
-            RawChapter(name, text)
+            chaptersOf(doc, toc.filter { it.file == path })
         }
+        // capa, créditos e sumário (quase sem texto) saem; a numeração é feita depois disso
+        var n = 0
+        val chapters = raw.filter { Chapters.wordCount(it.text) >= Chapters.MIN_CHAPTER_WORDS }
+            .map { ch -> n++; if (ch.title.isEmpty()) ch.copy(title = "Capítulo $n") else ch }
         if (chapters.isEmpty()) throw ImportException(ImportErrorKind.EMPTY)
         return ExtractedBook(title, author, chapters, pages = null)
     }
 
     private fun xml(bytes: ByteArray): Document = Jsoup.parse(String(bytes, Charsets.UTF_8), "", Parser.xmlParser())
 
-    private fun unzip(bytes: ByteArray): Map<String, ByteArray> = try {
+    /** Lê só os arquivos de texto do EPUB, com limite por arquivo e no total. */
+    private fun unzip(file: File): Map<String, ByteArray> = try {
         val out = mutableMapOf<String, ByteArray>()
-        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-            while (true) {
-                val e = zip.nextEntry ?: break
-                if (!e.isDirectory) {
-                    val data = zip.readBytes()
-                    if (data.size <= MAX_ENTRY_BYTES) out[e.name] = data
-                }
+        var total = 0L
+        ZipFile(file).use { zip ->
+            for (e in zip.entries()) {
+                if (e.isDirectory || e.name.substringAfterLast('.').lowercase() !in TEXT_EXTENSIONS) continue
+                val data = zip.getInputStream(e).use { input ->
+                    val buf = java.io.ByteArrayOutputStream()
+                    val chunk = ByteArray(64 * 1024)
+                    var size = 0L
+                    while (true) {
+                        val r = input.read(chunk)
+                        if (r < 0) break
+                        size += r
+                        if (size > MAX_ENTRY_BYTES) return@use null // grande demais: ignora este arquivo
+                        buf.write(chunk, 0, r)
+                    }
+                    buf.toByteArray()
+                } ?: continue
+                total += data.size
+                if (total > MAX_TOTAL_BYTES) throw ImportException(ImportErrorKind.TOO_LARGE)
+                out[e.name] = data
             }
         }
         out
+    } catch (e: ImportException) {
+        throw e
     } catch (e: Exception) {
         throw ImportException(ImportErrorKind.CORRUPTED, e)
     }
@@ -84,9 +132,28 @@ object EpubReader {
         }
     }
 
-    /** "Text/../ch1.xhtml#x" relativo à pasta do OPF → "OEBPS/ch1.xhtml" */
+    /** Decodifica só "%XX" ("+" continua sendo "+"); se estiver malformado, usa como está. */
+    private fun percentDecode(s: String): String = try {
+        val bytes = java.io.ByteArrayOutputStream()
+        var i = 0
+        while (i < s.length) {
+            val ch = s[i]
+            if (ch == '%' && i + 2 <= s.lastIndex) {
+                bytes.write(s.substring(i + 1, i + 3).toInt(16))
+                i += 3
+            } else {
+                bytes.write(ch.toString().toByteArray(Charsets.UTF_8))
+                i++
+            }
+        }
+        String(bytes.toByteArray(), Charsets.UTF_8)
+    } catch (e: NumberFormatException) {
+        s
+    }
+
+    /** "Text/../ch1.xhtml" relativo à pasta do OPF → "OEBPS/ch1.xhtml" (sem âncora) */
     private fun resolve(base: String, href: String): String {
-        val clean = URLDecoder.decode(href.substringBefore('#'), "UTF-8")
+        val clean = percentDecode(href.substringBefore('#'))
         val parts = (if (base.isEmpty()) emptyList() else base.split('/')).toMutableList()
         clean.split('/').forEach { p ->
             when (p) {
@@ -98,9 +165,15 @@ object EpubReader {
         return parts.joinToString("/")
     }
 
-    /** Nomes do sumário por arquivo: EPUB 3 (nav) ou EPUB 2 (toc.ncx). */
-    private fun tocTitles(opf: Document, files: Map<String, ByteArray>, base: String): Map<String, String> {
-        val titles = linkedMapOf<String, String>()
+    /** Uma entrada do sumário: arquivo, âncora (id dentro do arquivo, se houver) e título. */
+    private data class TocEntry(val file: String, val anchor: String?, val title: String)
+
+    private fun entry(base: String, href: String, title: String) =
+        TocEntry(resolve(base, href), href.substringAfter('#', "").ifBlank { null }?.let(::percentDecode), title)
+
+    /** Sumário: EPUB 3 (nav) ou EPUB 2 (toc.ncx), na ordem em que aparece. */
+    private fun tocEntries(opf: Document, files: Map<String, ByteArray>, base: String): List<TocEntry> {
+        val out = mutableListOf<TocEntry>()
         val navItem = opf.select("manifest > item").firstOrNull { it.attr("properties").split(' ').contains("nav") }
         if (navItem != null) {
             val navPath = resolve(base, navItem.attr("href"))
@@ -109,13 +182,12 @@ object EpubReader {
                 val nav = Jsoup.parse(String(bytes, Charsets.UTF_8))
                 val toc = nav.select("nav").firstOrNull { it.attr("epub:type") == "toc" } ?: nav.selectFirst("nav")
                 toc?.select("a[href]")?.forEach { a ->
-                    val path = resolve(navBase, a.attr("href"))
                     val t = a.text().trim()
-                    if (t.isNotEmpty()) titles.putIfAbsent(path, t)
+                    if (t.isNotEmpty()) out += entry(navBase, a.attr("href"), t)
                 }
             }
         }
-        if (titles.isEmpty()) {
+        if (out.isEmpty()) {
             val ncxId = opf.selectFirst("spine")?.attr("toc").orEmpty()
             val ncxItem = opf.select("manifest > item").firstOrNull {
                 it.attr("id") == ncxId || it.attr("media-type") == "application/x-dtbncx+xml"
@@ -127,23 +199,71 @@ object EpubReader {
                     xml(bytes).select("navPoint").forEach { np ->
                         val t = np.selectFirst("navLabel > text")?.text()?.trim().orEmpty()
                         val src = np.selectFirst("content")?.attr("src").orEmpty()
-                        if (t.isNotEmpty() && src.isNotEmpty()) titles.putIfAbsent(resolve(ncxBase, src), t)
+                        if (t.isNotEmpty() && src.isNotEmpty()) out += entry(ncxBase, src, t)
                     }
                 }
             }
         }
-        return titles
+        return out
     }
 
-    /** Texto de uma página HTML, um parágrafo por bloco. */
-    private fun textOf(doc: Document): String {
-        val body = doc.body() ?: return ""
+    private const val MARK = "\u0000CAP"
+
+    /**
+     * Capítulos de uma página HTML. Se o sumário aponta 2 ou mais âncoras
+     * dentro desta página (EPUBs do Projeto Gutenberg, por exemplo), a
+     * página é dividida nesses pontos; senão, é um capítulo só.
+     */
+    private fun chaptersOf(doc: Document, entries: List<TocEntry>): List<RawChapter> {
+        val body = doc.body() ?: return emptyList()
         body.select("script, style, nav").remove()
-        val blocks = body.select("p, h1, h2, h3, h4, h5, h6, li, blockquote, pre")
-            .filter { b -> b.parents().none { it.tagName() in setOf("p", "li", "blockquote") } } // sem repetir aninhados
-            .map { it.text().trim() }
-            .filter { it.isNotEmpty() }
-        val text = if (blocks.isNotEmpty()) blocks.joinToString("\n\n") else body.text()
-        return Chapters.clean(text)
+        val anchored = entries.filter { it.anchor != null && body.getElementById(it.anchor!!) != null }
+        if (anchored.size >= 2) {
+            // marca o começo de cada capítulo no próprio HTML e corta o texto nas marcas
+            anchored.forEachIndexed { i, e -> body.getElementById(e.anchor!!)?.before(TextNode("$MARK$i\u0000")) }
+            val text = textOf(body)
+            val pieces = text.split(Regex("\u0000CAP(\\d+)\u0000"))
+            val ids = Regex("\u0000CAP(\\d+)\u0000").findAll(text).map { it.groupValues[1].toInt() }.toList()
+            val result = mutableListOf<RawChapter>()
+            pieces.forEachIndexed { k, piece ->
+                val body2 = Chapters.clean(piece)
+                if (k == 0) {
+                    // texto antes da 1ª âncora: só entra se for longo (prefácio)
+                    if (Chapters.wordCount(body2) >= 200) result += RawChapter("Início", body2)
+                } else {
+                    result += RawChapter(anchored[ids[k - 1]].title, body2)
+                }
+            }
+            return result
+        }
+        val text = textOf(body)
+        val name = entries.firstOrNull()?.title
+            ?: doc.selectFirst("h1, h2, h3")?.text()?.trim()?.ifBlank { null }
+            ?: "" // numerado depois de filtrar
+        return listOf(RawChapter(name, text))
+    }
+
+    /**
+     * Texto de uma página: percorre TODOS os nós de texto (inclusive dentro
+     * de div/section) e começa um parágrafo novo a cada bloco.
+     */
+    private fun textOf(root: Element): String {
+        val sb = StringBuilder()
+        NodeTraversor.traverse(object : NodeVisitor {
+            override fun head(node: Node, depth: Int) {
+                when (node) {
+                    is TextNode -> sb.append(node.text())
+                    is Element -> when {
+                        node.normalName() == "br" -> sb.append('\n')
+                        node.normalName() in BLOCKS -> sb.append("\n\n")
+                    }
+                }
+            }
+
+            override fun tail(node: Node, depth: Int) {
+                if (node is Element && node.normalName() in BLOCKS) sb.append("\n\n")
+            }
+        }, root)
+        return Chapters.clean(sb.toString().lines().joinToString("\n") { it.replace(Regex("[ \\t]+"), " ").trim() })
     }
 }

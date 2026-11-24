@@ -231,3 +231,38 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | A2-17 | Ids de livro codificados nas rotas de navegação | Arquivos importados no A3 podem ter "/" ou "?" no nome |
 | A2-18 | Estante da Início e "Mais recentes" mostram os livros importados mais recentemente primeiro (aceito) | Diferença pequena da ordem do protótipo; mais útil quando a biblioteca crescer |
 | A2-19 | Testes novos: corridas e duplicidade no ViewModel, recomeçar, livro não encontrado, Detalhes pela Início, player esvaziado, estados vazios, busca ao trocar de aba; toques reais fora de folhas | Pontos que a revisão apontou sem cobertura |
+
+## Técnica — A3 · Importação real (24/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A3-1 | Seletor de arquivos do sistema (`OpenDocument`) com PDF, EPUB, TXT e "octet-stream"; o formato é conferido depois pela extensão e pelos primeiros bytes | Sem permissão de armazenamento; alguns gerenciadores não reconhecem .epub |
+| A3-2 | O arquivo escolhido é copiado para a pasta temporária do app antes de processar | O acesso ao original pode expirar enquanto o processamento roda |
+| A3-3 | Processamento no WorkManager (`ImportWorker`), com a etapa atual publicada como progresso; a lógica fica no `ImportProcessor`, testável sem WorkManager | Continua com o app minimizado (H2.2); etapas iguais ao protótipo |
+| A3-4 | EPUB lido como ZIP em memória (sem gravar arquivos internos no disco) + jsoup; capítulos pela ordem de leitura e nomes do sumário (nav ou NCX) | Evita "ZIP slip"; jsoup é MIT e tolera HTML imperfeito |
+| A3-5 | PDF com PdfBox-Android (Apache 2.0); capítulos por marcadores → títulos no texto → blocos de 10 páginas; menos de 20 caracteres por página = "PDF sem texto selecionável" | Mesmos erros do protótipo, sem OCR no MVP |
+| A3-6 | TXT em UTF-8 e, se inválido, Windows-1252; capítulos por "Capítulo/Parte/Livro + número", depois números romanos isolados, depois partes de ~3.000 palavras | Acentos corretos em arquivos antigos; livros brasileiros de domínio público usam esses padrões |
+| A3-7 | Duração estimada por palavras (150 por minuto em 1x); páginas estimadas por 250 palavras quando o formato não tem páginas | Base honesta até o A4 medir o áudio real |
+| A3-8 | Banco versão 2: coluna `sourceHash` (SHA-256 do arquivo) com migração 1→2 testada | Reconhecer o mesmo arquivo importado de novo sem apagar a biblioteca de quem já instalou |
+| A3-9 | Texto de cada capítulo guardado em `files/books/<id>/<n>.txt` (pasta privada); remover o livro apaga a pasta; cancelamento apaga o texto já gravado | O motor de voz (A4) lê daqui; nada fica órfão |
+| A3-10 | Processando substitui Importar na pilha; o voltar durante o processamento pede confirmação; o resultado traz nome do arquivo e etapa | Igual ao protótipo (T47, T49); o WorkManager descarta o progresso ao terminar |
+| A3-11 | Livro importado entra como "Aguardando narração", categoria Literatura e autor "Autor desconhecido" quando o arquivo não informa (editável) | O usuário corrige pelo menu Editar |
+| A3-12 | Capa extraída do EPUB/PDF fica para depois; por enquanto a capa é gerada a partir da impressão digital do arquivo | Escopo do A3; o mesmo arquivo sempre gera a mesma capa |
+
+### Correções da revisão independente do A3 (24/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A3-13 | EPUB: o texto é extraído percorrendo todos os nós, com parágrafo novo a cada bloco (div, section, p, li…) | Conversores que usam `<div>` perdiam o texto inteiro |
+| A3-14 | EPUB: só os arquivos de texto são lidos do ZIP, cada um com até 20 MB e no máximo 100 MB somados | "Zip bomb" de 400 KB estourava a memória |
+| A3-15 | Uma importação por vez (`Mutex`); guardar o texto e adicionar o livro acontecem juntos e sem interrupção; a pausa visual vem antes | Duas importações do mesmo arquivo apagavam o texto; cancelar no fim deixava o livro |
+| A3-16 | Cancelar espera o resultado real: se já tinha terminado, mostra o livro importado em vez de fechar | O diálogo prometia algo que podia não acontecer |
+| A3-17 | PDF aberto direto do arquivo com dados temporários em disco; impressão digital calculada em partes; limite de 100 MB (TXT: 30 MB) com o erro "Arquivo grande demais" | Livros grandes não estouram a memória; o erro antigo dizia "corrompido" |
+| A3-18 | Formato e tamanho conferidos ANTES de copiar; cópia com teto; cópia pela metade apagada; sobras antigas limpas ao abrir o app | Um vídeo de 4 GB escolhido por engano era copiado inteiro |
+| A3-19 | A importação começa pelo ViewModel (estado "abrindo" e id da tarefa), não por callback da tela; falha mostra "Não foi possível abrir o arquivo" | Girar a tela ou arquivo só na nuvem deixavam a tela girando para sempre |
+| A3-20 | EPUB: vários capítulos no mesmo arquivo são separados pelas âncoras do sumário; itens que não são HTML ficam de fora; nomes com "+" e "%" funcionam; numeração depois de filtrar | Casos comuns em EPUBs do Projeto Gutenberg e de conversores |
+| A3-21 | PDF: cabeçalho/rodapé repetido e número de página saem do texto (título de capítulo repetido fica e é juntado); marcadores aninhados; palavra cortada na virada de página é juntada | Cada página virava um capítulo e números entravam na narração |
+| A3-22 | TXT: UTF-16 (com ou sem marca) reconhecido; arquivo de uma linha por parágrafo dividido em partes de até 3.000 palavras | O "Unicode" do Bloco de Notas virava lixo; TXT comum virava um capítulo de dezenas de horas |
+| A3-23 | Títulos de capítulo exigem número em algarismo, romano maiúsculo ou ordinal; acento maiúsculo reconhecido ("CAPÍTULO") | "Livro vi o que…" e "parte civil" viravam capítulos |
+| A3-24 | Ao terminar, o título do livro importado recebe o foco; duplicata diz qual livro; tarefa já apagada mostra "Importação não encontrada" | Acessibilidade e casos de borda |
+| A3-25 | Aceitos e documentados: palavras compostas cortadas no fim da linha do PDF perdem o hífen ("bemestar"); tocar na aba atual sai de Processando sem cancelar (a importação continua e o livro aparece na biblioteca); se o processo morrer logo após adicionar, a nova tentativa mostra "já está na biblioteca" | Raros e sem perda de dados |

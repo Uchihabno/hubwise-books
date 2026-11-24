@@ -10,14 +10,21 @@ import com.hubwise.books.domain.CoverMotif
 import com.hubwise.books.domain.Position
 import com.hubwise.books.domain.VoiceId
 import com.hubwise.books.domain.normalize
+import java.io.File
 import java.security.MessageDigest
 import kotlin.math.roundToInt
 
 /*
  * Funções puras da importação: descobrir o formato, ler, e montar o
- * Book que vai para a biblioteca. Sem Android: testado em ImporterTest.
+ * Book que vai para a biblioteca. Testado em ReadersTest.
  */
 object Importer {
+    /** PDF e EPUB são lidos do disco aos poucos; acima disso, "Arquivo grande demais" */
+    const val MAX_BYTES = 100L * 1024 * 1024
+
+    /** Primeiros bytes do arquivo (para reconhecer PDF/EPUB sem extensão). */
+    fun header(file: File, size: Int = 512): ByteArray =
+        file.inputStream().use { input -> ByteArray(size).let { b -> val n = input.read(b); if (n <= 0) ByteArray(0) else b.copyOf(n) } }
 
     /** Formato pela extensão; se não houver, pelos primeiros bytes. null = não suportado. */
     fun detectFormat(fileName: String, bytes: ByteArray): BookFileFormat? {
@@ -38,14 +45,27 @@ object Importer {
     private fun ByteArray.startsWith(prefix: String) =
         size >= prefix.length && prefix.indices.all { this[it] == prefix[it].code.toByte() }
 
-    /** Lê o arquivo no formato detectado (lança ImportException). */
+    /** Para os testes: lê a partir de bytes (o app usa o arquivo). */
     fun read(fileName: String, bytes: ByteArray): Pair<BookFileFormat, ExtractedBook> {
-        if (bytes.isEmpty()) throw ImportException(ImportErrorKind.EMPTY)
-        val format = detectFormat(fileName, bytes) ?: throw ImportException(ImportErrorKind.UNSUPPORTED)
+        val tmp = File.createTempFile("import", ".tmp")
+        return try {
+            tmp.writeBytes(bytes)
+            read(fileName, tmp)
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    /** Lê o arquivo no formato detectado (lança ImportException). */
+    fun read(fileName: String, file: File): Pair<BookFileFormat, ExtractedBook> {
+        if (file.length() == 0L) throw ImportException(ImportErrorKind.EMPTY)
+        val format = detectFormat(fileName, header(file)) ?: throw ImportException(ImportErrorKind.UNSUPPORTED)
+        val limit = if (format == BookFileFormat.TXT) TxtReader.MAX_BYTES else MAX_BYTES
+        if (file.length() > limit) throw ImportException(ImportErrorKind.TOO_LARGE)
         val book = when (format) {
-            BookFileFormat.TXT -> TxtReader.read(bytes)
-            BookFileFormat.EPUB -> EpubReader.read(bytes)
-            BookFileFormat.PDF -> PdfReader.read(bytes)
+            BookFileFormat.TXT -> TxtReader.read(file.readBytes())
+            BookFileFormat.EPUB -> EpubReader.read(file)
+            BookFileFormat.PDF -> PdfReader.read(file)
         }
         if (book.chapters.isEmpty()) throw ImportException(ImportErrorKind.EMPTY)
         return format to book
@@ -54,6 +74,20 @@ object Importer {
     /** Impressão digital do arquivo: o mesmo arquivo importado de novo é reconhecido. */
     fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    /** Mesma impressão digital, lendo o arquivo em partes (não carrega tudo na memória). */
+    fun sha256(file: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
 
     /** "Dom Casmurro (1899).pdf" → "Dom Casmurro (1899)"; "o_alienista-v2" → "o alienista v2" */
     fun titleFromFileName(fileName: String): String =
@@ -68,7 +102,7 @@ object Importer {
         extracted: ExtractedBook,
         format: BookFileFormat,
         fileName: String,
-        bytes: ByteArray,
+        sizeBytes: Long,
         hash: String,
         now: Long,
     ): Book {
@@ -85,7 +119,7 @@ object Importer {
             category = Category.LITERATURA,
             format = BookFormat.valueOf(format.name),
             fileName = fileName,
-            fileSizeKb = (bytes.size / 1024.0).roundToInt().coerceAtLeast(1),
+            fileSizeKb = (sizeBytes / 1024.0).roundToInt().coerceAtLeast(1),
             pages = extracted.pages ?: Chapters.estimatePages(words),
             importedAt = now,
             cover = CoverArt(hue, motif),

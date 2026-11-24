@@ -25,7 +25,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.focusable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,16 +84,18 @@ private fun FlowTopBar(title: String, onBack: () -> Unit) {
 fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onStarted: (UUID) -> Unit, onOpenDetails: (String) -> Unit) {
     val c = HubWiseTheme.colors
     val books by vm.books.collectAsStateWithLifecycle()
-    var starting by rememberSaveable { mutableStateOf(false) }
+    val starting by vm.importStarting.collectAsStateWithLifecycle()
+    val started by vm.startedImport.collectAsStateWithLifecycle()
+    // a importação começou: vai para Processando (funciona mesmo se a tela girou durante a cópia)
+    LaunchedEffect(started) {
+        started?.let { id ->
+            vm.consumeStartedImport()
+            onStarted(id)
+        }
+    }
     // seletor de arquivos do sistema (Storage Access Framework): o app só lê o arquivo escolhido
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            starting = true
-            vm.startImport(uri) { id ->
-                starting = false
-                onStarted(id)
-            }
-        }
+        if (uri != null) vm.startImport(uri)
     }
     val recent = books.orEmpty().filter { it.sourceHash != null }.sortedByDescending { it.importedAt }.take(3)
 
@@ -123,7 +130,7 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onStarted: (UUID) -> Unit
                 )
                 Spacer(Modifier.height(20.dp))
                 if (starting) {
-                    CircularProgressIndicator(color = c.primary)
+                    CircularProgressIndicator(color = c.primary, modifier = Modifier.semantics { contentDescription = "Abrindo o arquivo" })
                 } else {
                     AppButton("Selecionar arquivo", { picker.launch(vm.importMimeTypes) }, Modifier.fillMaxWidth(), icon = AppIcons.Plus)
                 }
@@ -135,7 +142,7 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onStarted: (UUID) -> Unit
             listOf(
                 "PDF com texto (não escaneado)",
                 "EPUB sem proteção contra cópia (DRM)",
-                "TXT em qualquer codificação",
+                "TXT em UTF-8, UTF-16 ou Windows (ANSI)",
             ).forEach { tip ->
                 Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(AppIcons.Check, contentDescription = null, tint = c.success, modifier = Modifier.size(18.dp))
@@ -185,9 +192,18 @@ fun ProcessingScreen(
     val info by remember(workId) { vm.observeImport(workId) }.collectAsStateWithLifecycle(initialValue = null)
     val books by vm.books.collectAsStateWithLifecycle()
     var confirmCancel by rememberSaveable { mutableStateOf(false) }
+    // pediu para cancelar: espera o resultado real antes de fechar (pode já ter terminado)
+    var cancelling by rememberSaveable { mutableStateOf(false) }
+    // o WorkManager apaga tarefas antigas (~1 dia): se a tarefa não aparece, é "não encontrada"
+    var firstLoad by remember { mutableStateOf(true) }
+    LaunchedEffect(workId) {
+        delay(1500)
+        firstLoad = false
+    }
 
     val state = info?.state
-    val running = state == null || state == WorkInfo.State.ENQUEUED || state == WorkInfo.State.RUNNING || state == WorkInfo.State.BLOCKED
+    val notFound = info == null && !firstLoad
+    val running = !notFound && (state == null || state == WorkInfo.State.ENQUEUED || state == WorkInfo.State.RUNNING || state == WorkInfo.State.BLOCKED)
     // enquanto roda, etapa e nome vêm do "progresso"; depois de terminar, do resultado
     val data = if (running) info?.progress else info?.outputData
     val step = data?.getInt(ImportWorker.KEY_STEP, 0) ?: 0
@@ -198,12 +214,35 @@ fun ProcessingScreen(
         ?: if (state == WorkInfo.State.FAILED) ImportErrorKind.CORRUPTED else null
     val cancelled = state == WorkInfo.State.CANCELLED
     val book = books.orEmpty().firstOrNull { it.id == bookId }
+    val duplicateBook = books.orEmpty().firstOrNull { it.id == duplicateId }
+
+    // depois de pedir o cancelamento: cancelou de fato → fecha; já tinha terminado → mostra o resultado
+    LaunchedEffect(cancelling, state) {
+        if (cancelling && state == WorkInfo.State.CANCELLED) onClose()
+        if (cancelling && state != null && state.isFinished && state != WorkInfo.State.CANCELLED) {
+            cancelling = false
+            if (bookId != null) vm.notify("A importação já tinha terminado. O livro está na biblioteca.")
+        }
+    }
+    // ao terminar, o título recebe o foco (o TalkBack anuncia o livro importado)
+    val resultFocus = remember { FocusRequester() }
+    LaunchedEffect(book != null) {
+        if (book != null) runCatching { resultFocus.requestFocus() }
+    }
 
     // enquanto processa, o voltar pede confirmação (T49)
     BackHandler(enabled = running) { confirmCancel = true }
 
     Column(Modifier.fillMaxSize().background(c.bg)) {
         FlowTopBar(if (book != null) "Livro importado" else "Processando") { if (running) confirmCancel = true else onClose() }
+        if (notFound) {
+            Column(Modifier.padding(20.dp)) {
+                Notice("Importação não encontrada", "Ela terminou há muito tempo ou foi removida. Confira sua biblioteca.", error = false) {
+                    AppButton("Voltar", onClose, Modifier.fillMaxWidth())
+                }
+            }
+            return@Column
+        }
         Column(
             Modifier
                 .fillMaxSize()
@@ -260,6 +299,12 @@ fun ProcessingScreen(
             }
 
             when {
+                running && cancelling -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(18.dp), color = c.primary, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Cancelando…", style = MaterialTheme.typography.labelLarge, color = c.text2)
+                }
+
                 running -> AppButton("Cancelar", { confirmCancel = true }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
 
                 book != null -> {
@@ -268,7 +313,19 @@ fun ProcessingScreen(
                         Spacer(Modifier.height(8.dp))
                         BookCover(book.title, book.author, book.cover, width = 140.dp)
                         Spacer(Modifier.height(16.dp))
-                        Text(book.title, style = MaterialTheme.typography.titleLarge, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+                        Text(
+                            book.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = c.text,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .focusRequester(resultFocus)
+                                .focusable()
+                                .semantics {
+                                    heading()
+                                    liveRegion = LiveRegionMode.Polite
+                                },
+                        )
                         Text(book.author, style = MaterialTheme.typography.bodyLarge, color = c.text2)
                         Spacer(Modifier.height(16.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -301,7 +358,8 @@ fun ProcessingScreen(
                     Spacer(Modifier.height(16.dp))
                     Notice(
                     title = "Este livro já está na sua biblioteca",
-                    message = "Esse arquivo foi importado antes. Você pode abrir o livro que já existe.",
+                    message = duplicateBook?.let { "“${it.title}” foi importado antes. Você pode abrir o livro que já existe." }
+                        ?: "Esse arquivo foi importado antes. Você pode abrir o livro que já existe.",
                     error = false,
                 ) {
                     AppButton("Abrir livro", { onOpenDetails(duplicateId) }, Modifier.fillMaxWidth())
@@ -337,8 +395,8 @@ fun ProcessingScreen(
             onDismiss = { confirmCancel = false },
             onConfirm = {
                 confirmCancel = false
+                cancelling = true
                 vm.cancelImport(workId)
-                onClose()
             },
         )
     }

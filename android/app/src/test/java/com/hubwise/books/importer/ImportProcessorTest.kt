@@ -12,7 +12,10 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -35,6 +38,7 @@ class ImportProcessorTest {
     private lateinit var db: AppDatabase
     private lateinit var repo: BookRepository
     private lateinit var texts: TextStore
+    private lateinit var filesDir: File
     private lateinit var processor: ImportProcessor
 
     @Before fun setUp() {
@@ -42,7 +46,8 @@ class ImportProcessorTest {
         PDFBoxResourceLoader.init(ctx)
         db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
         val prefs = PrefsRepository(PreferenceDataStoreFactory.create(scope = scope) { File(tmp.root, "p.preferences_pb") })
-        texts = TextStore(tmp.newFolder("files"))
+        filesDir = tmp.newFolder("files")
+        texts = TextStore(filesDir)
         repo = BookRepository(db.bookDao(), prefs, texts)
         processor = ImportProcessor(repo, texts, now = { 7L }, minStepMs = 0)
     }
@@ -86,6 +91,30 @@ class ImportProcessorTest {
         assertTrue(texts.chapterText(id, 0) != null)
         repo.remove(id)
         assertNull(texts.chapterText(id, 0))
+    }
+
+    @Test fun duas_importacoes_simultaneas_do_mesmo_arquivo() = runBlocking {
+        val bytes = Samples.epub()
+        val slow = ImportProcessor(repo, texts, now = { 7L }, minStepMs = 30)
+        val results = listOf(
+            async(Dispatchers.IO) { slow.process(file("x1.epub", bytes), "x.epub") {} },
+            async(Dispatchers.IO) { slow.process(file("x2.epub", bytes), "x.epub") {} },
+        ).awaitAll()
+        assertEquals(1, results.count { it is ImportOutcome.Imported })
+        assertEquals(1, results.count { it is ImportOutcome.Duplicate })
+        val id = (results.first { it is ImportOutcome.Imported } as ImportOutcome.Imported).bookId
+        assertTrue(texts.chapterText(id, 0) != null) // o texto do livro que ficou continua lá
+        assertEquals(1, repo.books.first().size)
+    }
+
+    @Test fun cancelar_na_ultima_etapa_nao_adiciona_o_livro() = runBlocking {
+        val slow = ImportProcessor(repo, texts, now = { 7L }, minStepMs = 200)
+        val job = launch(Dispatchers.IO) {
+            slow.process(file("c.epub", Samples.epub()), "c.epub") { step -> if (step == 3) this@launch.cancel() }
+        }
+        job.join()
+        assertEquals(0, repo.books.first().size)
+        assertTrue(File(filesDir, "books").listFiles().isNullOrEmpty()) // nenhum texto órfão
     }
 
     /** Grava os arquivos de exemplo em build/exemplos (para testar no celular). */

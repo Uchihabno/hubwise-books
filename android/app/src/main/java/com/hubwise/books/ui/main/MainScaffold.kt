@@ -186,7 +186,8 @@ private fun NavGraphBuilder.importRoutes(tab: Tab, nav: NavHostController, vm: A
     ) { entry ->
         val id = runCatching { UUID.fromString(entry.arguments?.getString("workId")) }.getOrNull()
         if (id == null) {
-            nav.popBackStack()
+            // navegar fora da composição (nunca durante o desenho da tela)
+            LaunchedEffect(Unit) { nav.popBackStack() }
             return@composable
         }
         val route = "${tab.route}/processing/{workId}"

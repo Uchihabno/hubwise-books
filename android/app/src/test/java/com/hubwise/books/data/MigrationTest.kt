@@ -25,7 +25,8 @@ class MigrationTest {
             execSQL("INSERT INTO chapters (id,bookId,number,title,durationSec) VALUES ('dom-c1','dom',0,'I',60)")
             close()
         }
-        val db = helper.runMigrationsAndValidate("teste.db", 2, true, AppDatabase.MIGRATION_1_2)
+        // usa a MESMA lista de migrações do app: se alguém esquecer de registrar uma, o teste falha
+        val db = helper.runMigrationsAndValidate("teste.db", 2, true, *AppDatabase.MIGRATIONS)
         db.query("SELECT title, positionSec, sourceHash FROM books").use { c ->
             assertTrue(c.moveToFirst())
             assertEquals("Dom Casmurro", c.getString(0))

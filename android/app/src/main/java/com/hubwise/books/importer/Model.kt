@@ -36,8 +36,16 @@ enum class ImportErrorKind(val title: String, val message: String) {
         "Este PDF é formado por imagens (como um documento escaneado), então não há texto para narrar. Use uma versão do livro com texto.",
     ),
     PROTECTED(
-        "Livro protegido",
-        "Este arquivo tem proteção contra cópia (DRM) e não pode ser lido por outros aplicativos. Use uma versão sem proteção.",
+        "Arquivo protegido",
+        "Este arquivo está protegido (por senha ou contra cópia) e não pode ser lido pelo app. Use uma versão sem proteção.",
+    ),
+    TOO_LARGE(
+        "Arquivo grande demais",
+        "O HubWise Books lê arquivos de até 100 MB. Tente uma versão mais leve do livro (sem imagens, por exemplo).",
+    ),
+    NOT_OPENED(
+        "Não foi possível abrir o arquivo",
+        "O celular não liberou a leitura deste arquivo. Se ele estiver na nuvem, baixe-o primeiro e tente de novo.",
     ),
 }
 

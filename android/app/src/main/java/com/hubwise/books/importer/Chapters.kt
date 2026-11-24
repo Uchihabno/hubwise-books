@@ -20,13 +20,25 @@ object Chapters {
     /** Tamanho das partes quando o texto não tem títulos de capítulo. */
     const val PART_WORDS = 3000
 
-    private val NUMBER = "(?:\\d{1,3}|[ivxlcdm]{1,7}|primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|quint[oa]|únic[oa])"
+    /**
+     * Número de capítulo: algarismos, romano EM MAIÚSCULAS ou ordinal por extenso.
+     * Romano minúsculo não vale: "Livro vi o que..." e "parte civil" são frases, não títulos.
+     */
+    private const val NUMBER = "(?:\\d{1,3}|[IVXLCDM]{1,7}|(?iu:primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|quint[oa]|únic[oa]))"
 
-    /** "Capítulo I", "CAPÍTULO 2 – A chegada", "Parte III", "Livro primeiro", "Chapter 4" */
-    private val HEADING = Regex("^(?:cap[ií]tulo|cap\\.|parte|livro|chapter|part)\\s+$NUMBER\\b.{0,70}$", RegexOption.IGNORE_CASE)
+    /**
+     * "Capítulo I", "CAPÍTULO 2 – A chegada", "Parte III", "Livro primeiro", "Chapter 4".
+     * Depois do número: fim da linha, pontuação/traço, ou espaço + maiúscula (subtítulo).
+     */
+    private val HEADING = Regex(
+        "^(?iu:cap[ií]tulo|cap\\.|parte|livro|chapter|part)\\s+$NUMBER(?:$|\\s*[.:)–—-]|\\s+[\\p{Lu}\"“(]).{0,70}$",
+    )
 
     /** linha só com número romano: "I", "XII." (comum em Machado de Assis) */
     private val ROMAN_ONLY = Regex("^[IVXLC]{1,7}\\.?$")
+
+    /** A linha parece título de capítulo ("Capítulo 3", "PARTE II")? */
+    fun isHeading(line: String): Boolean = HEADING.matches(line.trim())
 
     fun wordCount(text: String): Int = text.split(Regex("\\s+")).count { it.isNotBlank() }
 
@@ -90,17 +102,51 @@ object Chapters {
                 }
             }
         }
-        val kept = chapters.filter { wordCount(it.text) >= MIN_CHAPTER_WORDS }
+        // títulos iguais em sequência (cabeçalho repetido em cada página) viram um capítulo só
+        val merged = mutableListOf<RawChapter>()
+        for (ch in chapters) {
+            val last = merged.lastOrNull()
+            if (last != null && normalizeTitle(last.title) == normalizeTitle(ch.title)) {
+                merged[merged.lastIndex] = last.copy(text = (last.text + "\n\n" + ch.text).trim())
+            } else {
+                merged += ch
+            }
+        }
+        val kept = merged.filter { wordCount(it.text) >= MIN_CHAPTER_WORDS }
         // tudo curto (ex.: um conto pequeno com títulos): fica um capítulo só
         return kept.ifEmpty { listOf(RawChapter("Texto completo", text)) }
     }
+
+    private fun normalizeTitle(t: String) = t.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
     /** linha com número romano precisa estar "sozinha" (linha em branco antes ou depois) */
     private fun isolated(lines: List<String>, i: Int): Boolean =
         (i == 0 || lines[i - 1].isBlank()) || (i == lines.lastIndex || lines[i + 1].isBlank())
 
+    /**
+     * Pedaços para montar as partes: parágrafos; um parágrafo grande demais
+     * (TXT com uma linha por parágrafo, sem linhas em branco) é quebrado por
+     * linha, depois por frase, e por fim a cada PART_WORDS palavras.
+     */
+    private fun units(text: String): List<String> =
+        text.split(Regex("\n\\s*\n")).flatMap { p ->
+            if (wordCount(p) <= PART_WORDS) {
+                listOf(p)
+            } else {
+                p.split('\n').flatMap { line ->
+                    if (wordCount(line) <= PART_WORDS) {
+                        listOf(line)
+                    } else {
+                        line.split(Regex("(?<=[.!?…])\\s+")).flatMap { s ->
+                            if (wordCount(s) <= PART_WORDS) listOf(s) else s.split(Regex("\\s+")).chunked(PART_WORDS).map { it.joinToString(" ") }
+                        }
+                    }
+                }
+            }
+        }
+
     private fun splitBySize(text: String, title: String): List<RawChapter> {
-        val paragraphs = text.split(Regex("\n\\s*\n"))
+        val paragraphs = units(text)
         val parts = mutableListOf<StringBuilder>(StringBuilder())
         var words = 0
         for (p in paragraphs) {

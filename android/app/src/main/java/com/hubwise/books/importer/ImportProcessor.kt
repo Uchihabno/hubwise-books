@@ -2,7 +2,13 @@ package com.hubwise.books.importer
 
 import com.hubwise.books.data.BookRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Resultado de uma importação. */
@@ -26,57 +32,56 @@ class ImportProcessor(
 ) {
     companion object {
         val STEPS = listOf("Lendo o arquivo", "Extraindo o texto", "Separando os capítulos", "Preparando a biblioteca")
-
-        /** arquivos maiores que isso nem são abertos (protege a memória do celular) */
-        const val MAX_BYTES = 150L * 1024 * 1024
     }
 
-    suspend fun process(file: File, fileName: String, onStep: suspend (Int) -> Unit): ImportOutcome {
-        var savedTextFor: String? = null
-        try {
-            // 0 · ler o arquivo e reconhecer duplicata
-            onStep(0)
-            if (file.length() > MAX_BYTES) return ImportOutcome.Failed(ImportErrorKind.CORRUPTED)
-            val bytes = file.readBytes()
-            val hash = Importer.sha256(bytes)
-            repo.findBySourceHash(hash)?.let { return ImportOutcome.Duplicate(it) }
-            pause()
+    /**
+     * Uma importação por vez: duas do mesmo arquivo ao mesmo tempo (Início e
+     * Biblioteca, ou dois toques) não disputam a mesma pasta de texto; a
+     * segunda vê a primeira pronta e vira "já está na biblioteca".
+     */
+    private val oneAtATime = Mutex()
 
-            // 1 · extrair o texto (cada formato tem seu leitor)
-            onStep(1)
-            val (format, extracted) = try {
-                Importer.read(fileName, bytes)
-            } catch (e: ImportException) {
-                return ImportOutcome.Failed(e.kind)
-            } catch (e: OutOfMemoryError) {
-                return ImportOutcome.Failed(ImportErrorKind.CORRUPTED)
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                return ImportOutcome.Failed(ImportErrorKind.CORRUPTED)
-            }
-            pause()
+    suspend fun process(file: File, fileName: String, onStep: suspend (Int) -> Unit): ImportOutcome = oneAtATime.withLock {
+        // 0 · ler o arquivo e reconhecer duplicata
+        onStep(0)
+        if (!file.exists() || file.length() == 0L) return@withLock ImportOutcome.Failed(ImportErrorKind.EMPTY)
+        if (file.length() > Importer.MAX_BYTES) return@withLock ImportOutcome.Failed(ImportErrorKind.TOO_LARGE)
+        val hash = Importer.sha256(file)
+        repo.findBySourceHash(hash)?.let { return@withLock ImportOutcome.Duplicate(it) }
+        pause()
 
-            // 2 · capítulos e duração
-            onStep(2)
-            val book = Importer.toBook(extracted, format, fileName, bytes, hash, now())
-            pause()
+        // 1 · extrair o texto (cada formato tem seu leitor)
+        onStep(1)
+        val (format, extracted) = try {
+            Importer.read(fileName, file)
+        } catch (e: ImportException) {
+            return@withLock ImportOutcome.Failed(e.kind)
+        } catch (e: OutOfMemoryError) {
+            return@withLock ImportOutcome.Failed(ImportErrorKind.TOO_LARGE)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            return@withLock ImportOutcome.Failed(ImportErrorKind.CORRUPTED)
+        }
+        pause()
 
-            // 3 · guardar o texto e pôr o livro na biblioteca
-            onStep(3)
+        // 2 · capítulos e duração
+        onStep(2)
+        val book = Importer.toBook(extracted, format, fileName, file.length(), hash, now())
+        pause()
+
+        // 3 · guardar o texto e pôr o livro na biblioteca
+        onStep(3)
+        pause() // a pausa vem ANTES: depois de entrar na biblioteca, não há mais o que cancelar
+        currentCoroutineContext().ensureActive()
+        // a partir daqui vai até o fim, mesmo que o cancelamento chegue no meio
+        withContext(NonCancellable) {
             texts.save(book.id, extracted.chapters)
-            savedTextFor = book.id
-            if (!repo.add(book)) {
-                // mesmo id já existe (corrida rara): fica o que já estava
-                texts.delete(book.id)
-                return ImportOutcome.Duplicate(book.id)
+            if (repo.add(book)) {
+                ImportOutcome.Imported(book.id)
+            } else {
+                // o mesmo id já existe: a pasta de texto é dele, então não apagamos
+                ImportOutcome.Duplicate(book.id)
             }
-            savedTextFor = null
-            pause()
-            return ImportOutcome.Imported(book.id)
-        } catch (e: CancellationException) {
-            // cancelado pelo usuário: não deixa texto órfão para trás
-            savedTextFor?.let { texts.delete(it) }
-            throw e
         }
     }
 
