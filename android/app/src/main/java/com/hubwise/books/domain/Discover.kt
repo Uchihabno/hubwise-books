@@ -47,7 +47,7 @@ object Discover {
     fun available(books: List<Book>) = all.filter { d -> books.none { it.id == d.id } }
 }
 
-fun DiscoverItem.toBook(now: Long) = Book(
+fun DiscoverItem.toBook(now: Long, voice: VoiceId = VoiceId.SANTA, speed: Float = 1f) = Book(
     id = id,
     title = title,
     author = author,
@@ -60,8 +60,8 @@ fun DiscoverItem.toBook(now: Long) = Book(
     cover = cover,
     chapters = chapters.mapIndexed { i, (t, s) -> Chapter("$id-c${i + 1}", t, s) },
     status = BookStatus.NEEDS_NARRATION,
-    voice = VoiceId.SANTA,
-    speed = 1f,
+    voice = voice,
+    speed = speed,
     favorite = false,
     position = Position(0, 0),
     lastPlayedAt = null,

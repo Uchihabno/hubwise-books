@@ -119,6 +119,14 @@ class LibraryRulesTest {
         assertEquals("menos de 1 min", formatDuration(quase.remainingAtSpeedSec))
     }
 
+    @Test fun passos_de_velocidade() {
+        assertEquals(1.25f, stepSpeed(1f, +1))
+        assertEquals(0.75f, stepSpeed(0.75f, -1)) // não passa do mínimo
+        assertEquals(2f, stepSpeed(2f, +1)) // nem do máximo
+        assertEquals(1.25f, stepSpeed(1.1f, +1)) // valor fora da lista parte do 1.0x
+        assertEquals(2456, b("memorias-postumas").totalAtSpeedSec(1.25f)) // 3.070 s ÷ 1,25
+    }
+
     @Test fun descubra() {
         assertEquals(3, Discover.available(books).size)
         val q = Discover.all.first().toBook(42L)

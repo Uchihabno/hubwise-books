@@ -266,3 +266,16 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | A3-23 | Títulos de capítulo exigem número em algarismo, romano maiúsculo ou ordinal; acento maiúsculo reconhecido ("CAPÍTULO") | "Livro vi o que…" e "parte civil" viravam capítulos |
 | A3-24 | Ao terminar, o título do livro importado recebe o foco; duplicata diz qual livro; tarefa já apagada mostra "Importação não encontrada" | Acessibilidade e casos de borda |
 | A3-25 | Aceitos e documentados: palavras compostas cortadas no fim da linha do PDF perdem o hífen ("bemestar"); tocar na aba atual sai de Processando sem cancelar (a importação continua e o livro aparece na biblioteca); se o processo morrer logo após adicionar, a nova tentativa mostra "já está na biblioteca" | Raros e sem perda de dados |
+
+## Técnica — A4a · Escolha da narração (24/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A4a-1 | O A4 foi dividido: A4a (tela Narração, prévias, padrões) agora; A4b (motor de voz gerando o livro) depois das medições do teste das vozes (A0) | Não parar o desenvolvimento esperando o teste |
+| A4a-2 | "Salvar escolha" grava voz e velocidade no livro, que continua "Aguardando narração" até o A4b | Honesto: ainda não há áudio para tocar |
+| A4a-3 | Livros novos (importados e do Descubra) já nascem com a voz e a velocidade padrão; a Narração sempre abre com a escolha guardada no livro; os Detalhes mostram "Voz escolhida… (aguardando geração)" | A escolha salva aparece ao reabrir (revisão B1) |
+| A4a-4 | Prévia = amostra MP3 gravada com o motor da voz (as mesmas do protótipo), tocada pelo MediaPlayer com velocidade sem mudar o tom; foco de áudio "curto" (outro app abaixa o volume); para ao sair da tela, ao minimizar o app e ao trocar a velocidade | Mesmo som do protótipo e do motor real; comportamento de app de áudio |
+| A4a-5 | "Ouvir" ou capítulo de livro sem narração abre a tela Narração (antes avisava o A4) | Substitui A2-8 para esse botão |
+| A4a-6 | Perfil: voz e velocidade padrão na própria página (não em folha); cada toque grava só o que mudou, e o passo da velocidade é calculado dentro da gravação | Toques rápidos não se desfazem (revisão I2); menos toques que o protótipo |
+| A4a-7 | "Salvar escolha" com trava contra toque duplo; botões − e + desativados nos limites; um anúncio do TalkBack por toque (a duração estimada) | Revisão I1, M3, M4 |
+| A4a-8 | Ícone próprio por voz (livro, ondas, microfone) e ■ para parar a prévia | Fidelidade ao VoiceCard do protótipo |

@@ -4,6 +4,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import com.hubwise.books.domain.SPEEDS
+import com.hubwise.books.domain.stepSpeed
+import com.hubwise.books.domain.VoiceId
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.hubwise.books.domain.LibraryFilter
@@ -26,6 +30,9 @@ data class AppPrefs(
     val libraryFilter: LibraryFilter = LibraryFilter.All,
     /** livro carregado no player (null = nenhum) */
     val playerBookId: String? = null,
+    /** voz e velocidade com que a tela Narração abre para um livro novo */
+    val defaultVoice: VoiceId = VoiceId.SANTA,
+    val defaultSpeed: Float = 1f,
 )
 
 /*
@@ -43,6 +50,8 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
         val librarySort = stringPreferencesKey("library_sort")
         val libraryFilter = stringPreferencesKey("library_filter")
         val playerBookId = stringPreferencesKey("player_book_id")
+        val defaultVoice = stringPreferencesKey("default_voice")
+        val defaultSpeed = floatPreferencesKey("default_speed")
     }
 
     // arquivo corrompido não derruba o app: volta aos padrões
@@ -59,8 +68,36 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
             librarySort = LibrarySort.entries.firstOrNull { it.name == p[Keys.librarySort] } ?: LibrarySort.RECENT,
             libraryFilter = LibraryFilter.fromKey(p[Keys.libraryFilter]),
             playerBookId = p[Keys.playerBookId],
+            defaultVoice = VoiceId.entries.firstOrNull { it.name == p[Keys.defaultVoice] } ?: VoiceId.SANTA,
+            // velocidade fora da lista (dado estranho) volta para 1.0x
+            defaultSpeed = p[Keys.defaultSpeed]?.takeIf { it in SPEEDS } ?: 1f,
         )
     }
+
+    suspend fun setDefaultNarration(voice: VoiceId, speed: Float) {
+        store.edit {
+            it[Keys.defaultVoice] = voice.name
+            it[Keys.defaultSpeed] = speed
+        }
+    }
+
+    suspend fun setDefaultVoice(voice: VoiceId) {
+        store.edit { it[Keys.defaultVoice] = voice.name }
+    }
+
+    /**
+     * Sobe/desce a velocidade padrão lendo e gravando de uma vez só:
+     * dois toques rápidos em "+" dão +2 passos (não se perdem).
+     */
+    suspend fun stepDefaultSpeed(delta: Int) {
+        store.edit {
+            val current = it[Keys.defaultSpeed]?.takeIf { s -> s in SPEEDS } ?: 1f
+            it[Keys.defaultSpeed] = stepSpeed(current, delta)
+        }
+    }
+
+    /** voz e velocidade padrão, lidas agora (para livros novos) */
+    suspend fun narrationDefaults(): Pair<VoiceId, Float> = prefs.first().let { it.defaultVoice to it.defaultSpeed }
 
     suspend fun setLibraryView(v: LibraryView) {
         store.edit { it[Keys.libraryView] = v.name }

@@ -38,6 +38,9 @@ class BookRepository(
         }
     }
 
+    /** voz e velocidade padrão para livros novos (Descubra e importação) */
+    suspend fun narrationDefaults() = prefs.narrationDefaults()
+
     /** id do livro já importado a partir do mesmo arquivo, se houver */
     suspend fun findBySourceHash(hash: String): String? = dao.findBySourceHash(hash)
 

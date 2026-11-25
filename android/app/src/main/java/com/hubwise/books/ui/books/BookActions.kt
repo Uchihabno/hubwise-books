@@ -95,12 +95,16 @@ fun rememberBookActions(): BookActionsState = rememberSaveable(saver = BookActio
 
 /**
  * Ouvir um livro, com a regra dos capítulos (T40):
- * - livro sem narração: avisa (A4);
+ * - livro sem narração: abre a tela Narração;
  * - capítulo atual ou livro novo: carrega e chama onListened (abre o Player);
  * - outro capítulo de um livro já começado: pede confirmação.
  */
-fun BookActionsState.listen(vm: AppViewModel, book: Book, chapterIndex: Int? = null, onListened: () -> Unit) {
-    if (book.status != BookStatus.READY || chapterIndex == null) {
+fun BookActionsState.listen(vm: AppViewModel, book: Book, chapterIndex: Int? = null, onListened: () -> Unit, onNarration: (String) -> Unit) {
+    if (book.status != BookStatus.READY) {
+        onNarration(book.id) // sem narração: abre a tela Narração
+        return
+    }
+    if (chapterIndex == null) {
         if (vm.listen(book.id)) onListened()
         return
     }
@@ -119,6 +123,7 @@ fun BookActionsHost(
     books: List<Book>,
     onListened: () -> Unit,
     onOpenDetails: ((String) -> Unit)?,
+    onNarration: (String) -> Unit,
     onRemoved: (() -> Unit)? = null,
 ) {
     val c = HubWiseTheme.colors
@@ -141,9 +146,9 @@ fun BookActionsHost(
                     fn()
                 }
                 if (b.status == BookStatus.READY) {
-                    SheetRow(if (b.completed) "Ouvir de novo" else "Ouvir", { then { actions.listen(vm, b, onListened = onListened) } }, AppIcons.Headphones)
+                    SheetRow(if (b.completed) "Ouvir de novo" else "Ouvir", { then { actions.listen(vm, b, onListened = onListened, onNarration = onNarration) } }, AppIcons.Headphones)
                 } else {
-                    SheetRow("Configurar narração", { then { actions.listen(vm, b, onListened = onListened) } }, AppIcons.Wand)
+                    SheetRow("Configurar narração", { then { actions.listen(vm, b, onListened = onListened, onNarration = onNarration) } }, AppIcons.Wand)
                 }
                 if (onOpenDetails != null) SheetRow("Ver detalhes", { then { onOpenDetails(b.id) } }, AppIcons.BookOpen)
                 SheetRow(

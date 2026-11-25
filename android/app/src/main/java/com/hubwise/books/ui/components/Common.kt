@@ -83,9 +83,16 @@ fun AppButton(
 
 /** Botão só com ícone: sempre com nome para o TalkBack e área de 48 dp. */
 @Composable
-fun IconAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color? = null) {
-    IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
-        Icon(icon, contentDescription = label, tint = tint ?: HubWiseTheme.colors.text)
+fun IconAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+    enabled: Boolean = true,
+) {
+    IconButton(onClick = onClick, modifier = modifier.size(48.dp), enabled = enabled) {
+        Icon(icon, contentDescription = label, tint = if (enabled) tint ?: HubWiseTheme.colors.text else HubWiseTheme.colors.text3)
     }
 }
 

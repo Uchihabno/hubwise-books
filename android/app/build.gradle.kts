@@ -15,8 +15,8 @@ android {
         applicationId = "com.hubwise.books"
         minSdk = 26 // Android 8.0 — mesmo piso do teste das vozes (A0)
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0-a3"
+        versionCode = 4
+        versionName = "0.4.0-a4a"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

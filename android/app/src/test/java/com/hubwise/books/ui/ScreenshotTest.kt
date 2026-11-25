@@ -143,6 +143,15 @@ class ScreenshotTest {
         waitFor("Escolha um livro para ouvir"); shot("20-importar")
     }
 
+    @Test fun captura_narracao() {
+        start(onboardingDone = true)
+        passSplash()
+        waitFor("Dom Casmurro")
+        compose.onNode(hasText("Biblioteca") and hasClickAction()).performClick(); waitFor("4 livros · Mais recentes")
+        compose.onNodeWithContentDescription("Memórias Póstumas de Brás Cubas, Machado de Assis", substring = true).performClick(); waitFor("Capítulos")
+        compose.onNodeWithText("Configurar narração").performClick(); waitFor("Salvar escolha"); shot("24-narracao")
+    }
+
     @Test fun capturas_tema_claro() {
         start(onboardingDone = true, theme = ThemeMode.LIGHT)
         passSplash()
