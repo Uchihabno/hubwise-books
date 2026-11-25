@@ -21,7 +21,7 @@ Planilha para registrar as medições feitas com o app do spike. O passo a passo
 
 | Aparelho | Modelo | Chipset | Núcleos | RAM (GB) | Android | Data do teste |
 |----------|--------|---------|---------|----------|---------|---------------|
-| Aparelho 1 | Xiaomi 2311DRK48I (POCO X6 Pro 5G, pelo código do modelo; a confirmar) | MediaTek Dimensity 8300-Ultra (a confirmar) | 8 (1+3 rápidos, 4 econômicos; a confirmar) | a confirmar | a confirmar | 24/11/2026 |
+| Aparelho 1 | POCO X6 Pro 5G (Xiaomi 2311DRK48I) | MediaTek Dimensity 8300-Ultra (a confirmar) | 8 (1+3 rápidos, 4 econômicos; a confirmar) | a confirmar | a confirmar | 24/11/2026 |
 
 ## Desempenho
 
@@ -90,6 +90,6 @@ Os modelos ficam fora do APK. Para estimar o custo de distribuição do produto,
 
 **Pendências registradas:**
 
-- Confirmar modelo comercial, RAM e versão do Android do aparelho.
+- Confirmar RAM, chipset e versão do Android do aparelho (modelo confirmado pelo PO: POCO X6 Pro 5G).
 - Confirmar a licença do onnxruntime (esperada MIT), já anotada no LICENCAS.md.
 - As medições valem para um aparelho. Antes da voz premium, medir também num aparelho intermediário.
