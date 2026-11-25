@@ -121,7 +121,7 @@ private fun DetailsBody(book: Book, onListen: (Int?) -> Unit, onRestart: () -> U
     val ready = book.status == BookStatus.READY
     val started = book.isStarted
     val progressText = when {
-        !ready -> "Aguardando narração: escolha a voz para gerar o audiobook."
+        !ready -> "Livro de exemplo, sem texto para ler. Importe um PDF, EPUB ou TXT para ouvir."
         book.completed -> "Concluído. Você ouviu o livro inteiro."
         started -> "Capítulo ${book.position.chapterIndex + 1} de ${book.chapters.size} · ${(book.progressExact * 100).roundToInt()}% · " +
             "faltam ${formatDuration(book.remainingAtSpeedSec)} em ${formatSpeed(book.speed)}"

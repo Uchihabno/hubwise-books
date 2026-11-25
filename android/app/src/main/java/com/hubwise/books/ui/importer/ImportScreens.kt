@@ -188,6 +188,7 @@ fun ProcessingScreen(
     onChooseAnother: () -> Unit,
     onOpenDetails: (String) -> Unit,
     onNarration: (String) -> Unit,
+    onListened: () -> Unit = {},
 ) {
     val c = HubWiseTheme.colors
     val info by remember(workId) { vm.observeImport(workId) }.collectAsStateWithLifecycle(initialValue = null)
@@ -336,18 +337,20 @@ fun ProcessingScreen(
                         }
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            "O livro já está na sua biblioteca. Falta só escolher a voz.",
+                            "Pronto para ouvir com a voz ${book.voice.label}, gerada no seu celular.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = c.text2,
                             textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(20.dp))
                         AppButton(
-                            "Configurar narração",
-                            { onNarration(book.id) },
+                            "Ouvir",
+                            { if (vm.listen(book.id)) onListened() else onNarration(book.id) },
                             Modifier.fillMaxWidth(),
-                            icon = AppIcons.Wand,
+                            icon = AppIcons.Play,
                         )
+                        Spacer(Modifier.height(10.dp))
+                        AppButton("Configurar narração", { onNarration(book.id) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = AppIcons.Wand)
                         Spacer(Modifier.height(10.dp))
                         AppButton("Ver detalhes", { onOpenDetails(book.id) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = AppIcons.BookOpen)
                     }

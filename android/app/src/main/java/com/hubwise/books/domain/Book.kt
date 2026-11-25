@@ -23,7 +23,8 @@ enum class BookStatus {
     NEEDS_NARRATION,
 }
 
-enum class VoiceId(val label: String) { SANTA("Santa"), FABER("Faber"), CADU("Cadu") }
+/** A4b: a Cadu saiu (reprovada na escuta, spike A0); a Santa é a futura voz premium. */
+enum class VoiceId(val label: String) { SANTA("Santa"), FABER("Faber") }
 
 enum class CoverMotif { ARCS, LINES, SUN, WAVES }
 
@@ -33,7 +34,8 @@ data class CoverArt(val hue: Int, val motif: CoverMotif)
 data class Chapter(val id: String, val title: String, val durationSec: Int)
 
 /** Onde o usuário parou: capítulo (a partir de 0) e segundo dentro dele. */
-data class Position(val chapterIndex: Int, val sec: Int)
+/** sec: segundos já ouvidos no capítulo · sentence: trecho onde a leitura parou (A4b, a partir de 0) */
+data class Position(val chapterIndex: Int, val sec: Int, val sentence: Int = 0)
 
 data class Book(
     val id: String,

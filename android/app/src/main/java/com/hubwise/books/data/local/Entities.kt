@@ -1,5 +1,6 @@
 package com.hubwise.books.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -36,6 +37,8 @@ data class BookEntity(
     val completed: Boolean,
     /** A3 (banco versão 2): impressão digital do arquivo, para reconhecer duplicatas */
     val sourceHash: String? = null,
+    /** A4b (banco versão 3): trecho do capítulo onde a leitura parou */
+    @ColumnInfo(defaultValue = "0") val positionSentence: Int = 0,
 )
 
 @Entity(

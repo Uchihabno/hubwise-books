@@ -1,0 +1,388 @@
+package com.hubwise.books.narration
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
+import android.util.Log
+import com.hubwise.books.data.BookRepository
+import com.hubwise.books.domain.Book
+import com.hubwise.books.domain.Position
+import com.hubwise.books.importer.TextStore
+import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.coroutineScope
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/*
+ * A4b · narração gerada no celular com a voz Piper faber (decisão do spike A0).
+ *
+ * Como funciona, em duas "esteiras" que andam juntas:
+ *  1. Geração (uma thread só, porque o motor não aceita duas ao mesmo tempo):
+ *     pega o texto do capítulo, divide em trechos curtos e transforma cada um em áudio.
+ *  2. Reprodução: recebe os pedaços de áudio e toca, um atrás do outro.
+ * Entre as duas há uma fila curta (3 trechos). Como o Piper gera ~5x mais rápido
+ * que a fala, a fila fica sempre cheia e o áudio não para.
+ *
+ * A cada trecho, a posição (capítulo + trecho) é salva no livro: ao voltar,
+ * a leitura recomeça no trecho onde parou. Tocar com a tela apagada é o A5.
+ */
+
+enum class NarratorPhase { IDLE, PREPARING, PLAYING, PAUSED, ERROR }
+
+data class NarratorState(
+    val bookId: String? = null,
+    val chapterIndex: Int = 0,
+    val phase: NarratorPhase = NarratorPhase.IDLE,
+    /** frase que está tocando (a partir de 1) e total de frases do capítulo */
+    val sentence: Int = 0,
+    val sentences: Int = 0,
+    val message: String? = null,
+)
+
+class Narrator(
+    private val context: Context,
+    private val textStore: TextStore,
+    private val books: BookRepository,
+    private val installer: VoiceInstaller,
+) {
+    /** qualquer falha da voz vira mensagem na tela, nunca derruba o app */
+    private val onError = CoroutineExceptionHandler { _, e ->
+        Log.e(TAG, "falha na narração", e)
+        _state.update { it.copy(phase = NarratorPhase.ERROR, message = "A leitura parou por um erro: ${e.message ?: e.javaClass.simpleName}") }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + onError)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val ttsThread = Dispatchers.IO.limitedParallelism(1)
+
+    private val _state = MutableStateFlow(NarratorState())
+    val state: StateFlow<NarratorState> = _state
+
+    private var tts: OfflineTts? = null
+    @Volatile private var track: AudioTrack? = null
+    private var job: Job? = null
+    private val audioManager = context.getSystemService(AudioManager::class.java)
+    private var focusRequest: AudioFocusRequest? = null
+
+    fun hasText(book: Book): Boolean = textStore.hasChapter(book.id, 0)
+
+    /** Continua o livro de onde parou (capítulo e trecho salvos). */
+    fun play(book: Book) = start(book, book.position.chapterIndex, book.position.sentence)
+
+    /** Começa um capítulo do início (botões ◀ ▶). */
+    fun playChapter(book: Book, chapterIndex: Int) = start(book, chapterIndex, 0)
+
+    private fun start(book: Book, chapterIndex: Int, sentence: Int) {
+        val previous = job
+        previous?.cancel() // antes de destravar: o trecho seguinte não chega a ser salvo nem tocado
+        unblockTrack()
+        job = scope.launch {
+            previous?.cancelAndJoin()
+            runBook(book, chapterIndex.coerceIn(0, (book.chapters.size - 1).coerceAtLeast(0)), sentence.coerceAtLeast(0))
+        }
+    }
+
+    fun pause() {
+        if (_state.value.phase != NarratorPhase.PLAYING) return
+        runCatching { track?.pause() }
+        _state.update { it.copy(phase = NarratorPhase.PAUSED) }
+    }
+
+    fun resume() {
+        if (_state.value.phase != NarratorPhase.PAUSED) return
+        if (!requestFocus()) {
+            _state.update { it.copy(message = "Outro app está usando o áudio. Tente de novo.") }
+            return
+        }
+        runCatching { track?.play() }
+        _state.update { it.copy(phase = NarratorPhase.PLAYING, message = null) }
+    }
+
+    fun stop() {
+        val previous = job
+        previous?.cancel()
+        unblockTrack()
+        // a limpeza também vira o "job atual": um play logo depois espera ela terminar
+        job = scope.launch {
+            previous?.cancelAndJoin()
+            abandonFocus()
+            _state.value = NarratorState()
+        }
+    }
+
+    private suspend fun runBook(book: Book, startChapter: Int, startSentence: Int) {
+        var out: AudioTrack? = null
+        try {
+            out = readBook(book, startChapter, startSentence) { out = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Log.e(TAG, "falha na narração", e)
+            abandonFocus()
+            _state.update { it.copy(phase = NarratorPhase.ERROR, message = e.message ?: "Não foi possível ler o livro.") }
+        } finally {
+            // cada leitura libera só o alto-falante que ela mesma criou
+            out?.let { releaseTrack(it) }
+        }
+    }
+
+    private suspend fun readBook(book: Book, startChapter: Int, startSentence: Int, created: (AudioTrack) -> Unit): AudioTrack? {
+        var chapter = startChapter
+        var skip = startSentence
+        // livro ouvido antes do A4b (ou migrado): só tem os segundos, não o trecho
+        var estimateFromSec = startSentence == 0 && startChapter == book.position.chapterIndex && book.position.sentence == 0 && book.position.sec > 0
+        var framesWritten = 0L
+        var played = 0
+        _state.value = NarratorState(book.id, chapter, NarratorPhase.PREPARING, message = "Preparando a voz…")
+        val engine = withContext(ttsThread) {
+            if (!installer.isReady()) {
+                installer.ensure { p ->
+                    _state.update { it.copy(message = "Preparando a voz (só na primeira vez)… ${(p * 100).toInt()}%") }
+                }
+            }
+            engine()
+        }
+        if (!requestFocus()) {
+            _state.value = NarratorState(book.id, chapter, NarratorPhase.ERROR, message = "Outro app está usando o áudio. Tente de novo.")
+            return null
+        }
+        val out = newTrack(engine.sampleRate())
+        created(out)
+        track = out
+        out.play()
+
+        while (coroutineContext.isActive && chapter < book.chapters.size) {
+            val text = withContext(Dispatchers.IO) { textStore.chapterText(book.id, chapter) }
+            if (text.isNullOrBlank()) { chapter++; skip = 0; continue }
+            val parts = Sentences.split(text)
+            val ch = chapter
+            val chapterSec = book.chapters[ch].durationSec
+            if (estimateFromSec && ch == book.position.chapterIndex && chapterSec > 0) {
+                skip = (book.position.sec.toLong() * parts.size / chapterSec).toInt()
+            }
+            estimateFromSec = false
+            val first = skip.coerceAtMost((parts.size - 1).coerceAtLeast(0))
+            skip = 0
+            _state.update { old ->
+                NarratorState(book.id, ch, if (old.phase == NarratorPhase.PAUSED) NarratorPhase.PAUSED else NarratorPhase.PLAYING, first, parts.size)
+            }
+
+            val queue = Channel<FloatArray>(capacity = 3)
+            coroutineScope {
+                val producer = launch(ttsThread) {
+                    for (k in first until parts.size) {
+                        if (!isActive) break
+                        val audio = engine.generate(text = parts[k], sid = 0, speed = book.speed)
+                        queue.send(audio.samples)
+                    }
+                    queue.close()
+                }
+                var idx = first
+                try {
+                    for (samples in queue) {
+                        ensureActive()
+                        // salva ANTES de tocar: ao voltar, o trecho interrompido é repetido do começo
+                        val saved = savePosition(book.id, ch, idx, parts.size, chapterSec)
+                        if (!saved) {
+                            // o livro foi removido enquanto tocava: para sem erro
+                            _state.value = NarratorState()
+                            producer.cancel()
+                            return@coroutineScope
+                        }
+                        val n = idx + 1
+                        _state.update { it.copy(sentence = n) }
+                        // bloqueia enquanto o áudio toca (ou enquanto está pausado): é o "relógio" da leitura
+                        val written = withContext(Dispatchers.IO) { out.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING) }
+                        ensureActive() // parado/trocado durante o trecho: não segue para o próximo
+                        if (written < 0) throw IllegalStateException("o alto-falante parou (código $written)")
+                        framesWritten += samples.size
+                        played++
+                        idx++
+                    }
+                } finally {
+                    producer.cancel()
+                }
+            }
+            if (_state.value.bookId == null) { abandonFocus(); return out }
+            chapter++
+        }
+        if (chapter >= book.chapters.size && played == 0) {
+            abandonFocus()
+            _state.value = NarratorState(book.id, startChapter, NarratorPhase.ERROR, message = "Este livro não tem texto para ler a partir deste capítulo.")
+            return out
+        }
+        if (chapter >= book.chapters.size) {
+            // fim do livro: deixa o alto-falante tocar o que ainda está no buffer (até 3 s)
+            withContext(Dispatchers.IO) {
+                runCatching { out.stop() }
+                val until = System.currentTimeMillis() + 3_000
+                while (System.currentTimeMillis() < until && out.playbackHeadPosition.toLong() and 0xFFFFFFFFL < framesWritten) Thread.sleep(50)
+            }
+            val last = book.chapters.size - 1
+            books.update(book.id) {
+                it.copy(completed = true, position = Position(last, book.chapters[last].durationSec, 0))
+            }
+            abandonFocus()
+            _state.value = NarratorState(book.id, last, NarratorPhase.IDLE, message = "Fim do livro.")
+        }
+        return out
+    }
+
+    /** grava capítulo + trecho (e os segundos estimados, para a barra de progresso); false = livro não existe mais */
+    private suspend fun savePosition(bookId: String, chapter: Int, sentence: Int, total: Int, chapterSec: Int): Boolean {
+        val sec = if (total > 0) (chapterSec.toLong() * sentence / total).toInt() else 0
+        return books.update(bookId) {
+            it.copy(position = Position(chapter, sec, sentence), lastPlayedAt = System.currentTimeMillis(), completed = false)
+        } != null
+    }
+
+    private fun engine(): OfflineTts {
+        tts?.let { return it }
+        val dir = installer.dir
+        val model = File(dir, MODEL_FILE)
+        val tokens = File(dir, "tokens.txt")
+        val espeak = File(dir, "espeak-ng-data")
+        check(model.isFile && tokens.isFile && File(espeak, "phontab").isFile) { "A voz não foi preparada. Tente de novo." }
+        val config = OfflineTtsConfig(
+            model = OfflineTtsModelConfig(
+                vits = OfflineTtsVitsModelConfig(
+                    model = model.absolutePath,
+                    tokens = tokens.absolutePath,
+                    dataDir = espeak.absolutePath,
+                ),
+                numThreads = THREADS,
+                debug = false,
+                provider = "cpu",
+            ),
+        )
+        return OfflineTts(assetManager = null, config = config).also { tts = it }
+    }
+
+    private fun newTrack(sampleRate: Int): AudioTrack {
+        val min = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+        return AudioTrack.Builder()
+            .setAudioAttributes(attributes)
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(min * 4)
+            .build()
+    }
+
+    /** Para o alto-falante: destrava a esteira de reprodução, que fica esperando o áudio tocar. */
+    private fun unblockTrack() {
+        track?.let { runCatching { it.pause(); it.flush(); it.stop() } }
+    }
+
+    private fun releaseTrack(t: AudioTrack) {
+        if (track === t) track = null
+        runCatching { t.pause(); t.flush(); t.stop() }
+        t.release()
+    }
+
+    private val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            // voz falada não fica boa "abaixada" por baixo de outro som: pausa em todos os casos
+            AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> pause()
+        }
+    }
+
+    private fun requestFocus(): Boolean {
+        val req = focusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(attributes)
+            .setOnAudioFocusChangeListener(focusListener)
+            .build()
+            .also { focusRequest = it }
+        return audioManager.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    private fun abandonFocus() {
+        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+    }
+
+    companion object {
+        private const val TAG = "Narrator"
+        const val VOICE_DIR = "piper-faber"
+        /** muda quando a voz embutida no APK mudar: força copiar de novo */
+        const val VOICE_VERSION = "piper-pt_BR-faber-medium/1"
+        const val VOICE_SIZE_MB = 80
+        const val MODEL_FILE = "pt_BR-faber-medium.onnx"
+        /** 2 threads: o melhor resultado no POCO X6 Pro (spike A0) */
+        const val THREADS = 2
+    }
+}
+
+/** Divide o texto em trechos curtos, para a voz começar a falar logo. */
+object Sentences {
+    private const val MAX = 280
+    private const val MIN = 40
+
+    fun split(text: String): List<String> {
+        // linhas sem letras (separadores como "* * *") não viram fala
+        val clean = text.lines().filter { l -> l.any(Char::isLetterOrDigit) }.joinToString(" ")
+        val raw = clean.replace(Regex("\\s+"), " ").trim()
+            .split(Regex("(?<=[.!?…;:])\\s+"))
+            .flatMap { breakLong(it) }
+        val out = ArrayList<String>()
+        val acc = StringBuilder()
+        for (s in raw) {
+            if (acc.isNotEmpty() && acc.length + s.length + 1 > MAX) {
+                out += acc.toString(); acc.clear()
+            }
+            if (acc.isNotEmpty()) acc.append(' ')
+            acc.append(s)
+            if (acc.length >= MIN) { out += acc.toString(); acc.clear() }
+        }
+        if (acc.isNotBlank()) out += acc.toString()
+        return out.filter { it.any(Char::isLetterOrDigit) }
+    }
+
+    private fun breakLong(s: String): List<String> {
+        if (s.length <= MAX) return listOf(s)
+        val parts = ArrayList<String>()
+        var rest = s
+        while (rest.length > MAX) {
+            val cut = rest.lastIndexOf(", ", MAX).takeIf { it > MIN }?.plus(1)
+                ?: rest.lastIndexOf(' ', MAX).takeIf { it > MIN }
+                ?: MAX
+            parts += rest.substring(0, cut).trim()
+            rest = rest.substring(cut).trim()
+        }
+        if (rest.isNotEmpty()) parts += rest
+        return parts
+    }
+}

@@ -143,7 +143,8 @@ fun NarrationScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit) {
 
             Spacer(Modifier.height(20.dp))
             Text(
-                "A geração do áudio no celular chega no incremento A4b, depois do teste das vozes. Por enquanto, a sua escolha fica salva no livro.",
+                if (vm.canNarrate(book)) "A voz é gerada no seu celular, sem internet. Se o livro estiver tocando, a nova velocidade vale na hora."
+                else "Este livro não tem texto para ler. Importe um PDF, EPUB ou TXT para ouvir com a voz do app.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = c.text2,
                 modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
@@ -187,7 +188,7 @@ fun VoicePicker(selected: VoiceId, playing: VoiceId?, onSelect: (VoiceId) -> Uni
                 Row(
                     Modifier
                         .weight(1f)
-                        .selectable(selected = isSel, role = Role.RadioButton) { onSelect(v.id) }
+                        .selectable(selected = isSel, enabled = v.installed, role = Role.RadioButton) { onSelect(v.id) }
                         .heightIn(min = 64.dp)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -195,16 +196,19 @@ fun VoicePicker(selected: VoiceId, playing: VoiceId?, onSelect: (VoiceId) -> Uni
                     Box(Modifier.size(36.dp).clip(CircleShape).background(if (isSel) c.primaryFill else c.surface2), contentAlignment = Alignment.Center) {
                         // um ícone por voz, como no protótipo (VoiceCard.tsx)
                         val icon = when (v.id) {
-                            VoiceId.SANTA -> AppIcons.BookOpen
+                            VoiceId.SANTA -> AppIcons.Sparkles
                             VoiceId.FABER -> AppIcons.AudioLines
-                            VoiceId.CADU -> AppIcons.Mic
                         }
                         Icon(icon, contentDescription = null, tint = if (isSel) c.onPrimary else c.text2, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text(v.id.label, style = MaterialTheme.typography.labelLarge, color = c.text)
+                        Text(v.id.label, style = MaterialTheme.typography.labelLarge, color = if (v.installed) c.text else c.text2)
                         Text(v.description, style = MaterialTheme.typography.labelSmall, color = c.text2)
+                        if (!v.installed) {
+                            // A4b · D2: a voz premium aparece, com amostra, mas ainda não pode ser escolhida
+                            Text("Premium · em breve", style = MaterialTheme.typography.labelSmall, color = c.accent)
+                        }
                     }
                 }
                 val isPlaying = playing == v.id

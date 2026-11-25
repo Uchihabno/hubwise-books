@@ -8,6 +8,7 @@ import com.hubwise.books.domain.Chapter
 import com.hubwise.books.domain.CoverArt
 import com.hubwise.books.domain.CoverMotif
 import com.hubwise.books.domain.Position
+import com.hubwise.books.domain.Voices
 import com.hubwise.books.domain.VoiceId
 
 /*
@@ -35,12 +36,13 @@ fun BookWithChapters.toDomain(): Book {
         cover = CoverArt(book.coverHue.mod(360), enumOr(book.coverMotif, CoverMotif.ARCS)),
         chapters = chapters,
         status = enumOr(book.status, BookStatus.NEEDS_NARRATION),
-        voice = enumOr(book.voice, VoiceId.SANTA),
+        voice = Voices.usable(VoiceId.entries.firstOrNull { it.name == book.voice }),
         speed = book.speed,
         favorite = book.favorite,
         position = Position(
             chapterIndex = book.chapterIndex.coerceIn(0, lastIndex),
             sec = book.positionSec.coerceAtLeast(0),
+            sentence = book.positionSentence.coerceAtLeast(0),
         ),
         lastPlayedAt = book.lastPlayedAt,
         completed = book.completed,
@@ -66,6 +68,7 @@ fun Book.toEntity(): BookEntity = BookEntity(
     favorite = favorite,
     chapterIndex = position.chapterIndex,
     positionSec = position.sec,
+    positionSentence = position.sentence,
     lastPlayedAt = lastPlayedAt,
     completed = completed,
     sourceHash = sourceHash,

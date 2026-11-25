@@ -94,7 +94,7 @@ class ReadersTest {
         val hash = Importer.sha256(bytes)
         val book = Importer.toBook(b, fmt, "x.epub", bytes.size.toLong(), hash, now = 5L)
         assertTrue(book.id.startsWith("a-biblioteca-da-rua-das-flores-"))
-        assertEquals(BookStatus.NEEDS_NARRATION, book.status)
+        assertEquals(BookStatus.READY, book.status) // A4b: nasce pronto para ouvir
         assertEquals(3, book.chapters.size)
         assertTrue(book.chapters.all { it.durationSec > 0 })
         assertEquals(hash, book.sourceHash)

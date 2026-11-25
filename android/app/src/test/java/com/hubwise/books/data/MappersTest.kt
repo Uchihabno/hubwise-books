@@ -29,7 +29,7 @@ class MappersTest {
         val ruim = dom.toEntity().copy(status = "???", voice = "robo", coverMotif = "x", chapterIndex = 99, positionSec = -5, coverHue = 400)
         val b = BookWithChapters(ruim, dom.chapterEntities()).toDomain()
         assertEquals(BookStatus.NEEDS_NARRATION, b.status)
-        assertEquals(VoiceId.SANTA, b.voice)
+        assertEquals(VoiceId.FABER, b.voice)
         assertEquals(CoverMotif.ARCS, b.cover.motif)
         assertEquals(dom.chapters.lastIndex, b.position.chapterIndex)
         assertEquals(0, b.position.sec)
