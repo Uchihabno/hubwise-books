@@ -9,7 +9,10 @@ import androidx.work.WorkManager
 import com.hubwise.books.importer.ImportProcessor
 import com.hubwise.books.importer.ImportStarter
 import com.hubwise.books.importer.TextStore
+import com.hubwise.books.narration.AssetVoiceSource
 import com.hubwise.books.narration.Narrator
+import com.hubwise.books.narration.VoiceInstaller
+import java.io.File
 
 /*
  * Injeção de dependências manual (decisão E2).
@@ -39,6 +42,14 @@ class AppContainer(context: Context) {
 
     val importStarter: ImportStarter by lazy { ImportStarter(appContext, workManager) }
 
-    // ---- prévia do A4b · narração ao vivo (Piper faber) ----
-    val narrator: Narrator by lazy { Narrator(appContext, textStore, bookRepository) }
+    // ---- A4b · voz gerada no celular (Piper faber, embutida no APK) ----
+    val voiceInstaller: VoiceInstaller by lazy {
+        VoiceInstaller(
+            source = AssetVoiceSource(appContext.assets, "vozes/${Narrator.VOICE_DIR}"),
+            dir = File(appContext.filesDir, "vozes/${Narrator.VOICE_DIR}"),
+            version = Narrator.VOICE_VERSION,
+            sizeMb = Narrator.VOICE_SIZE_MB,
+        )
+    }
+    val narrator: Narrator by lazy { Narrator(appContext, textStore, bookRepository, voiceInstaller) }
 }

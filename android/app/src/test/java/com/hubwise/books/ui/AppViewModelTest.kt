@@ -86,13 +86,16 @@ class AppViewModelTest {
         assertEquals(false, vm.listen("memorias-postumas")) // sem narração: não carrega (a tela abre a Narração)
     }
 
-    @Test fun salvar_narracao_mantem_aguardando_e_define_padrao() {
-        vm.saveNarration("memorias-postumas", com.hubwise.books.domain.VoiceId.CADU, 1.5f, asDefault = true)
-        waitUntil { book("memorias-postumas")?.book?.voice == "CADU" }
+    @Test fun salvar_narracao_sem_texto_mantem_aguardando_e_troca_voz_nao_instalada() {
+        // a Santa é premium (não instalada): o livro e o padrão ficam com a Faber
+        vm.saveNarration("memorias-postumas", com.hubwise.books.domain.VoiceId.SANTA, 1.5f, asDefault = true)
+        waitUntil { book("memorias-postumas")?.book?.speed == 1.5f }
+        assertEquals("FABER", book("memorias-postumas")?.book?.voice)
         assertEquals(1.5f, book("memorias-postumas")?.book?.speed)
         assertEquals("NEEDS_NARRATION", book("memorias-postumas")?.book?.status)
         waitUntil { vm.prefs.value?.defaultSpeed == 1.5f }
         val msg = runBlocking { withTimeout(5_000) { vm.messages.first() } }
-        assertEquals("Voz Cadu e 1.5x salvas. A geração do áudio chega no incremento A4b.", msg)
+        assertEquals("Voz Faber e 1.5x salvas.", msg)
+        assertEquals(com.hubwise.books.domain.VoiceId.FABER, vm.prefs.value?.defaultVoice)
     }
 }

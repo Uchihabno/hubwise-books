@@ -12,8 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * escrevemos uma migração, para não apagar a biblioteca de quem já usa o app.
  *   v1 (A1): livros e capítulos
  *   v2 (A3): coluna sourceHash (impressão digital do arquivo importado)
+ *   v3 (A4b): coluna positionSentence; vozes fora do catálogo viram Faber;
+ *             livros importados (com sourceHash) ficam prontos para ouvir
  */
-@Database(entities = [BookEntity::class, ChapterEntity::class], version = 2, exportSchema = true)
+@Database(entities = [BookEntity::class, ChapterEntity::class], version = 3, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
 
@@ -25,8 +27,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v2 → v3 (A4b): posição por trecho e catálogo de vozes novo */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE books ADD COLUMN positionSentence INTEGER NOT NULL DEFAULT 0")
+                // Cadu saiu e Santa ainda não está no celular: os livros passam para a Faber
+                db.execSQL("UPDATE books SET voice = 'FABER' WHERE voice <> 'FABER'")
+                // só livros importados têm texto; os de exemplo continuam como estão
+                db.execSQL("UPDATE books SET status = 'READY' WHERE status = 'NEEDS_NARRATION' AND sourceHash IS NOT NULL")
+            }
+        }
+
         /** TODAS as migrações, em ordem. Toda versão nova do banco entra aqui (o teste confere). */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "hubwise-books.db")

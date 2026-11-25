@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -86,7 +87,8 @@ class ImportFlowTest {
         waitFor("Livro importado")
         waitFor("A biblioteca da Rua das Flores")
         compose.onNodeWithText("Capítulos").assertExists()
-        compose.onNodeWithText("O livro já está na sua biblioteca. Falta só escolher a voz.").assertExists()
+        compose.onNodeWithText("Pronto para ouvir com a voz Faber, gerada no seu celular.").assertExists()
+        compose.onNode(hasText("Ouvir") and hasClickAction()).assertExists() // A4b · H5: importou, já pode ouvir
         shot("21-livro-importado")
         compose.onNodeWithText("Ver detalhes").performSemanticsAction(SemanticsActions.OnClick)
         eventually { opened != null }

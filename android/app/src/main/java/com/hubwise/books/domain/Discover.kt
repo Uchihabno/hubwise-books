@@ -47,7 +47,7 @@ object Discover {
     fun available(books: List<Book>) = all.filter { d -> books.none { it.id == d.id } }
 }
 
-fun DiscoverItem.toBook(now: Long, voice: VoiceId = VoiceId.SANTA, speed: Float = 1f) = Book(
+fun DiscoverItem.toBook(now: Long, voice: VoiceId = VoiceId.FABER, speed: Float = 1f) = Book(
     id = id,
     title = title,
     author = author,

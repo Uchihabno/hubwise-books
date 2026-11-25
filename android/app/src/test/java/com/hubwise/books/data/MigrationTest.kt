@@ -35,4 +35,28 @@ class MigrationTest {
         }
         db.query("SELECT COUNT(*) FROM chapters").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
     }
+
+    /** A4b: posição por trecho; vozes fora do catálogo viram Faber; importados ficam prontos para ouvir */
+    @Test fun migra_v2_para_v3() {
+        helper.createDatabase("teste3.db", 2).apply {
+            val cols = "id,title,author,category,format,fileName,fileSizeKb,pages,importedAt,coverHue,coverMotif," +
+                "status,voice,speed,favorite,chapterIndex,positionSec,lastPlayedAt,completed,sourceHash"
+            execSQL("INSERT INTO books ($cols) VALUES ('imp','Mistborn','B','LITERATURA','EPUB','m.epub',1,1,1,1,'ARCS','NEEDS_NARRATION','CADU',1.25,0,2,90,9,0,'abc')")
+            execSQL("INSERT INTO books ($cols) VALUES ('demo','Quincas','M','LITERATURA','EPUB','q.epub',1,1,1,1,'ARCS','NEEDS_NARRATION','SANTA',1.0,0,0,0,NULL,0,NULL)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("teste3.db", 3, true, *AppDatabase.MIGRATIONS)
+        db.query("SELECT id, status, voice, speed, chapterIndex, positionSec, positionSentence FROM books ORDER BY id").use { c ->
+            assertTrue(c.moveToFirst()) // demo
+            assertEquals("NEEDS_NARRATION", c.getString(1)) // sem texto: continua aguardando
+            assertEquals("FABER", c.getString(2))
+            assertTrue(c.moveToNext()) // imp
+            assertEquals("READY", c.getString(1))
+            assertEquals("FABER", c.getString(2))
+            assertEquals(1.25f, c.getFloat(3))
+            assertEquals(2, c.getInt(4))
+            assertEquals(90, c.getInt(5))
+            assertEquals(0, c.getInt(6))
+        }
+    }
 }

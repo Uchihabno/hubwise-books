@@ -279,3 +279,44 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | A4a-6 | Perfil: voz e velocidade padrão na própria página (não em folha); cada toque grava só o que mudou, e o passo da velocidade é calculado dentro da gravação | Toques rápidos não se desfazem (revisão I2); menos toques que o protótipo |
 | A4a-7 | "Salvar escolha" com trava contra toque duplo; botões − e + desativados nos limites; um anúncio do TalkBack por toque (a duração estimada) | Revisão I1, M3, M4 |
 | A4a-8 | Ícone próprio por voz (livro, ondas, microfone) e ■ para parar a prévia | Fidelidade ao VoiceCard do protótipo |
+
+## A0 · Teste das vozes no celular — decisão do PO (24/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A0-1 | **Piper faber com 2 threads** é a voz do app (opção A): gera e toca na hora | RTF médio 0,21 (pior caso 0,33), primeiro áudio em ~1,1 s e pico de 433 MB no POCO X6 Pro (`android/spike-tts/RESULTADOS.md`) |
+| A0-2 | **Kokoro pm_santa (int8)** vira a futura "voz premium" (opção B), que prepara o capítulo antes de tocar; incremento depois do A8 | Voz mais natural, mas RTF 1,57: mais lenta que a fala |
+| A0-3 | Descartados: Piper cadu (reprovada na escuta pelo PO) e Kokoro normal (RTF ~4 e pico de 742 MB) | Qualidade e desempenho |
+| A0-4 | 2 threads em todas as vozes | 4 threads não ajudaram, e no Kokoro int8 pioraram (núcleos econômicos e aquecimento) |
+| A0-5 | O PO quer vozes melhores no futuro: o app ganha um catálogo de vozes preparado para receber novas vozes | Pedido do PO em 25/11/2026 |
+
+## Técnica — A4b · Voz gerada no celular (25/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A4b-1 | A voz Piper faber vai **dentro do APK** (assets), fora do Git: `android/app/scripts/preparar-voz.ps1` baixa e confere o SHA-256; o build falha com instrução se a voz ou o AAR faltarem | Decisão do PO: funciona offline desde a 1ª abertura. O APK fica com ~121 MB |
+| A4b-2 | Na 1ª leitura, a voz é copiada do APK para o armazenamento interno (pasta temporária e troca no fim; marca de versão; checagem de espaço com 20% de folga) | O motor precisa de arquivos de verdade. Uma cópia pela metade nunca é usada, e uma voz nova numa atualização é copiada de novo |
+| A4b-3 | Catálogo de vozes: Faber (instalada) e Santa (premium · em breve, com amostra, mas não pode ser escolhida); Cadu removida. Voz não instalada em livro ou padrão vira Faber | D2 aprovada pelo PO; catálogo preparado para vozes novas |
+| A4b-4 | Banco v3: coluna `positionSentence`; vozes diferentes de Faber viram Faber; livros importados (com `sourceHash`) aguardando narração ficam prontos | Ninguém perde a biblioteca na atualização |
+| A4b-5 | Livro importado nasce pronto para ouvir (`READY`), com a voz e a velocidade padrão | D1 aprovada pelo PO. A voz gera na hora |
+| A4b-6 | A posição é salva a cada trecho, **antes** de tocá-lo (capítulo, trecho e segundos estimados, proporcionais ao trecho no capítulo); "Ouvir" retoma no trecho salvo, e ◀ ▶ começam o capítulo do início | D3 aprovada pelo PO. Ao voltar, o trecho interrompido é repetido do começo |
+| A4b-7 | Texto dividido em trechos de 40 a 280 caracteres pela pontuação; linhas sem letras ("* * *") ignoradas | A voz começa logo e não lê separadores |
+| A4b-8 | Duas esteiras: geração (uma thread, que o motor exige) e reprodução (AudioTrack em fluxo), com fila de 3 trechos; pausa pelo próprio AudioTrack | O Piper gera ~5x mais rápido que a fala: a fila nunca esvazia |
+| A4b-9 | Toda falha vira mensagem na tela (falta de espaço, áudio ocupado, erro do motor); o app nunca fecha por causa da voz; livro removido durante a leitura para sem erro | H6 |
+| A4b-10 | Mudar a velocidade com o livro tocando recomeça do mesmo trecho na velocidade nova; "Ouvir de novo" zera o progresso e lê desde o início | Comportamento esperado de um player |
+| A4b-11 | Só arm64-v8a no APK | O sherpa-onnx só tem bibliotecas úteis para celulares de 64 bits, e assim o APK fica menor |
+| A4b-12 | Fora do A4b: tocar com a tela apagada ou em segundo plano, notificação, fone e barra de avanço (A5); destaque do texto (A6); voz premium (depois do A8); dicionário de pronúncia (A6/A7) | Escopo combinado |
+| A4b-13 | Riscos registrados para o A8: espeak-ng com licença GPL-3.0 dentro do APK; base de treino da voz Faber (lessac) sob licença de pesquisa; licença do onnxruntime a confirmar | `android/spike-tts/LICENCAS.md`. Não há impedimento para uso pessoal |
+
+### Correções da revisão independente do A4b (25/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A4b-14 | O resultado da importação tem "Ouvir" como ação principal ("Pronto para ouvir com a voz Faber…"); a Narração e os Detalhes não falam mais em "aguardando o A4b" | H5.1 e H5.2 não estavam atendidos |
+| A4b-15 | Ouvir outro livro, escolher um capítulo nos Detalhes ou "Recomeçar" param a leitura em andamento antes de gravar | A voz continuava falando escondida, ou gravava a posição antiga por cima da escolhida |
+| A4b-16 | Parar, ◀ ▶ e trocar de livro cancelam a leitura antiga **antes** de destravar o alto-falante, e a leitura confere se foi cancelada depois de cada trecho | Corrida que salvava um trecho que ninguém ouviu |
+| A4b-17 | Livro ouvido antes do A4b (posição só em segundos) retoma no trecho estimado pelos segundos | O Mistborn da prévia voltaria ao começo do capítulo |
+| A4b-18 | Sem texto em nenhum capítulo a partir do atual: mensagem, sem marcar como concluído; fim do livro espera o alto-falante tocar o que resta (até 3 s) | O livro era marcado como concluído por engano, e a última palavra podia ser cortada |
+| A4b-19 | Foco de áudio negado mostra "Outro app está usando o áudio"; perda de foco "abaixável" também pausa | Voz falada não fica boa por baixo de outro som |
+| A4b-20 | Salvar a Narração com o livro pausado não volta a tocar sozinho (a velocidade nova vale no próximo "Ouvir"); tocando, continua do mesmo trecho já na velocidade nova | Respeitar a pausa do usuário |
+| A4b-21 | O TalkBack anuncia preparo, erro e fim do livro (não cada trecho); a checagem de texto do livro é feita uma vez por livro, e não a cada redesenho | Acessibilidade (H6.1) e desempenho |

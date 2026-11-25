@@ -132,7 +132,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Início").performClick(); waitFor("Olá, Bruno!")
         // a Início guardou a rolagem lá embaixo (Descubra): volta até o "Continuar"
         compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá, Bruno!"))).performScrollToNode(hasText("Continuar"))
-        compose.onNodeWithText("Continuar").performClick(); waitFor("sem texto para ler", substring = true); shot("19-player-provisorio")
+        compose.onNodeWithText("Continuar").performClick(); waitFor("não tem texto para ler", substring = true); shot("19-player-provisorio")
     }
 
     @Test fun captura_importar() {

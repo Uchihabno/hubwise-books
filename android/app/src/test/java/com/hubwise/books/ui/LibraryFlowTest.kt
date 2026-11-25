@@ -166,14 +166,14 @@ class LibraryFlowTest {
         waitFor("Capítulos")
         compose.onNodeWithText("Continuar").assertExists()
         compose.onNodeWithText("Recomeçar").assertExists()
-        compose.onNodeWithText("Voz Santa · 1.25x").assertExists()
+        compose.onNodeWithText("Voz Faber · 1.25x").assertExists()
         compose.onNodeWithContentDescription("Voltar").click()
         waitFor("4 livros · Mais recentes")
     }
 
     @Test fun continuar_carrega_o_livro_no_player() {
         compose.onNodeWithText("Continuar").click()
-        waitFor("sem texto para ler", substring = true)
+        waitFor("não tem texto para ler", substring = true)
         compose.onNodeWithText("Dom Casmurro").assertExists()
         eventually { runBlocking { prefs.prefs.first().playerBookId } == "dom-casmurro" }
     }
@@ -186,7 +186,7 @@ class LibraryFlowTest {
         compose.onNodeWithContentDescription("VI · Tio Cosme", substring = true).click()
         waitFor("Ouvir a partir deste capítulo?")
         compose.onNodeWithText("Ouvir daqui").click()
-        waitFor("sem texto para ler", substring = true)
+        waitFor("não tem texto para ler", substring = true)
         waitFor("Capítulo 6 de 10", substring = true)
     }
 
@@ -233,19 +233,22 @@ class LibraryFlowTest {
 
     @Test fun reabrir_mostra_a_escolha_salva_e_sem_mudar_o_padrao() {
         openNarrationOfMemorias()
-        compose.onNode(hasText("Cadu") and hasClickAction()).click()
+        // A4b: a Santa aparece como premium, mas não pode ser escolhida
+        compose.onNodeWithText("Premium · em breve").assertExists()
+        compose.onNode(hasText("Santa") and hasClickAction()).assertIsNotEnabled()
+        compose.onNode(hasText("Faber") and hasClickAction()).click()
         compose.onNodeWithContentDescription("Aumentar velocidade").click()
         compose.onNodeWithText("Salvar escolha").click() // "Usar nos próximos livros" desligado
-        waitFor("Voz Cadu e 1.25x salvas", substring = true)
+        waitFor("Voz Faber e 1.25x salvas", substring = true)
         compose.onNodeWithContentDescription("Memórias Póstumas de Brás Cubas, Machado de Assis", substring = true).click()
         waitFor("Capítulos")
-        waitFor("Voz escolhida: Cadu · 1.25x (aguardando geração)") // os Detalhes mostram a escolha
+        waitFor("Voz escolhida: Faber · 1.25x (aguardando geração)") // os Detalhes mostram a escolha
         compose.onNodeWithText("Configurar narração").performClick()
         waitFor("Salvar escolha")
-        compose.onNode(hasText("Cadu") and hasClickAction()).assertIsSelected()
+        compose.onNode(hasText("Faber") and hasClickAction()).assertIsSelected()
         compose.onNodeWithContentDescription("Velocidade: 1.25x").assertExists()
         // o padrão não mudou
-        assertEquals(VoiceId.SANTA, runBlocking { prefs.prefs.first().defaultVoice })
+        assertEquals(1f, runBlocking { prefs.prefs.first().defaultSpeed })
     }
 
     @Test fun toque_duplo_em_salvar_volta_so_uma_tela() {
@@ -274,9 +277,10 @@ class LibraryFlowTest {
     }
 
     @Test fun livro_do_descubra_nasce_com_o_padrao() {
-        runBlocking { prefs.setDefaultNarration(VoiceId.CADU, 1.75f) }
+        // a Santa (premium, não instalada) como padrão gravado vira a Faber
+        runBlocking { prefs.setDefaultNarration(VoiceId.SANTA, 1.75f) }
         vm.addFromDiscover(com.hubwise.books.domain.Discover.all.first())
-        eventually { runBlocking { db.bookDao().getBook("quincas-borba") }?.book?.let { it.voice == "CADU" && it.speed == 1.75f } == true }
+        eventually { runBlocking { db.bookDao().getBook("quincas-borba") }?.book?.let { it.voice == "FABER" && it.speed == 1.75f } == true }
     }
 
     @Test fun velocidade_tem_limites() {
@@ -384,7 +388,7 @@ class LibraryFlowTest {
 
     @Test fun remover_livro_do_player_esvazia_o_player() {
         compose.onNodeWithText("Continuar").performClick()
-        waitFor("sem texto para ler", substring = true)
+        waitFor("não tem texto para ler", substring = true)
         compose.onNodeWithText("Ver detalhes").performClick()
         waitFor("Capítulos")
         compose.onNodeWithContentDescription("Mais ações").performClick()

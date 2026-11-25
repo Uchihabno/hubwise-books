@@ -62,7 +62,21 @@ class AppViewModel(
 
     fun canNarrate(book: Book): Boolean = narrator?.hasText(book) == true
 
-    fun playNarration(book: Book, chapterIndex: Int = book.position.chapterIndex) { narrator?.play(book, chapterIndex) }
+    /** continua de onde parou (capítulo e trecho salvos) */
+    fun playNarration(book: Book) { narrator?.play(book) }
+
+    /** começa um capítulo do início (◀ ▶) */
+    fun playChapter(book: Book, chapterIndex: Int) { narrator?.playChapter(book, chapterIndex) }
+
+    /** "Ouvir de novo": zera o progresso e lê desde o começo */
+    fun listenAgain(book: Book) {
+        viewModelScope.launch {
+            val fresh = bookRepo.update(book.id) { it.restarted() } ?: return@launch
+            narrator?.play(fresh)
+        }
+    }
+
+    private fun phaseOf(id: String) = narration.value.takeIf { it.bookId == id }?.phase
 
     fun pauseNarration() { narrator?.pause() }
 
@@ -195,24 +209,36 @@ class AppViewModel(
     fun removeBook(id: String) {
         val b = find(id) ?: return
         viewModelScope.launch {
+            if (narration.value.bookId == id) narrator?.stop()
             bookRepo.remove(id)
             notify("“${b.title}” foi removido")
         }
     }
 
     /**
-     * Salva voz e velocidade escolhidas na tela Narração (A4a). O livro
-     * continua "Aguardando narração": o áudio é gerado no A4b.
+     * Salva voz e velocidade escolhidas na tela Narração. Livro com texto
+     * importado fica pronto para ouvir (A4b: a voz gera na hora). Se o livro
+     * estiver tocando, a leitura continua do mesmo trecho já na velocidade nova.
      */
     fun saveNarration(id: String, voice: VoiceId, speed: Float, asDefault: Boolean) {
         viewModelScope.launch {
             val live = find(id)?.let { canNarrate(it) } == true
-            // prévia do A4b: com o texto importado, o livro já pode ser ouvido (a voz gera na hora)
-            bookRepo.update(id) { it.copy(voice = voice, speed = speed, status = if (live) BookStatus.READY else it.status) } ?: return@launch
-            if (asDefault) prefsRepo.setDefaultNarration(voice, speed)
+            val usable = com.hubwise.books.domain.Voices.usable(voice)
+            val updated = bookRepo.update(id) {
+                it.copy(voice = usable, speed = speed, status = if (live) BookStatus.READY else it.status)
+            } ?: return@launch
+            if (asDefault) prefsRepo.setDefaultNarration(usable, speed)
+            when (phaseOf(id)) {
+                // tocando: continua do mesmo trecho, já na velocidade nova
+                com.hubwise.books.narration.NarratorPhase.PLAYING,
+                com.hubwise.books.narration.NarratorPhase.PREPARING -> narrator?.play(updated)
+                // pausado: não volta a tocar sozinho; a velocidade nova vale no próximo "Ouvir"
+                com.hubwise.books.narration.NarratorPhase.PAUSED -> narrator?.stop()
+                else -> Unit
+            }
             notify(
-                if (live) "Pronto! Toque em Ouvir para escutar o livro."
-                else "Voz ${voice.label} e ${formatSpeed(speed)} salvas. A geração do áudio chega no incremento A4b.",
+                if (live) "Voz ${usable.label} em ${formatSpeed(speed)}. Toque em Ouvir para escutar."
+                else "Voz ${usable.label} e ${formatSpeed(speed)} salvas.",
             )
         }
     }
@@ -226,6 +252,8 @@ class AppViewModel(
     }
 
     fun restart(id: String) {
+        // a leitura em andamento gravaria a posição antiga por cima
+        if (narration.value.bookId == id) narrator?.stop()
         viewModelScope.launch {
             bookRepo.update(id) { it.restarted() } ?: return@launch
             notify("Progresso reiniciado")
@@ -239,6 +267,10 @@ class AppViewModel(
     fun listen(id: String, chapterIndex: Int? = null): Boolean {
         val b = find(id) ?: return false
         if (b.status != BookStatus.READY) return false // sem narração: a tela abre a Narração
+        // outro livro, ou outro capítulo deste: a leitura atual para (senão continuaria falando
+        // escondida, ou gravaria a posição antiga por cima da escolhida)
+        val current = narration.value.bookId
+        if (current != null && (current != id || chapterIndex != null)) narrator?.stop()
         val at = now()
         viewModelScope.launch {
             // o player aponta para o livro primeiro, para a aba Player já abrir com ele

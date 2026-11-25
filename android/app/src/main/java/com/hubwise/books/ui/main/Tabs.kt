@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hubwise.books.data.ThemeMode
@@ -88,7 +90,7 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
             ) { AppButton("Ir para a Biblioteca", onOpenLibrary, small = true) }
             return@TabPage
         }
-        // Provisório até o A5: mostra o livro carregado, sem áudio ainda.
+        // A4b: a voz lê o livro aqui. A tela completa de player (barra, notificação, segundo plano) é o A5.
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(8.dp))
             BookCover(b.title, b.author, b.cover, width = 176.dp)
@@ -114,45 +116,63 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
     }
 }
 
-/** Prévia do A4b: a voz Piper faber lê o livro na hora, frase a frase. */
+/** A4b: a voz Piper faber lê o livro na hora, trecho a trecho, a partir de onde parou. */
 @Composable
 private fun LiveControls(vm: AppViewModel, b: com.hubwise.books.domain.Book) {
     val c = HubWiseTheme.colors
     val st by vm.narration.collectAsStateWithLifecycle()
     val mine = st.bookId == b.id
     val phase = if (mine) st.phase else NarratorPhase.IDLE
-    if (!vm.canNarrate(b)) {
-        Note("Este é um livro de exemplo, sem texto para ler. Importe um PDF, EPUB ou TXT para ouvir com a voz do app.")
+    // olha o disco uma vez por livro, não a cada trecho lido
+    val hasText = remember(b.id) { vm.canNarrate(b) }
+    if (!hasText) {
+        Note("Este livro não tem texto para ler. Importe um PDF, EPUB ou TXT para ouvir com a voz do app.")
         return
     }
     val chapter = if (mine && phase != NarratorPhase.IDLE) st.chapterIndex else b.position.chapterIndex
     val status = when (phase) {
-        NarratorPhase.PREPARING -> "Preparando a voz…"
+        NarratorPhase.PREPARING -> st.message ?: "Preparando a voz…"
         NarratorPhase.PLAYING -> "Lendo · trecho ${st.sentence} de ${st.sentences}"
-        NarratorPhase.PAUSED -> "Pausado · trecho ${st.sentence} de ${st.sentences}"
+        NarratorPhase.PAUSED -> st.message ?: "Pausado · trecho ${st.sentence} de ${st.sentences}"
         NarratorPhase.ERROR -> st.message ?: "Não foi possível ler o livro."
-        NarratorPhase.IDLE -> st.message.takeIf { mine } ?: "Pronto para ouvir"
+        NarratorPhase.IDLE -> st.message.takeIf { mine } ?: when {
+            b.completed -> "Livro concluído"
+            b.position.sentence > 0 || b.position.sec > 0 -> "Continua de onde você parou"
+            else -> "Pronto para ouvir"
+        }
     }
-    Text(status, style = MaterialTheme.typography.bodyMedium, color = if (phase == NarratorPhase.ERROR) c.error else c.text2, textAlign = TextAlign.Center)
+    val announce = phase == NarratorPhase.PREPARING || phase == NarratorPhase.ERROR || (phase == NarratorPhase.IDLE && mine && st.message != null)
+    Text(
+        status,
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (phase == NarratorPhase.ERROR) c.error else c.text2,
+        textAlign = TextAlign.Center,
+        // o TalkBack anuncia preparo, erro e fim do livro; não cada trecho lido
+        modifier = if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+    )
     Spacer(Modifier.height(14.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconAction(AppIcons.ArrowLeft, "Capítulo anterior", { vm.playNarration(b, chapter - 1) }, enabled = chapter > 0 && phase != NarratorPhase.PREPARING)
+        IconAction(AppIcons.ArrowLeft, "Capítulo anterior", { vm.playChapter(b, chapter - 1) }, enabled = chapter > 0 && phase != NarratorPhase.PREPARING)
         Spacer(Modifier.width(12.dp))
         when (phase) {
             NarratorPhase.PLAYING -> AppButton("Pausar", { vm.pauseNarration() })
             NarratorPhase.PAUSED -> AppButton("Continuar", { vm.resumeNarration() }, icon = AppIcons.Play)
             NarratorPhase.PREPARING -> AppButton("Preparando…", {}, enabled = false)
-            else -> AppButton("Ouvir", { vm.playNarration(b, chapter) }, icon = AppIcons.Play)
+            else -> if (b.completed) {
+                AppButton("Ouvir de novo", { vm.listenAgain(b) }, icon = AppIcons.Restart)
+            } else {
+                AppButton("Ouvir", { vm.playNarration(b) }, icon = AppIcons.Play)
+            }
         }
         Spacer(Modifier.width(12.dp))
-        IconAction(AppIcons.ArrowRight, "Próximo capítulo", { vm.playNarration(b, chapter + 1) }, enabled = chapter < b.chapters.size - 1 && phase != NarratorPhase.PREPARING)
+        IconAction(AppIcons.ArrowRight, "Próximo capítulo", { vm.playChapter(b, chapter + 1) }, enabled = chapter < b.chapters.size - 1 && phase != NarratorPhase.PREPARING)
     }
     if (phase == NarratorPhase.PLAYING || phase == NarratorPhase.PAUSED) {
         Spacer(Modifier.height(8.dp))
         AppButton("Parar", { vm.stopNarration() }, kind = ButtonKind.SECONDARY, small = true)
     }
     Spacer(Modifier.height(16.dp))
-    Note("Prévia do A4b: a leitura usa a voz Piper faber, gerada no celular, sem internet. Mantenha o app aberto: tocar com a tela apagada chega no A5.")
+    Note("Voz Faber, gerada no seu celular, sem internet. Mantenha o app aberto: ouvir com a tela apagada chega na próxima versão.")
 }
 
 @Composable
@@ -213,7 +233,7 @@ fun ProfileTab(vm: AppViewModel) {
         Spacer(Modifier.height(4.dp))
         Text("Os próximos livros já chegam com esta voz e velocidade.", style = MaterialTheme.typography.bodyMedium, color = c.text2)
         Spacer(Modifier.height(12.dp))
-        val voice = prefs?.defaultVoice ?: VoiceId.SANTA
+        val voice = prefs?.defaultVoice ?: VoiceId.FABER
         val speed = prefs?.defaultSpeed ?: 1f
         Text("Voz padrão", style = MaterialTheme.typography.labelLarge, color = c.text2, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(8.dp))
@@ -232,7 +252,8 @@ fun ProfileTab(vm: AppViewModel) {
         Spacer(Modifier.height(8.dp))
         Text("HubWise Books $version", style = MaterialTheme.typography.bodyLarge, color = c.text)
         Text(
-            "Vozes: Santa (Kokoro, Apache 2.0), Faber e Cadu (Piper, dados de treino CC0). " +
+            "Voz Faber (Piper, MIT; dados de treino CC0), gerada no celular pelo sherpa-onnx (Apache 2.0), " +
+                "onnxruntime (MIT) e espeak-ng (GPL-3.0). Voz Santa (Kokoro, Apache 2.0). " +
                 "Fonte Montserrat (SIL Open Font License) · Ícones Lucide (ISC) · jsoup (MIT) · PdfBox-Android (Apache 2.0)",
             style = MaterialTheme.typography.bodyMedium,
             color = c.text2,

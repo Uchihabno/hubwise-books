@@ -3,13 +3,16 @@ package com.hubwise.books.domain
 import com.hubwise.books.R
 
 /*
- * Vozes do HubWise Books (data/voices.ts do protótipo). Escolhidas pelo
- * Bruno em 23/11/2026, ouvindo amostras de vozes neurais abertas que rodam
- * NO APARELHO (sem internet e sem custo por caractere):
- *   Santa → motor Kokoro (Apache 2.0) · Faber e Cadu → motor Piper (dados CC0)
- * A prévia toca uma amostra gravada com o próprio motor (res/raw/voz_*.mp3);
- * no A4b, o mesmo modelo gera o livro no celular, então o som é o mesmo.
+ * Catálogo de vozes do HubWise Books (A4b).
+ * Teste das vozes (spike A0, 24/11/2026, POCO X6 Pro):
+ *   Faber  → Piper, gera ~5x mais rápido que a fala: vem DENTRO do app.
+ *   Santa  → Kokoro int8, mais natural, mas mais lenta que a fala: vira a
+ *            "voz premium", que prepara o capítulo antes (depois do A8).
+ *   Cadu   → reprovada na escuta pelo PO; saiu do catálogo.
+ * Voz nova entra aqui, sem mudar o motor de leitura.
  */
+enum class VoiceAvailability { INSTALLED, PREMIUM_SOON }
+
 data class VoiceInfo(
     val id: VoiceId,
     val description: String,
@@ -17,25 +20,36 @@ data class VoiceInfo(
     /** frase da prévia */
     val sample: String,
     val sampleRes: Int,
-)
+    val availability: VoiceAvailability,
+    /** espaço ocupado no celular */
+    val sizeMb: Int,
+) {
+    val installed get() = availability == VoiceAvailability.INSTALLED
+}
 
 object Voices {
     val all = listOf(
         VoiceInfo(
-            VoiceId.SANTA, "Narrador expressivo, para romances e contos.", "Kokoro",
-            "Olá! Eu sou o Santa, uma das vozes do HubWise Books. Era uma vez um livro que ganhou voz.", R.raw.voz_santa,
-        ),
-        VoiceInfo(
-            VoiceId.FABER, "Leitura clara e firme, boa para não ficção.", "Piper",
+            VoiceId.FABER, "Leitura clara e firme, gerada no seu celular, sem internet.", "Piper",
             "Olá! Eu sou o Faber. Comigo, seus livros ganham uma leitura clara e firme, no seu ritmo.", R.raw.voz_faber,
+            VoiceAvailability.INSTALLED, 77,
         ),
         VoiceInfo(
-            VoiceId.CADU, "Tom próximo e tranquilo, para o dia a dia.", "Piper",
-            "Olá! Eu sou o Cadu. Escolha um livro e deixe que eu conto a história pra você.", R.raw.voz_cadu,
+            VoiceId.SANTA, "Narrador expressivo e mais natural, para romances e contos.", "Kokoro",
+            "Olá! Eu sou o Santa, uma das vozes do HubWise Books. Era uma vez um livro que ganhou voz.", R.raw.voz_santa,
+            VoiceAvailability.PREMIUM_SOON, 181,
         ),
     )
 
+    /** voz usada quando nada foi escolhido (ou quando a escolhida não está instalada) */
+    val DEFAULT = VoiceId.FABER
+
     fun of(id: VoiceId) = all.first { it.id == id }
+
+    fun isInstalled(id: VoiceId) = of(id).installed
+
+    /** troca uma voz que não está no celular pela padrão */
+    fun usable(id: VoiceId?): VoiceId = id?.takeIf { isInstalled(it) } ?: DEFAULT
 }
 
 /** Velocidades da narração (types/index.ts: SPEEDS). */

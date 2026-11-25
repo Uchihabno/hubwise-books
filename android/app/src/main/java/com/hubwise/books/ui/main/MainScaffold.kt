@@ -143,7 +143,7 @@ fun MainScaffold(vm: AppViewModel) {
                 }
                 detailsRoute(Tab.HOME, nav, vm, toPlayer)
                 narrationRoute(Tab.HOME, nav, vm)
-                importRoutes(Tab.HOME, nav, vm)
+                importRoutes(Tab.HOME, nav, vm, toPlayer)
             }
             navigation(startDestination = Tab.LIBRARY.start, route = Tab.LIBRARY.route) {
                 composable(Tab.LIBRARY.start) {
@@ -157,7 +157,7 @@ fun MainScaffold(vm: AppViewModel) {
                 }
                 detailsRoute(Tab.LIBRARY, nav, vm, toPlayer)
                 narrationRoute(Tab.LIBRARY, nav, vm)
-                importRoutes(Tab.LIBRARY, nav, vm)
+                importRoutes(Tab.LIBRARY, nav, vm, toPlayer)
             }
             navigation(startDestination = Tab.PLAYER.start, route = Tab.PLAYER.route) {
                 composable(Tab.PLAYER.start) {
@@ -178,7 +178,7 @@ fun MainScaffold(vm: AppViewModel) {
  * SUBSTITUI a de Importar na pilha: voltar leva para onde o usuário
  * começou, não para uma etapa já concluída (T47).
  */
-private fun NavGraphBuilder.importRoutes(tab: Tab, nav: NavHostController, vm: AppViewModel) {
+private fun NavGraphBuilder.importRoutes(tab: Tab, nav: NavHostController, vm: AppViewModel, toPlayer: () -> Unit) {
     composable(tab.import) {
         ImportScreen(
             vm,
@@ -205,6 +205,10 @@ private fun NavGraphBuilder.importRoutes(tab: Tab, nav: NavHostController, vm: A
             onChooseAnother = { nav.navigate(tab.import) { popUpTo(route) { inclusive = true } } },
             onOpenDetails = { bookId -> nav.navigate(tab.details(bookId)) { popUpTo(route) { inclusive = true } } },
             onNarration = { bookId -> nav.navigate(tab.narration(bookId)) { popUpTo(route) { inclusive = true } } },
+            onListened = {
+                nav.popBackStack(route, inclusive = true)
+                toPlayer()
+            },
         )
     }
 }

@@ -45,11 +45,12 @@ Exceção conhecida: o espeak-ng é GPL-3.0 (risco R1).
 | A1 | Fundação Android | App instalável com a cara do HubWise Books |
 | A2 | Biblioteca e Detalhes | Explorar a biblioteca com dados reais do banco |
 | A3 | Importação real | Arquivo do celular vira livro com capítulos |
-| A4 | Motor de voz | Narração gerada de verdade no aparelho (depende do A0) |
+| A4 | Motor de voz | A4a: escolha da narração ✅ · A4b: voz Piper faber gerada no celular, embutida no app (decisão A0) |
 | A5 | Player real | Ouvir como num app de audiobook de verdade |
 | A6 | Texto sincronizado real | Ler junto com o texto original |
 | A7 | Perfil e acabamento | Pronto para uso diário |
 | A8 | Preparação para publicar | Licenças, privacidade, loja e teste fechado |
+| V1 | Voz premium Santa | Kokoro int8 baixado à parte; prepara o capítulo em segundo plano antes de tocar (decisão A0-2) |
 
 Só o A4 depende de outra frente: ele espera o resultado do A0. O A1 começa em paralelo.
 

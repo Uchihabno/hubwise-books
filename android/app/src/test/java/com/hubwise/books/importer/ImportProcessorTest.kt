@@ -65,7 +65,7 @@ class ImportProcessorTest {
         assertEquals(listOf(0, 1, 2, 3), steps)
         val id = (out as ImportOutcome.Imported).bookId
         val book = repo.books.first().first { it.id == id }
-        assertEquals(BookStatus.NEEDS_NARRATION, book.status)
+        assertEquals(BookStatus.READY, book.status) // A4b: nasce pronto para ouvir
         assertEquals(3, book.chapters.size)
         assertEquals(7L, book.importedAt)
         assertTrue(texts.chapterText(id, 1)!!.contains("não havia livros"))

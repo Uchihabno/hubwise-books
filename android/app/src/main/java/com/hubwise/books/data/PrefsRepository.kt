@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import com.hubwise.books.domain.SPEEDS
 import com.hubwise.books.domain.stepSpeed
 import com.hubwise.books.domain.VoiceId
+import com.hubwise.books.domain.Voices
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.hubwise.books.domain.LibraryFilter
@@ -31,7 +32,7 @@ data class AppPrefs(
     /** livro carregado no player (null = nenhum) */
     val playerBookId: String? = null,
     /** voz e velocidade com que a tela Narração abre para um livro novo */
-    val defaultVoice: VoiceId = VoiceId.SANTA,
+    val defaultVoice: VoiceId = Voices.DEFAULT,
     val defaultSpeed: Float = 1f,
 )
 
@@ -68,7 +69,7 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
             librarySort = LibrarySort.entries.firstOrNull { it.name == p[Keys.librarySort] } ?: LibrarySort.RECENT,
             libraryFilter = LibraryFilter.fromKey(p[Keys.libraryFilter]),
             playerBookId = p[Keys.playerBookId],
-            defaultVoice = VoiceId.entries.firstOrNull { it.name == p[Keys.defaultVoice] } ?: VoiceId.SANTA,
+            defaultVoice = Voices.usable(VoiceId.entries.firstOrNull { it.name == p[Keys.defaultVoice] }),
             // velocidade fora da lista (dado estranho) volta para 1.0x
             defaultSpeed = p[Keys.defaultSpeed]?.takeIf { it in SPEEDS } ?: 1f,
         )
