@@ -1,6 +1,9 @@
 package com.hubwise.books.ui.main
 
 import com.hubwise.books.ui.components.EmptyState
+import com.hubwise.books.ui.components.IconAction
+import com.hubwise.books.narration.NarratorPhase
+import androidx.compose.foundation.layout.width
 import com.hubwise.books.ui.components.AppButton
 import com.hubwise.books.ui.components.ButtonKind
 import com.hubwise.books.ui.components.ProgressLine
@@ -104,17 +107,64 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
             Spacer(Modifier.height(6.dp))
             Text("${b.statusLabel} · faltam ${formatDuration(b.remainingAtSpeedSec)}", style = MaterialTheme.typography.labelSmall, color = c.text2)
             Spacer(Modifier.height(20.dp))
-            Text(
-                "Livro pronto no player. O áudio, os controles e a reprodução em segundo plano chegam no incremento A5.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.text2,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
-            )
+            LiveControls(vm, b)
             Spacer(Modifier.height(16.dp))
             AppButton("Ver detalhes", { onOpenDetails(b.id) }, kind = ButtonKind.SECONDARY, small = true)
         }
     }
+}
+
+/** Prévia do A4b: a voz Piper faber lê o livro na hora, frase a frase. */
+@Composable
+private fun LiveControls(vm: AppViewModel, b: com.hubwise.books.domain.Book) {
+    val c = HubWiseTheme.colors
+    val st by vm.narration.collectAsStateWithLifecycle()
+    val mine = st.bookId == b.id
+    val phase = if (mine) st.phase else NarratorPhase.IDLE
+    if (!vm.canNarrate(b)) {
+        Note("Este é um livro de exemplo, sem texto para ler. Importe um PDF, EPUB ou TXT para ouvir com a voz do app.")
+        return
+    }
+    val chapter = if (mine && phase != NarratorPhase.IDLE) st.chapterIndex else b.position.chapterIndex
+    val status = when (phase) {
+        NarratorPhase.PREPARING -> "Preparando a voz…"
+        NarratorPhase.PLAYING -> "Lendo · trecho ${st.sentence} de ${st.sentences}"
+        NarratorPhase.PAUSED -> "Pausado · trecho ${st.sentence} de ${st.sentences}"
+        NarratorPhase.ERROR -> st.message ?: "Não foi possível ler o livro."
+        NarratorPhase.IDLE -> st.message.takeIf { mine } ?: "Pronto para ouvir"
+    }
+    Text(status, style = MaterialTheme.typography.bodyMedium, color = if (phase == NarratorPhase.ERROR) c.error else c.text2, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(14.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconAction(AppIcons.ArrowLeft, "Capítulo anterior", { vm.playNarration(b, chapter - 1) }, enabled = chapter > 0 && phase != NarratorPhase.PREPARING)
+        Spacer(Modifier.width(12.dp))
+        when (phase) {
+            NarratorPhase.PLAYING -> AppButton("Pausar", { vm.pauseNarration() })
+            NarratorPhase.PAUSED -> AppButton("Continuar", { vm.resumeNarration() }, icon = AppIcons.Play)
+            NarratorPhase.PREPARING -> AppButton("Preparando…", {}, enabled = false)
+            else -> AppButton("Ouvir", { vm.playNarration(b, chapter) }, icon = AppIcons.Play)
+        }
+        Spacer(Modifier.width(12.dp))
+        IconAction(AppIcons.ArrowRight, "Próximo capítulo", { vm.playNarration(b, chapter + 1) }, enabled = chapter < b.chapters.size - 1 && phase != NarratorPhase.PREPARING)
+    }
+    if (phase == NarratorPhase.PLAYING || phase == NarratorPhase.PAUSED) {
+        Spacer(Modifier.height(8.dp))
+        AppButton("Parar", { vm.stopNarration() }, kind = ButtonKind.SECONDARY, small = true)
+    }
+    Spacer(Modifier.height(16.dp))
+    Note("Prévia do A4b: a leitura usa a voz Piper faber, gerada no celular, sem internet. Mantenha o app aberto: tocar com a tela apagada chega no A5.")
+}
+
+@Composable
+private fun Note(text: String) {
+    val c = HubWiseTheme.colors
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = c.text2,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+    )
 }
 
 @Composable

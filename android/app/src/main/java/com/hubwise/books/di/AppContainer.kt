@@ -9,6 +9,7 @@ import androidx.work.WorkManager
 import com.hubwise.books.importer.ImportProcessor
 import com.hubwise.books.importer.ImportStarter
 import com.hubwise.books.importer.TextStore
+import com.hubwise.books.narration.Narrator
 
 /*
  * Injeção de dependências manual (decisão E2).
@@ -37,4 +38,7 @@ class AppContainer(context: Context) {
     val importProcessor: ImportProcessor by lazy { ImportProcessor(bookRepository, textStore) }
 
     val importStarter: ImportStarter by lazy { ImportStarter(appContext, workManager) }
+
+    // ---- prévia do A4b · narração ao vivo (Piper faber) ----
+    val narrator: Narrator by lazy { Narrator(appContext, textStore, bookRepository) }
 }
