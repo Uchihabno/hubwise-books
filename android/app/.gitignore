@@ -6,3 +6,6 @@ build/
 *.iml
 local.properties
 captures/
+
+# Biblioteca do sherpa-onnx (AAR de 50 MB): baixada, nunca versionada
+libs/

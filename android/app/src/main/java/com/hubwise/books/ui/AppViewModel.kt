@@ -53,7 +53,22 @@ class AppViewModel(
     private val now: () -> Long = System::currentTimeMillis,
     /** importação de arquivos (A3); null nos testes que não importam */
     private val importer: ImportStarter? = null,
+    /** narração ao vivo (prévia do A4b); null nos testes, que não têm o motor de voz */
+    private val narrator: com.hubwise.books.narration.Narrator? = null,
 ) : ViewModel() {
+
+    val narration: StateFlow<com.hubwise.books.narration.NarratorState> =
+        narrator?.state ?: MutableStateFlow(com.hubwise.books.narration.NarratorState())
+
+    fun canNarrate(book: Book): Boolean = narrator?.hasText(book) == true
+
+    fun playNarration(book: Book, chapterIndex: Int = book.position.chapterIndex) { narrator?.play(book, chapterIndex) }
+
+    fun pauseNarration() { narrator?.pause() }
+
+    fun resumeNarration() { narrator?.resume() }
+
+    fun stopNarration() { narrator?.stop() }
 
     /** null enquanto as preferências ainda estão sendo lidas (a splash do sistema espera) */
     val prefs: StateFlow<AppPrefs?> = prefsRepo.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -191,9 +206,14 @@ class AppViewModel(
      */
     fun saveNarration(id: String, voice: VoiceId, speed: Float, asDefault: Boolean) {
         viewModelScope.launch {
-            bookRepo.update(id) { it.copy(voice = voice, speed = speed) } ?: return@launch
+            val live = find(id)?.let { canNarrate(it) } == true
+            // prévia do A4b: com o texto importado, o livro já pode ser ouvido (a voz gera na hora)
+            bookRepo.update(id) { it.copy(voice = voice, speed = speed, status = if (live) BookStatus.READY else it.status) } ?: return@launch
             if (asDefault) prefsRepo.setDefaultNarration(voice, speed)
-            notify("Voz ${voice.label} e ${formatSpeed(speed)} salvas. A geração do áudio chega no incremento A4b.")
+            notify(
+                if (live) "Pronto! Toque em Ouvir para escutar o livro."
+                else "Voz ${voice.label} e ${formatSpeed(speed)} salvas. A geração do áudio chega no incremento A4b.",
+            )
         }
     }
 
@@ -233,7 +253,8 @@ class AppViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as HubWiseApp).container
-                AppViewModel(container.prefsRepository, container.bookRepository, importer = container.importStarter)
+                AppViewModel(container.prefsRepository, container.bookRepository, importer = container.importStarter,
+                    narrator = container.narrator)
             }
         }
     }

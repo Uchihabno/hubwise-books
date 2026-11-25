@@ -173,7 +173,7 @@ class LibraryFlowTest {
 
     @Test fun continuar_carrega_o_livro_no_player() {
         compose.onNodeWithText("Continuar").click()
-        waitFor("Livro pronto no player", substring = true)
+        waitFor("sem texto para ler", substring = true)
         compose.onNodeWithText("Dom Casmurro").assertExists()
         eventually { runBlocking { prefs.prefs.first().playerBookId } == "dom-casmurro" }
     }
@@ -186,7 +186,7 @@ class LibraryFlowTest {
         compose.onNodeWithContentDescription("VI · Tio Cosme", substring = true).click()
         waitFor("Ouvir a partir deste capítulo?")
         compose.onNodeWithText("Ouvir daqui").click()
-        waitFor("Livro pronto no player", substring = true)
+        waitFor("sem texto para ler", substring = true)
         waitFor("Capítulo 6 de 10", substring = true)
     }
 
@@ -384,7 +384,7 @@ class LibraryFlowTest {
 
     @Test fun remover_livro_do_player_esvazia_o_player() {
         compose.onNodeWithText("Continuar").performClick()
-        waitFor("Livro pronto no player", substring = true)
+        waitFor("sem texto para ler", substring = true)
         compose.onNodeWithText("Ver detalhes").performClick()
         waitFor("Capítulos")
         compose.onNodeWithContentDescription("Mais ações").performClick()

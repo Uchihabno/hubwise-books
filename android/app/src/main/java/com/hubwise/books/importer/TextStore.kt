@@ -17,6 +17,8 @@ class TextStore(private val root: File) {
         chapters.forEachIndexed { i, c -> File(d, "$i.txt").writeText(c.text, Charsets.UTF_8) }
     }
 
+    fun hasChapter(bookId: String, index: Int): Boolean = File(dir(bookId), "$index.txt").isFile
+
     fun chapterText(bookId: String, index: Int): String? = File(dir(bookId), "$index.txt").takeIf { it.exists() }?.readText(Charsets.UTF_8)
 
     fun delete(bookId: String) {
