@@ -86,4 +86,13 @@ class PlayerRulesTest {
         timer.set(SleepMode.OFF)
         assertEquals(SleepState(), timer.state.value)
     }
+
+    @Test fun barra_anda_dentro_do_trecho_e_congela_na_pausa() {
+        val tocando = NarratorState("b", 0, NarratorPhase.PLAYING, sentence = 3, sentences = 10, sentenceSec = 4.0, sentenceAt = 10_000L)
+        assertEquals(0f, tocando.sentenceProgress(10_000L), 0.001f)
+        assertEquals(0.5f, tocando.sentenceProgress(12_000L), 0.001f)
+        assertEquals(1f, tocando.sentenceProgress(30_000L), 0.001f) // nunca passa do trecho
+        val pausado = tocando.copy(phase = NarratorPhase.PAUSED, heardSec = 1.0)
+        assertEquals(0.25f, pausado.sentenceProgress(99_000L), 0.001f) // pausado não anda
+    }
 }

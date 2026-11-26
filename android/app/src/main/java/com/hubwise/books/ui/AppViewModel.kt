@@ -91,6 +91,9 @@ class AppViewModel(
     val narration: StateFlow<com.hubwise.books.narration.NarratorState> =
         narrator?.state ?: MutableStateFlow(com.hubwise.books.narration.NarratorState())
 
+    /** posição real do áudio (A5: barra do Player) */
+    fun heard(): com.hubwise.books.narration.Narrator.Heard? = narrator?.heard()
+
     fun canNarrate(book: Book): Boolean = narrator?.hasText(book) == true
 
     /** continua de onde parou (capítulo e trecho salvos) */
