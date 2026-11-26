@@ -124,8 +124,8 @@ class PlayerFlowTest {
         Thread.sleep(300); compose.waitForIdle()
     }
 
-    private fun waitForDesc(desc: String) {
-        eventually { compose.onAllNodes(hasContentDescription(desc)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitForDesc(desc: String, substring: Boolean = false) {
+        eventually { compose.onAllNodes(hasContentDescription(desc, substring = substring)).fetchSemanticsNodes().isNotEmpty() }
         Thread.sleep(300); compose.waitForIdle()
     }
 
@@ -152,9 +152,11 @@ class PlayerFlowTest {
         compose.onNodeWithContentDescription("Timer de desligamento").performClick()
         waitFor("A leitura pausa sozinha.")
         compose.onNodeWithText("30 minutos").click()
-        waitForDesc("Timer de desligamento: 30 min")
+        // o relógio já está correndo: 30:00, 29:59…
+        waitForDesc("Timer de desligamento: ", substring = true)
         assertEquals(SleepMode.MINUTES, vm.sleep.value.mode)
-        compose.onNodeWithContentDescription("Timer de desligamento: 30 min").performClick()
+        assertEquals(30, vm.sleep.value.chosenMin)
+        compose.onNode(hasContentDescription("Timer de desligamento: ", substring = true)).performClick()
         waitFor("Pausa em", substring = true)
         compose.onNodeWithText("Fim do capítulo").click()
         waitForDesc("Timer de desligamento: Fim do cap.")
@@ -205,7 +207,7 @@ class PlayerFlowTest {
         waitFor("A leitura pausa sozinha.")
         shot("31-player-timer")
         compose.onNodeWithText("30 minutos").click()
-        waitForDesc("Timer de desligamento: 30 min")
+        waitForDesc("Timer de desligamento: ", substring = true)
         compose.onNodeWithContentDescription("Capítulos").performClick()
         waitFor("10 no total")
         shot("32-player-capitulos")

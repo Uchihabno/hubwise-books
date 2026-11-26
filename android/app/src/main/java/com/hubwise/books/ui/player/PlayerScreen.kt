@@ -318,8 +318,9 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
     }
 }
 
+/** H5.3: o Player mostra o tempo que falta até pausar ("12:34") */
 fun sleepLabel(s: SleepState): String? = when (s.mode) {
-    SleepMode.MINUTES -> "${(s.remainingSec + 59) / 60} min"
+    SleepMode.MINUTES -> formatClock(s.remainingSec)
     SleepMode.CHAPTER -> "Fim do cap."
     SleepMode.OFF -> null
 }

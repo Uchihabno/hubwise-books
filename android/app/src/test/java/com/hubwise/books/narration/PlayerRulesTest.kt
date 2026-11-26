@@ -46,8 +46,8 @@ class PlayerRulesTest {
         assertEquals("1:15", formatClock(75))
         assertEquals("1:02:05", formatClock(3725))
         assertEquals("0:00", formatClock(-3))
-        assertEquals("15 min", sleepLabel(SleepState(SleepMode.MINUTES, 15, 15 * 60)))
-        assertEquals("1 min", sleepLabel(SleepState(SleepMode.MINUTES, 15, 1)))
+        assertEquals("15:00", sleepLabel(SleepState(SleepMode.MINUTES, 15, 15 * 60)))
+        assertEquals("0:01", sleepLabel(SleepState(SleepMode.MINUTES, 15, 1)))
         assertEquals("Fim do cap.", sleepLabel(SleepState(SleepMode.CHAPTER)))
         assertEquals(null, sleepLabel(SleepState()))
     }

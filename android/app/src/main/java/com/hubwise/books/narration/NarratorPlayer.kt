@@ -14,7 +14,11 @@ import com.hubwise.books.domain.Book
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
 /*
@@ -30,7 +34,7 @@ import kotlinx.coroutines.launch
 class NarratorPlayer(
     private val narrator: Narrator,
     private val book: StateFlow<Book?>,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
 
     init {
@@ -51,6 +55,9 @@ class NarratorPlayer(
         val chapter = (if (mine && phase != NarratorPhase.IDLE && phase != NarratorPhase.ERROR) st.chapterIndex else b.position.chapterIndex)
             .coerceIn(0, b.chapters.size - 1)
         val playing = phase == NarratorPhase.PLAYING || phase == NarratorPhase.PREPARING
+        // sem leitura em andamento: IDLE (o Android não mostra notificação de algo que não tocou)
+        val active = playing || phase == NarratorPhase.PAUSED
+        val art = runCatching { CoverArtwork.png(b) }.getOrNull()
         val speed = b.speed.coerceAtLeast(0.1f)
         val chapterMs = (b.chapters[chapter].durationSec * 1000L / speed).toLong()
         val positionMs = when {
@@ -74,6 +81,7 @@ class NarratorPlayer(
                                 .setTrackNumber(i + 1)
                                 .setTotalTrackCount(b.chapters.size)
                                 .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER)
+                                .apply { if (art != null) setArtworkData(art, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }
                                 .build(),
                         )
                         .build(),
@@ -88,27 +96,55 @@ class NarratorPlayer(
             .setPlaylist(playlist)
             .setCurrentMediaItemIndex(chapter)
             .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-            .setPlaybackState(if (phase == NarratorPhase.PREPARING) Player.STATE_BUFFERING else Player.STATE_READY)
+            .setPlaybackState(
+                when {
+                    phase == NarratorPhase.PREPARING -> Player.STATE_BUFFERING
+                    active -> Player.STATE_READY
+                    else -> Player.STATE_IDLE
+                },
+            )
             .setContentPositionMs(
                 if (phase == NarratorPhase.PLAYING) PositionSupplier.getExtrapolating(positionMs, 1f)
                 else PositionSupplier.getConstant(positionMs),
             )
             .setSeekBackIncrementMs(15_000)
             .setSeekForwardIncrementMs(30_000)
-            .setMaxSeekToPreviousPositionMs(3_000)
+            .setMaxSeekToPreviousPositionMs(Long.MAX_VALUE / 2) // ⏮ sempre vai ao capítulo anterior (tratado em handleSeek)
             .build()
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-        val b = book.value ?: return done()
-        val st = narrator.state.value
-        if (playWhenReady) {
-            if (st.bookId == b.id && st.phase == NarratorPhase.PAUSED) narrator.resume() else if (st.bookId != b.id || st.phase != NarratorPhase.PLAYING) narrator.play(b)
-        } else {
-            narrator.pause()
+        val loaded = book.value
+        if (loaded != null) {
+            applyPlayWhenReady(loaded, playWhenReady)
+            return done()
         }
-        return done()
+        // app recém-aberto pela notificação: espera o livro carregar do banco antes de tocar
+        val result = SettableFuture.create<Unit>()
+        scope.launch(Dispatchers.Main) {
+            withTimeoutOrNull(5_000) { book.filterNotNull().first() }?.let { applyPlayWhenReady(it, playWhenReady) }
+            result.set(Unit)
+        }
+        return result
     }
+
+    private fun applyPlayWhenReady(b: Book, playWhenReady: Boolean) {
+        val st = narrator.state.value
+        val mine = st.bookId == b.id
+        if (!playWhenReady) {
+            narrator.pause()
+            return
+        }
+        when {
+            mine && st.phase == NarratorPhase.PAUSED -> narrator.resume()
+            // já tocando ou preparando: um segundo "tocar" (fone, duplo toque) não recomeça
+            mine && (st.phase == NarratorPhase.PLAYING || st.phase == NarratorPhase.PREPARING) -> Unit
+            b.completed -> narrator.playChapter(b, 0)
+            else -> narrator.play(b)
+        }
+    }
+
+    override fun handlePrepare(): ListenableFuture<*> = done()
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
         val b = book.value ?: return done()
@@ -118,6 +154,11 @@ class NarratorPlayer(
         when (seekCommand) {
             Player.COMMAND_SEEK_BACK -> narrator.seekBy(b, -15)
             Player.COMMAND_SEEK_FORWARD -> narrator.seekBy(b, 30)
+            // ⏮ do fone e da notificação: sempre o capítulo anterior, igual ao ◀ do app
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> {
+                val prev = (current - 1).coerceAtLeast(0)
+                if (playing) narrator.playChapter(b, prev) else narrator.seekToFraction(b, prev, 0f)
+            }
             else -> {
                 val index = if (mediaItemIndex == C.INDEX_UNSET) current else mediaItemIndex.coerceIn(0, b.chapters.size - 1)
                 val durMs = (b.chapters[index].durationSec * 1000f / b.speed.coerceAtLeast(0.1f)).coerceAtLeast(1f)
@@ -144,6 +185,7 @@ class NarratorPlayer(
     companion object {
         private val COMMANDS = Player.Commands.Builder().addAll(
             Player.COMMAND_PLAY_PAUSE,
+            Player.COMMAND_PREPARE,
             Player.COMMAND_STOP,
             Player.COMMAND_SEEK_BACK,
             Player.COMMAND_SEEK_FORWARD,

@@ -119,7 +119,10 @@ class Narrator(
     ) {
         val st = _state.value
         val active = st.bookId == book.id && (st.phase == NarratorPhase.PLAYING || st.phase == NarratorPhase.PREPARING)
-        val r = reading?.takeIf { it.book.id == book.id && (chapterOverride == null || it.chapter == chapterOverride) }
+        val reading = st.bookId == book.id && (st.phase == NarratorPhase.PLAYING || st.phase == NarratorPhase.PAUSED || st.phase == NarratorPhase.PREPARING)
+        // o capítulo de agora: o que está sendo lido, ou o salvo no livro
+        val expected = chapterOverride ?: if (reading) st.chapterIndex else book.position.chapterIndex
+        val r = this.reading?.takeIf { it.book.id == book.id && it.chapter == expected }
         if (r != null) {
             val current = if (st.bookId == book.id && st.sentence > 0) st.sentence - 1 else book.position.sentence
             val (ch, t) = plan(r.parts, r.durations, r.chapter, current)
@@ -128,7 +131,7 @@ class Narrator(
         }
         // capítulo ainda não lido nesta sessão: lê o texto para saber quantos trechos tem
         scope.launch {
-            val ch = chapterOverride ?: book.position.chapterIndex
+            val ch = expected
             val text = withContext(Dispatchers.IO) { textStore.chapterText(book.id, ch) } ?: return@launch
             val parts = Sentences.split(text)
             if (parts.isEmpty()) return@launch
@@ -168,14 +171,18 @@ class Narrator(
         val previous = job
         previous?.cancel() // antes de destravar: o trecho seguinte não chega a ser salvo nem tocado
         unblockTrack()
+        // já "preparando" agora: a notificação e o primeiro plano não piscam esperando a corrotina
+        _state.value = NarratorState(book.id, chapterIndex.coerceAtLeast(0), NarratorPhase.PREPARING, message = "Preparando a voz…")
         job = scope.launch {
             previous?.cancelAndJoin()
             runBook(book, chapterIndex.coerceIn(0, (book.chapters.size - 1).coerceAtLeast(0)), sentence.coerceAtLeast(0))
         }
     }
 
+    /** Pausa; durante o preparo, guarda a intenção (o áudio já nasce pausado). */
     fun pause() {
-        if (_state.value.phase != NarratorPhase.PLAYING) return
+        val phase = _state.value.phase
+        if (phase != NarratorPhase.PLAYING && phase != NarratorPhase.PREPARING) return
         runCatching { track?.pause() }
         _state.update { it.copy(phase = NarratorPhase.PAUSED) }
     }
@@ -225,11 +232,15 @@ class Narrator(
         var estimateFromSec = startSentence == 0 && startChapter == book.position.chapterIndex && book.position.sentence == 0 && book.position.sec > 0
         var framesWritten = 0L
         var played = 0
-        _state.value = NarratorState(book.id, chapter, NarratorPhase.PREPARING, message = "Preparando a voz…")
+        _state.update {
+            // pausado durante o preparo (fone tirado, timer, ligação): continua pausado
+            val paused = it.bookId == book.id && it.phase == NarratorPhase.PAUSED
+            NarratorState(book.id, chapter, if (paused) NarratorPhase.PAUSED else NarratorPhase.PREPARING, message = if (paused) null else "Preparando a voz…")
+        }
         val engine = withContext(ttsThread) {
             if (!installer.isReady()) {
                 installer.ensure { p ->
-                    _state.update { it.copy(message = "Preparando a voz (só na primeira vez)… ${(p * 100).toInt()}%") }
+                    _state.update { if (it.phase == NarratorPhase.PREPARING) it.copy(message = "Preparando a voz (só na primeira vez)… ${(p * 100).toInt()}%") else it }
                 }
             }
             engine()
@@ -241,7 +252,8 @@ class Narrator(
         val out = newTrack(engine.sampleRate())
         created(out)
         track = out
-        out.play()
+        // pausado no preparo: o alto-falante só começa no "Continuar"
+        if (_state.value.phase != NarratorPhase.PAUSED) out.play()
 
         while (coroutineContext.isActive && chapter < book.chapters.size) {
             val text = withContext(Dispatchers.IO) { textStore.chapterText(book.id, chapter) }
@@ -319,6 +331,11 @@ class Narrator(
         }
         if (chapter >= book.chapters.size) {
             drain(out, framesWritten)
+            if (pauseAtChapterEnd) {
+                // o timer "fim do capítulo" no último capítulo termina junto com o livro
+                pauseAtChapterEnd = false
+                onChapterEndPause?.invoke()
+            }
             val last = book.chapters.size - 1
             books.update(book.id) {
                 it.copy(completed = true, position = Position(last, book.chapters[last].durationSec, 0))

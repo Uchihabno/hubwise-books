@@ -320,3 +320,29 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | A4b-19 | Foco de áudio negado mostra "Outro app está usando o áudio"; perda de foco "abaixável" também pausa | Voz falada não fica boa por baixo de outro som |
 | A4b-20 | Salvar a Narração com o livro pausado não volta a tocar sozinho (a velocidade nova vale no próximo "Ouvir"); tocando, continua do mesmo trecho já na velocidade nova | Respeitar a pausa do usuário |
 | A4b-21 | O TalkBack anuncia preparo, erro e fim do livro (não cada trecho); a checagem de texto do livro é feita uma vez por livro, e não a cada redesenho | Acessibilidade (H6.1) e desempenho |
+
+## Técnica — A5 · Player real (25/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A5-1 | Media3 1.6.1: o app expõe um `Player` próprio (`NarratorPlayer`, SimpleBasePlayer) que comanda o Narrator; `PlaybackService` (MediaSessionService) publica a sessão | O Android dá notificação, tela de bloqueio, fone, Bluetooth, Android Auto e relógio a qualquer Player; a voz gerada na hora não é um arquivo de áudio comum |
+| A5-2 | Permissões novas: `FOREGROUND_SERVICE` e `FOREGROUND_SERVICE_MEDIA_PLAYBACK`; serviço `mediaPlayback` exportado (exigência da sessão de mídia para fone, Auto e relógio) | Ouvir com a tela apagada (H1). A notificação de mídia dispensa a permissão de notificações |
+| A5-3 | Cada capítulo é um item da lista do Player; ⏮ ⏭ (fone, notificação) sempre trocam de capítulo, igual aos ◀ ▶ do app | H2.1 e consistência entre os controles |
+| A5-4 | −15 s / +30 s e a barra pulam trechos inteiros, pelo tempo real dos trechos já gerados ou estimado pelos caracteres (`SeekPlan`); parado, só mudam a posição salva | Decisões D1 e D2 do PO |
+| A5-5 | Tirar o fone ou desconectar o Bluetooth pausa (também durante o preparo da voz) | Decisão D3 do PO |
+| A5-6 | Sem leitura em andamento, o Player fica "parado" (sem notificação); pausado, a notificação continua; o Media3 1.6 mantém o primeiro plano por 10 min após a pausa | Não mostrar notificação de algo que não tocou; H1.4 |
+| A5-7 | Fechar o app pelos recentes: tocando, continua; pausado, encerra | H1.5 |
+| A5-8 | Capa da notificação desenhada a partir da cor do livro (PNG, guardado por livro) | H1.2 |
+| A5-9 | Timer: 15/30/45/60 min ou fim do capítulo; vive no app (funciona com a tela apagada); o Player mostra o tempo restante ("29:41") | H5 (protótipo) |
+| A5-10 | Mini player acima do menu em todas as abas, menos no Player | H4 (protótipo) |
+| A5-11 | Velocidade pela folha do Player vale na hora, do mesmo trecho | Protótipo: "Vale para este livro" |
+
+### Correções da revisão independente do A5 (25/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A5-12 | Pausar durante o preparo da voz é guardado: o áudio já nasce pausado | Fone tirado, timer, ligação ou pausa da notificação nesse intervalo eram ignorados |
+| A5-13 | −15/+30 usam sempre o capítulo atual (lido ou salvo), nunca um capítulo antigo da memória | Depois do timer "fim do capítulo" ou de ⏭ parado, o pulo voltava ao capítulo anterior |
+| A5-14 | Tocar pela notificação com o app fechado espera o livro carregar; se não virar leitura, o serviço cumpre a regra de primeiro plano e sai dela | Evita o Android fechar o app ("serviço não entrou em primeiro plano a tempo") |
+| A5-15 | Media3 atualizado de 1.5.1 para 1.6.1 | A 1.6 mantém o primeiro plano 10 min após pausar (H1.4); na 1.5.1 o HyperOS podia matar o app logo após a pausa |
+| A5-16 | "Tocar" repetido durante o preparo (duplo toque, fone) não recomeça; "fim do capítulo" no último capítulo se desliga com o fim do livro | Revisão |
