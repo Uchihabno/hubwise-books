@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import com.hubwise.books.domain.SPEEDS
 import com.hubwise.books.domain.stepSpeed
 import com.hubwise.books.domain.VoiceId
@@ -34,6 +35,10 @@ data class AppPrefs(
     /** voz e velocidade com que a tela Narração abre para um livro novo */
     val defaultVoice: VoiceId = Voices.DEFAULT,
     val defaultSpeed: Float = 1f,
+    /** A6: o Player mostra o texto do capítulo (em vez da capa) */
+    val playerShowsText: Boolean = false,
+    /** A6: tamanho da letra do texto: 0 (A−), 1 (A) ou 2 (A+) */
+    val textSize: Int = 1,
 )
 
 /*
@@ -53,6 +58,8 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
         val playerBookId = stringPreferencesKey("player_book_id")
         val defaultVoice = stringPreferencesKey("default_voice")
         val defaultSpeed = floatPreferencesKey("default_speed")
+        val playerShowsText = booleanPreferencesKey("player_shows_text")
+        val textSize = intPreferencesKey("text_size")
     }
 
     // arquivo corrompido não derruba o app: volta aos padrões
@@ -72,6 +79,8 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
             defaultVoice = Voices.usable(VoiceId.entries.firstOrNull { it.name == p[Keys.defaultVoice] }),
             // velocidade fora da lista (dado estranho) volta para 1.0x
             defaultSpeed = p[Keys.defaultSpeed]?.takeIf { it in SPEEDS } ?: 1f,
+            playerShowsText = p[Keys.playerShowsText] ?: false,
+            textSize = (p[Keys.textSize] ?: 1).coerceIn(0, 2),
         )
     }
 
@@ -99,6 +108,14 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
 
     /** voz e velocidade padrão, lidas agora (para livros novos) */
     suspend fun narrationDefaults(): Pair<VoiceId, Float> = prefs.first().let { it.defaultVoice to it.defaultSpeed }
+
+    suspend fun setPlayerShowsText(on: Boolean) {
+        store.edit { it[Keys.playerShowsText] = on }
+    }
+
+    suspend fun setTextSize(size: Int) {
+        store.edit { it[Keys.textSize] = size.coerceIn(0, 2) }
+    }
 
     suspend fun setLibraryView(v: LibraryView) {
         store.edit { it[Keys.libraryView] = v.name }

@@ -145,6 +145,8 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
     val book by vm.playerBook.collectAsStateWithLifecycle()
     val st by vm.narration.collectAsStateWithLifecycle()
     val sleep by vm.sleep.collectAsStateWithLifecycle()
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val showText = prefs?.playerShowsText == true
     var sheet by rememberSaveable { mutableStateOf<PlayerSheet?>(null) }
     // relógio da barra: só corre enquanto lê
     var now by remember { mutableStateOf(android.os.SystemClock.elapsedRealtime()) }
@@ -172,6 +174,14 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             if (b != null) {
+                // A6 · alterna Capa ⇄ Texto (só para livros com texto)
+                if (remember(b.id) { vm.canNarrate(b) }) {
+                    IconAction(
+                        if (showText) AppIcons.BookOpen else AppIcons.TextLines,
+                        if (showText) "Mostrar capa" else "Mostrar texto",
+                        { vm.setPlayerShowsText(!showText) },
+                    )
+                }
                 IconAction(
                     if (b.favorite) AppIcons.HeartFilled else AppIcons.Heart,
                     if (b.favorite) "Remover dos favoritos" else "Favoritar",
@@ -192,7 +202,23 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
         val v = playerView(b, st, now, heard)
 
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            BookCover(b.title, b.author, b.cover, width = 176.dp)
+            if (showText && hasText) {
+                // trecho atual: o que o alto-falante está tocando; parado, o trecho salvo
+                val mine = st.bookId == b.id
+                val reading = mine && (v.phase == NarratorPhase.PLAYING || v.phase == NarratorPhase.PAUSED || v.phase == NarratorPhase.PREPARING)
+                val current = when {
+                    reading && st.chapterIndex == v.chapter ->
+                        heard?.takeIf { it.bookId == b.id && it.chapter == v.chapter }?.sentence ?: (st.sentence - 1).coerceAtLeast(0)
+                    // livro ouvido antes do A4b: só tem os segundos; o trecho é estimado pela barra
+                    v.chapter == b.position.chapterIndex && b.position.sentence == 0 && b.position.sec > 0 -> -1
+                    v.chapter == b.position.chapterIndex -> b.position.sentence
+                    else -> -1
+                }
+                val estimate = if (current < 0 && v.chapter == b.position.chapterIndex && b.position.sec > 0) v.fraction else null
+                SyncedText(vm, b.id, v.chapter, current, prefs?.textSize ?: 1, estimate) { vm.seekToSentence(b, v.chapter, it) }
+            } else {
+                BookCover(b.title, b.author, b.cover, width = 176.dp)
+            }
             Spacer(Modifier.height(20.dp))
             Text(b.title, style = MaterialTheme.typography.titleLarge, color = c.text, textAlign = TextAlign.Center)
             Text(b.author, style = MaterialTheme.typography.bodyLarge, color = c.text2)

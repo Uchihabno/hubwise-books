@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -216,6 +217,29 @@ class PlayerFlowTest {
         compose.onNodeWithText("Biblioteca").click()
         waitForDesc("Abrir player: Dom Casmurro")
         shot("33-mini-player")
+    }
+
+    @Test fun texto_sincronizado_destaca_toca_e_lembra() {
+        // começo do capítulo IV, com trecho salvo
+        runBlocking { repo.update("dom-casmurro") { it.copy(position = com.hubwise.books.domain.Position(3, 0, 0)) } }
+        openPlayer()
+        compose.onNodeWithContentDescription("Mostrar texto").performClick()
+        // capítulo IV (índice 3): os trechos do texto, com o salvo (0) como atual
+        waitFor("Frase número 1 do capítulo 3.", substring = true)
+        compose.onNode(hasStateDescription("Trecho atual")).assertExists()
+        shot("34-player-texto")
+        compose.onNodeWithText("Frase número 1 do capítulo 3.", substring = true).assertIsSelected()
+        // tocar num trecho mais à frente leva a leitura até ele (parado: só a posição)
+        val alvo = compose.onAllNodes(hasClickAction() and hasText("Frase número 5 do capítulo 3.", substring = true))
+        alvo[0].performSemanticsAction(SemanticsActions.OnClick)
+        eventually { book().positionSentence > 0 }
+        // tamanho da letra fica salvo
+        compose.onNodeWithContentDescription("Letra maior").performClick()
+        eventually { vm.prefs.value?.textSize == 2 }
+        // a escolha Capa/Texto fica salva
+        eventually { vm.prefs.value?.playerShowsText == true }
+        compose.onNodeWithContentDescription("Mostrar capa").performClick()
+        eventually { vm.prefs.value?.playerShowsText == false }
     }
 
     @Test fun mini_player_aparece_fora_do_player_e_abre_o_player() {

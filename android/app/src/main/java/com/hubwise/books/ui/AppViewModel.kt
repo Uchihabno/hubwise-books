@@ -91,6 +91,16 @@ class AppViewModel(
     val narration: StateFlow<com.hubwise.books.narration.NarratorState> =
         narrator?.state ?: MutableStateFlow(com.hubwise.books.narration.NarratorState())
 
+    // ---- A6 · texto sincronizado ----
+    fun setPlayerShowsText(on: Boolean) { viewModelScope.launch { prefsRepo.setPlayerShowsText(on) } }
+
+    fun setTextSize(size: Int) { viewModelScope.launch { prefsRepo.setTextSize(size) } }
+
+    fun seekToSentence(book: Book, chapter: Int, sentence: Int) { narrator?.seekToSentence(book, chapter, sentence) }
+
+    /** trechos do capítulo (lê arquivo: chamar fora da thread principal) */
+    fun chapterParts(bookId: String, chapter: Int): List<String> = narrator?.chapterParts(bookId, chapter).orEmpty()
+
     /** posição real do áudio (A5: barra do Player) */
     fun heard(): com.hubwise.books.narration.Narrator.Heard? = narrator?.heard()
 

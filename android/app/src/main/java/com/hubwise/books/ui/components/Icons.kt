@@ -119,6 +119,7 @@ object AppIcons {
     val SkipForward = lucide("skip-forward", "m5 4 10 8-10 8V4z", "M19 5v14")
     val Moon = lucide("moon", "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z")
     val Gauge = lucide("gauge", "m12 14 4-4", "M3.34 19a10 10 0 1 1 17.32 0")
+    val TextLines = lucide("text", "M17 6.1H3", "M21 12.1H3", "M15.1 18H3")
     val Info = lucide("info", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0", "M12 16v-4", "M12 8h.01")
     val SearchX = lucide("search-x", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0", "m21 21-4.3-4.3", "m13.5 8.5-5 5", "m8.5 8.5 5 5")
 }

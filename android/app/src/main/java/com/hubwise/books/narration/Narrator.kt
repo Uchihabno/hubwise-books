@@ -150,6 +150,18 @@ class Narrator(
         chapter to t
     }
 
+    /** A6 · tocar num trecho do texto leva a leitura até ele. */
+    fun seekToSentence(book: Book, chapter: Int, sentence: Int) = seekWith(book, chapter) { parts, _, ch, _ ->
+        ch to sentence.coerceIn(0, parts.size - 1)
+    }
+
+    /** A6 · trechos do capítulo, exatamente como a voz lê (para o texto sincronizado). Ler fora da thread principal. */
+    fun chapterParts(bookId: String, chapter: Int): List<String> {
+        reading?.takeIf { it.book.id == bookId && it.chapter == chapter }?.let { return it.parts }
+        val text = textStore.chapterText(bookId, chapter) ?: return emptyList()
+        return Sentences.split(text)
+    }
+
     /** A5 · barra de posição: vai ao trecho mais próximo da fração do capítulo (decisão D2). */
     fun seekToFraction(book: Book, chapter: Int, fraction: Float) = seekWith(book, chapter) { parts, _, ch, _ ->
         ch to (fraction.coerceIn(0f, 1f) * parts.size).toInt().coerceAtMost(parts.size - 1)
