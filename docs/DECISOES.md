@@ -346,3 +346,11 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | A5-14 | Tocar pela notificação com o app fechado espera o livro carregar; se não virar leitura, o serviço cumpre a regra de primeiro plano e sai dela | Evita o Android fechar o app ("serviço não entrou em primeiro plano a tempo") |
 | A5-15 | Media3 atualizado de 1.5.1 para 1.6.1 | A 1.6 mantém o primeiro plano 10 min após pausar (H1.4); na 1.5.1 o HyperOS podia matar o app logo após a pausa |
 | A5-16 | "Tocar" repetido durante o preparo (duplo toque, fone) não recomeça; "fim do capítulo" no último capítulo se desliga com o fim do livro | Revisão |
+
+### Correção após a validação do A5 no celular (25/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A5-17 | Pausado, a esteira de reprodução espera: não empurra trechos para o buffer, não avança a barra e não salva posição | O PO viu a barra correr com o livro pausado; a posição ficava salva à frente do que foi ouvido |
+| A5-18 | A barra e o relógio andam suave dentro do trecho, pelo tempo real do áudio (e congelam na pausa); no fim do trecho chegam exatamente à fatia dele | O PO viu o relógio pulando de trecho em trecho |
+| A5-19 | A barra e o relógio leem a posição real do alto-falante (amostras já tocadas, `playbackHeadPosition`) e sabem onde cada trecho começa; a estimativa por tempo fica só como reserva | O PO viu o relógio pular ~6 s ao tirar da pausa: o trecho "atual" da leitura fica à frente do som (o buffer do alto-falante guarda o fim do trecho anterior) |
