@@ -15,7 +15,7 @@ class Pronouncer(rules: List<PronunciationRule>) {
 
     init {
         val clean = rules
-            .map { PronunciationRule(it.word.trim(), it.sayAs.trim()) }
+            .map { PronunciationRule(normalize(it.word), normalize(it.sayAs)) }
             .filter { it.word.isNotEmpty() && it.sayAs.isNotEmpty() }
         map = clean.associate { it.word.lowercase() to it.sayAs }
         // as mais longas primeiro: "Wax Ladrian" ganha de "Wax"
@@ -27,9 +27,16 @@ class Pronouncer(rules: List<PronunciationRule>) {
         )
     }
 
-    fun apply(text: String): String = regex?.replace(text) { m -> map[m.value.lowercase()] ?: m.value } ?: text
+    fun apply(text: String): String {
+        val r = regex ?: return text
+        return r.replace(normalize(text)) { m -> map[m.value.lowercase()] ?: m.value }
+    }
 
     companion object {
         val NONE = Pronouncer(emptyList())
+
+        /** mesma forma dos acentos (NFC) e espaços simples: "Wax  Ladrian" = "Wax Ladrian" */
+        fun normalize(s: String): String =
+            java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFC).replace(Regex("\\s+"), " ").trim()
     }
 }

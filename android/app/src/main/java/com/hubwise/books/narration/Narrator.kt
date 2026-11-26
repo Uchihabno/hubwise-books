@@ -92,28 +92,35 @@ class Narrator(
     /** A7 · a leitura parou ou pausou (grava o tempo ouvido pendente) */
     private val onIdle: () -> Unit = {},
 ) {
-    private val _previewing = MutableStateFlow(false)
-    /** A7 · prévia de pronúncia tocando */
-    val previewing: StateFlow<Boolean> = _previewing
+    /** A7 · prévia de pronúncia: parada, preparando a voz (1ª vez) ou falando */
+    enum class Preview { IDLE, PREPARING, SPEAKING }
+    private val _previewing = MutableStateFlow(Preview.IDLE)
+    val previewing: StateFlow<Preview> = _previewing
+    @Volatile private var previewTrack: AudioTrack? = null
+    private var previewJob: Job? = null
 
     /**
      * A7 · H1.2 — fala um texto curto com a voz do app (prévia do dicionário).
-     * Se o livro estiver tocando, pausa antes.
+     * Pausa o livro antes; uma falha aqui vira aviso, sem mexer na leitura do livro.
      */
-    fun preview(text: String) {
+    fun preview(text: String, speed: Float = 1f, onError: (String) -> Unit = {}) {
         val t = text.trim()
-        if (t.isEmpty() || _previewing.value) return
+        if (t.isEmpty() || _previewing.value != Preview.IDLE) return
         pause()
-        _previewing.value = true
-        scope.launch {
+        _previewing.value = if (installer.isReady()) Preview.SPEAKING else Preview.PREPARING
+        // fora do escopo da leitura: um erro da prévia não vira "erro do livro"
+        previewJob = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            var focus: AudioFocusRequest? = null
             try {
                 val audio = withContext(ttsThread) {
                     if (!installer.isReady()) installer.ensure()
-                    engine().generate(text = t, sid = 0, speed = 1f)
+                    _previewing.value = Preview.SPEAKING
+                    engine().generate(text = t, sid = 0, speed = speed)
                 }
                 val samples = audio.samples
                 if (samples.isEmpty()) return@launch
-                val bytes = samples.size * 4
+                focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attributes).build()
+                audioManager.requestAudioFocus(focus)
                 val tr = AudioTrack.Builder()
                     .setAudioAttributes(attributes)
                     .setAudioFormat(
@@ -121,21 +128,48 @@ class Narrator(
                             .setSampleRate(audio.sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
                     )
                     .setTransferMode(AudioTrack.MODE_STATIC)
-                    .setBufferSizeInBytes(bytes)
+                    .setBufferSizeInBytes(samples.size * 4)
                     .build()
+                previewTrack = tr
                 try {
                     tr.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
                     tr.play()
                     delay((samples.size * 1000L / audio.sampleRate) + 150)
                 } finally {
+                    previewTrack = null
                     runCatching { tr.stop() }
                     tr.release()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.e(TAG, "falha na prévia", e)
+                onError(if (e is NotEnoughSpaceException) e.message.orEmpty() else "Não consegui falar agora. Tente de novo.")
             } finally {
-                _previewing.value = false
+                focus?.let { audioManager.abandonAudioFocusRequest(it) }
+                _previewing.value = Preview.IDLE
             }
         }
     }
+
+    /** a leitura do livro começou: a prévia para (os dois áudios não se sobrepõem) */
+    private fun stopPreview() {
+        previewTrack?.let { runCatching { it.pause(); it.stop() } }
+        previewJob?.cancel()
+    }
+
+    /**
+     * A7 · H1.3 — o dicionário mudou com o livro tocando: recomeça do trecho atual,
+     * para a palavra nova valer já (os trechos adiantados foram gerados com o dicionário antigo).
+     */
+    fun dictionaryChanged() {
+        val st = _state.value
+        val r = reading ?: return
+        if (st.phase != NarratorPhase.PLAYING || st.bookId != r.book.id) return
+        val current = heard()?.takeIf { it.bookId == r.book.id && it.chapter == r.chapter }?.sentence ?: (st.sentence - 1).coerceAtLeast(0)
+        start(r.book, r.chapter, current)
+    }
+
     /** qualquer falha da voz vira mensagem na tela, nunca derruba o app */
     private val onError = CoroutineExceptionHandler { _, e ->
         Log.e(TAG, "falha na narração", e)
@@ -275,6 +309,7 @@ class Narrator(
     fun playChapter(book: Book, chapterIndex: Int) = start(book, chapterIndex, 0)
 
     private fun start(book: Book, chapterIndex: Int, sentence: Int) {
+        stopPreview()
         val previous = job
         previous?.cancel() // antes de destravar: o trecho seguinte não chega a ser salvo nem tocado
         unblockTrack()
@@ -336,6 +371,7 @@ class Narrator(
         } catch (e: Throwable) {
             Log.e(TAG, "falha na narração", e)
             abandonFocus()
+            onIdle()
             _state.update { it.copy(phase = NarratorPhase.ERROR, message = e.message ?: "Não foi possível ler o livro.") }
         } finally {
             // cada leitura libera só o alto-falante que ela mesma criou
@@ -448,6 +484,7 @@ class Narrator(
                 savePosition(book.id, ch + 1, 0, 0, book.chapters[ch + 1].durationSec)
                 abandonFocus()
                 _state.value = NarratorState(book.id, ch + 1, NarratorPhase.IDLE, message = "Timer: pausado no fim do capítulo.")
+                onIdle()
                 onChapterEndPause?.invoke()
                 return out
             }

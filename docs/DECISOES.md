@@ -386,3 +386,14 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | A7-6 | Sequência = dias seguidos com pelo menos 1 minuto; hoje ainda sem ouvir não quebra a sequência | H2.3 |
 | A7-7 | ~1 s de silêncio entre capítulos (respeita a pausa) | Decisão D4 |
 | A7-8 | Mini player ganha a barrinha de progresso do capítulo | H3 (protótipo) |
+
+### Correções da revisão independente do A7 (26/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A7-9 | Salvar ou apagar uma palavra com o livro tocando recomeça a leitura do trecho atual | H1.3: os trechos adiantados tinham sido gerados com o dicionário antigo |
+| A7-10 | A prévia ("▶ Ouvir") roda fora do escopo da leitura: uma falha vira aviso, sem pôr o livro em erro; mostra "Preparando a voz…" na 1ª vez; usa a velocidade padrão; pede foco de áudio; para quando o livro começa a tocar | Uma falha na prévia travava o "Continuar" do livro |
+| A7-11 | Perfil mostra também "Na biblioteca" | H2.4 |
+| A7-12 | Tempo ouvido gravado a cada ~10 s e também na parada pelo timer e por erro | Perder no máximo ~10 s se o Android matar o app |
+| A7-13 | Palavras normalizadas (acentos NFC, espaços simples); lista em ordem alfabética do português | EPUBs com acentos decompostos; "Élendel" junto do E |
+| A7-14 | Barrinha do mini player isolada (só ela redesenha a cada segundo); TalkBack lê "rótulo: valor" e marca "hoje" no gráfico | Desempenho e acessibilidade |

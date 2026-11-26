@@ -16,15 +16,20 @@ import java.time.LocalDate
 class PronunciationRepository(private val dao: PronunciationDao) {
     data class Item(val id: Long, val word: String, val sayAs: String)
 
-    val items: Flow<List<Item>> = dao.observeAll().map { list -> list.map { Item(it.id, it.word, it.sayAs) } }
+    private val collator = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("pt-BR")).apply { strength = java.text.Collator.PRIMARY }
+
+    /** em ordem alfabética do português ("Élendel" junto do E) */
+    val items: Flow<List<Item>> = dao.observeAll().map { list ->
+        list.map { Item(it.id, it.word, it.sayAs) }.sortedWith { a, b -> collator.compare(a.word, b.word) }
+    }
     val rules: Flow<List<PronunciationRule>> = dao.observeAll().map { list -> list.map { PronunciationRule(it.word, it.sayAs) } }
 
     enum class SaveResult { SAVED, EMPTY, DUPLICATE }
 
     /** id = null cria; com id, edita. Não deixa a mesma palavra duas vezes (sem diferenciar maiúsculas). */
     suspend fun save(id: Long?, word: String, sayAs: String): SaveResult {
-        val w = word.trim()
-        val s = sayAs.trim()
+        val w = com.hubwise.books.domain.Pronouncer.normalize(word)
+        val s = com.hubwise.books.domain.Pronouncer.normalize(sayAs)
         if (w.isEmpty() || s.isEmpty()) return SaveResult.EMPTY
         val key = w.lowercase()
         val other = dao.findByKey(key)
@@ -62,7 +67,8 @@ class ListeningLog(
                 if (pendingDay != null && pendingDay != d) writeLocked()
                 pendingDay = d
                 pendingSec += seconds
-                if (pendingSec >= 30) writeLocked()
+                // grava a cada ~10 s: se o Android matar o app, perde no máximo isso
+                if (pendingSec >= 10) writeLocked()
             }
         }
     }

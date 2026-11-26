@@ -288,7 +288,8 @@ class PlayerFlowTest {
         listening.add(20.0) // passa de 30 s: grava 45
         eventually { vm.stats.value?.todaySec == 45 }
         compose.onNodeWithContentDescription("Últimos 7 dias", substring = true).assertExists()
-        compose.onNodeWithText("Concluídos").assertExists()
+        compose.onNodeWithContentDescription("Concluídos: ", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Na biblioteca", substring = true).assertExists()
     }
 
     @Test fun mini_player_aparece_fora_do_player_e_abre_o_player() {

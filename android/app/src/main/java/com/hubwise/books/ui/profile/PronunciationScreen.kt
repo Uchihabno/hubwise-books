@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hubwise.books.data.PronunciationRepository
+import com.hubwise.books.narration.Narrator
 import com.hubwise.books.ui.AppViewModel
 import com.hubwise.books.ui.components.AppButton
 import com.hubwise.books.ui.components.AppIcons
@@ -116,12 +117,16 @@ fun PronunciationScreen(vm: AppViewModel, onBack: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppButton(
-                    if (previewing) "Falando…" else "Ouvir",
+                    when (previewing) {
+                        Narrator.Preview.PREPARING -> "Preparando a voz…"
+                        Narrator.Preview.SPEAKING -> "Falando…"
+                        Narrator.Preview.IDLE -> "Ouvir"
+                    },
                     { vm.previewPronunciation(sayAs) },
                     kind = ButtonKind.SECONDARY,
                     small = true,
                     icon = AppIcons.Play,
-                    enabled = sayAs.isNotBlank() && !previewing,
+                    enabled = sayAs.isNotBlank() && previewing == Narrator.Preview.IDLE,
                 )
                 AppButton(
                     "Salvar",
@@ -172,7 +177,7 @@ fun PronunciationScreen(vm: AppViewModel, onBack: () -> Unit) {
                 color = c.text2,
             )
         }
-        shown.forEach { item -> PronunciationRow(item, previewing, onPlay = { vm.previewPronunciation(item.sayAs) }, onEdit = {
+        shown.forEach { item -> PronunciationRow(item, previewing != Narrator.Preview.IDLE, onPlay = { vm.previewPronunciation(item.sayAs) }, onEdit = {
             editingId = item.id
             word = item.word
             sayAs = item.sayAs

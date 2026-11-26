@@ -52,9 +52,10 @@ fun StatsSection(s: ListeningStats) {
         Spacer(Modifier.height(16.dp))
         // gráfico dos últimos 7 dias (o TalkBack lê a lista de dias e tempos)
         val max = (s.last7.maxOfOrNull { it.second } ?: 0).coerceAtLeast(60)
-        val summary = s.last7.joinToString("; ") { (d, sec) ->
-            "${d.dayOfWeek.getDisplayName(TextStyle.FULL, ptBR)}: ${formatListened(sec)}"
-        }
+        val summary = s.last7.mapIndexed { i, (d, sec) ->
+            val name = if (i == s.last7.lastIndex) "hoje" else d.dayOfWeek.getDisplayName(TextStyle.FULL, ptBR)
+            "$name: ${formatListened(sec)}"
+        }.joinToString("; ")
         Row(
             Modifier.fillMaxWidth().height(96.dp).clearAndSetSemantics { contentDescription = "Últimos 7 dias. $summary" },
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -86,6 +87,7 @@ fun StatsSection(s: ListeningStats) {
             Stat("Sequência", if (s.streakDays == 1) "1 dia" else "${s.streakDays} dias")
             Stat("Concluídos", "${s.booksCompleted}")
             Stat("Ouvindo", "${s.booksInProgress}")
+            Stat("Na biblioteca", "${s.booksTotal}")
         }
     }
 }
@@ -94,7 +96,8 @@ fun StatsSection(s: ListeningStats) {
 private fun Stat(label: String, value: String) {
     val c = HubWiseTheme.colors
     Column(
-        Modifier.semantics(mergeDescendants = true) {},
+        // o TalkBack lê "Hoje: 45 min" (rótulo antes do valor)
+        Modifier.clearAndSetSemantics { contentDescription = "$label: $value" },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(value, style = MaterialTheme.typography.titleMedium, color = c.text, textAlign = TextAlign.Center)

@@ -68,10 +68,13 @@ class AppViewModel(
         (pronunciations?.items ?: kotlinx.coroutines.flow.flowOf(emptyList()))
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val previewing: StateFlow<Boolean> = narrator?.previewing ?: MutableStateFlow(false)
+    val previewing: StateFlow<com.hubwise.books.narration.Narrator.Preview> =
+        narrator?.previewing ?: MutableStateFlow(com.hubwise.books.narration.Narrator.Preview.IDLE)
 
-    /** fala o texto com a voz do app (▶ Ouvir do dicionário) */
-    fun previewPronunciation(text: String) { narrator?.preview(text) }
+    /** fala o texto com a voz do app (▶ Ouvir do dicionário), na velocidade padrão */
+    fun previewPronunciation(text: String) {
+        narrator?.preview(text, speed = prefs.value?.defaultSpeed ?: 1f) { msg -> notify(msg) }
+    }
 
     /** devolve true se salvou; senão avisa o motivo */
     fun savePronunciation(id: Long?, word: String, sayAs: String, onSaved: () -> Unit) {

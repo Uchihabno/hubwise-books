@@ -30,6 +30,13 @@ class PronunciationStatsTest {
         assertEquals("texto sem regras", Pronouncer.NONE.apply("texto sem regras"))
     }
 
+    @Test fun acentos_decompostos_e_espacos_duplos_tambem_casam() {
+        val q = Pronouncer(listOf(PronunciationRule("Wax  Ladrian", "Uéks Ládrian"), PronunciationRule("Élendel", "Élendél")))
+        assertEquals("Uéks Ládrian", q.apply("Wax Ladrian"))
+        // "É" decomposto (E + acento), como alguns EPUBs trazem
+        assertEquals("em Élendél", q.apply("em E\u0301lendel"))
+    }
+
     @Test fun caracteres_especiais_na_palavra_nao_quebram() {
         val q = Pronouncer(listOf(PronunciationRule("C++", "cê mais mais"), PronunciationRule("a.b", "a ponto b")))
         assertEquals("uso cê mais mais e a ponto b", q.apply("uso C++ e a.b"))

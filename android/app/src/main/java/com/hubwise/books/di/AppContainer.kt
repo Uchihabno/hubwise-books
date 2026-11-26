@@ -21,6 +21,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import com.hubwise.books.data.ListeningLog
 import com.hubwise.books.data.PronunciationRepository
@@ -80,7 +82,10 @@ class AppContainer(context: Context) {
             pronouncer = { pronouncer.value },
             onListened = { listeningLog.add(it) },
             onIdle = { listeningLog.flush() },
-        )
+        ).also { n ->
+            // dicionário mudou com o livro tocando: a palavra nova vale já (H1.3)
+            appScope.launch { pronouncer.drop(1).collect { n.dictionaryChanged() } }
+        }
     }
 
     // ---- A5 · player real (serviço de mídia, timer) ----
