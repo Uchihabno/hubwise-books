@@ -354,3 +354,22 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | A5-17 | Pausado, a esteira de reprodução espera: não empurra trechos para o buffer, não avança a barra e não salva posição | O PO viu a barra correr com o livro pausado; a posição ficava salva à frente do que foi ouvido |
 | A5-18 | A barra e o relógio andam suave dentro do trecho, pelo tempo real do áudio (e congelam na pausa); no fim do trecho chegam exatamente à fatia dele | O PO viu o relógio pulando de trecho em trecho |
 | A5-19 | A barra e o relógio leem a posição real do alto-falante (amostras já tocadas, `playbackHeadPosition`) e sabem onde cada trecho começa; a estimativa por tempo fica só como reserva | O PO viu o relógio pular ~6 s ao tirar da pausa: o trecho "atual" da leitura fica à frente do som (o buffer do alto-falante guarda o fim do trecho anterior) |
+
+## Técnica — A6 · Texto sincronizado (25/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A6-1 | O texto mostrado é a lista de trechos que a voz lê (mesmo `Sentences.split`), sem a formatação original | Decisões D1 e D2 do PO |
+| A6-2 | Trecho atual = o que o alto-falante está tocando (`heard()`); parado, o trecho salvo; livro só com segundos (antigo), estimado pela barra | Destaque certo inclusive depois de a tela ficar apagada (H2.2) |
+| A6-3 | Capa ⇄ Texto e o tamanho da letra (A−/A/A+ = 15/17/20 sp) ficam nas preferências | H1.3 e H5 (D3) |
+| A6-4 | Rolagem automática deixa o trecho atual com contexto acima; para quando o dedo de fato rola o texto; "Voltar ao trecho atual" reativa; "remover animações" respeitado | H3 |
+| A6-5 | Tocar num trecho: tocando, continua dali; parado ou pausado, só muda a posição | H4.1 (mesma regra do −15/+30 do A5) |
+
+### Correções da revisão independente do A6 (25/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A6-6 | O trecho de destino vai no estado desde o "Ouvir" (o destaque não salta para o começo durante o preparo); a leitura antiga é esquecida ao recomeçar ou parar | O destaque ia ao trecho 0 e depois a um trecho antes do certo |
+| A6-7 | Uma só animação por trecho; ao abrir um capítulo, vai direto ao trecho atual | O texto subia e descia a cada trecho |
+| A6-8 | Caixa do texto com ~42% da altura da tela; a rolagem automática só desliga se a lista de fato andou | Em celular pequeno, rolar a página desligava a rolagem automática |
+| A6-9 | Trechos são "toque para ouvir a partir daqui" (sem "botão, selecionado" em cada parágrafo para o TalkBack); tocar durante o preparo não recomeça; botões A−/A/A+ com 48 dp | Acessibilidade e revisão |
