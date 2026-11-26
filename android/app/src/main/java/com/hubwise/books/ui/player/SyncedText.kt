@@ -4,7 +4,6 @@ import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,24 +28,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hubwise.books.ui.AppViewModel
 import com.hubwise.books.ui.components.AppButton
-import com.hubwise.books.ui.components.ButtonKind
 import com.hubwise.books.ui.theme.HubWiseTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -69,6 +66,8 @@ fun SyncedText(
     /** trecho atual (a partir de 0); -1 = nenhum */
     current: Int,
     textSize: Int,
+    /** false durante o preparo da voz: tocar num trecho não recomeça o preparo */
+    enabled: Boolean = true,
     /** sem trecho salvo: posição estimada no capítulo (0 a 1) */
     estimate: Float? = null,
     onTap: (Int) -> Unit,
@@ -92,27 +91,38 @@ fun SyncedText(
     }
     val gap = with(LocalDensity.current) { 48.dp.toPx() }
 
-    // o dedo rolou o texto: a rolagem automática para (H3.2)
+    // o dedo rolou o texto (e a lista de fato andou): a rolagem automática para (H3.2)
     LaunchedEffect(list) {
-        list.interactionSource.interactions.collect { if (it is DragInteraction.Start) follow = false }
-    }
-    // acompanha a voz: o trecho atual fica visível, com um pouco de contexto acima
-    LaunchedEffect(current, follow, parts) {
-        if (!follow || current < 0 || parts.isNullOrEmpty()) return@LaunchedEffect
-        val target = current.coerceAtMost(parts!!.lastIndex)
-        if (noMotion) {
-            list.scrollToItem(target, -gap.toInt())
-        } else {
-            list.animateScrollToItem(target)
-            list.animateScrollBy(-gap)
+        var startAt = 0 to 0
+        list.interactionSource.interactions.collect {
+            when (it) {
+                is DragInteraction.Start -> startAt = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+                is DragInteraction.Stop -> if (startAt != (list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)) follow = false
+            }
         }
     }
+    // acompanha a voz: o trecho atual fica visível, com um pouco de contexto acima.
+    // Na primeira vez de cada capítulo, vai direto (sem animar desde o topo).
+    var placed by remember(bookId, chapter) { mutableStateOf(false) }
+    LaunchedEffect(current, follow, parts) {
+        val p = parts
+        if (!follow || current < 0 || p.isNullOrEmpty()) return@LaunchedEffect
+        val target = current.coerceAtMost(p.lastIndex)
+        if (noMotion || !placed) {
+            list.scrollToItem(target, -gap.toInt())
+            placed = true
+        } else {
+            list.animateScrollToItem(target, -gap.toInt())
+        }
+    }
+    // altura proporcional à tela: os controles cabem sem rolar a página por cima do texto
+    val boxHeight = (LocalConfiguration.current.screenHeightDp * 0.42f).coerceIn(220f, 420f).dp
 
     Column(Modifier.fillMaxWidth()) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(380.dp)
+                .height(boxHeight)
                 .clip(RoundedCornerShape(16.dp))
                 .background(c.surface)
                 .border(1.dp, c.border, RoundedCornerShape(16.dp))
@@ -129,9 +139,9 @@ fun SyncedText(
                 )
                 else -> LazyColumn(
                     state = list,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+                    // com o botão "Voltar ao trecho atual" visível, o último trecho não fica escondido
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 14.dp, bottom = if (!follow) 64.dp else 14.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.selectableGroup(),
                 ) {
                     itemsIndexed(p) { i, s ->
                         val isCurrent = i == current
@@ -150,7 +160,8 @@ fun SyncedText(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(if (isCurrent) c.primarySoft else c.surface)
-                                .selectable(selected = isCurrent, role = Role.Button, onClick = { onTap(i) })
+                                // o TalkBack lê o texto e diz o que o toque faz (sem "botão, selecionado" em cada parágrafo)
+                                .clickable(enabled = enabled, onClickLabel = "Ouvir a partir daqui", onClick = { onTap(i) })
                                 .semantics { if (isCurrent) stateDescription = "Trecho atual" }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                         )
@@ -178,7 +189,7 @@ fun SyncedText(
                         .background(if (on) c.primarySoft else c.surface)
                         .selectable(selected = on, role = Role.RadioButton) { vm.setTextSize(i) }
                         .semantics { contentDescription = desc }
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 48.dp)
                         .width(56.dp),
                     contentAlignment = Alignment.Center,
                 ) {

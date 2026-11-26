@@ -152,7 +152,7 @@ class Narrator(
 
     /** A6 · tocar num trecho do texto leva a leitura até ele. */
     fun seekToSentence(book: Book, chapter: Int, sentence: Int) = seekWith(book, chapter) { parts, _, ch, _ ->
-        ch to sentence.coerceIn(0, parts.size - 1)
+        ch to sentence.coerceIn(0, (parts.size - 1).coerceAtLeast(0))
     }
 
     /** A6 · trechos do capítulo, exatamente como a voz lê (para o texto sincronizado). Ler fora da thread principal. */
@@ -226,8 +226,10 @@ class Narrator(
         val previous = job
         previous?.cancel() // antes de destravar: o trecho seguinte não chega a ser salvo nem tocado
         unblockTrack()
-        // já "preparando" agora: a notificação e o primeiro plano não piscam esperando a corrotina
-        _state.value = NarratorState(book.id, chapterIndex.coerceAtLeast(0), NarratorPhase.PREPARING, message = "Preparando a voz…")
+        // já "preparando" agora: a notificação e o primeiro plano não piscam esperando a corrotina.
+        // O trecho de destino já vai no estado (base 1), para o destaque não saltar para o começo.
+        reading = null
+        _state.value = NarratorState(book.id, chapterIndex.coerceAtLeast(0), NarratorPhase.PREPARING, sentence = sentence.coerceAtLeast(0) + 1, message = "Preparando a voz…")
         job = scope.launch {
             previous?.cancelAndJoin()
             runBook(book, chapterIndex.coerceIn(0, (book.chapters.size - 1).coerceAtLeast(0)), sentence.coerceAtLeast(0))
@@ -262,6 +264,7 @@ class Narrator(
         val previous = job
         previous?.cancel()
         unblockTrack()
+        reading = null
         // a limpeza também vira o "job atual": um play logo depois espera ela terminar
         job = scope.launch {
             previous?.cancelAndJoin()
@@ -296,7 +299,7 @@ class Narrator(
         _state.update {
             // pausado durante o preparo (fone tirado, timer, ligação): continua pausado
             val paused = it.bookId == book.id && it.phase == NarratorPhase.PAUSED
-            NarratorState(book.id, chapter, if (paused) NarratorPhase.PAUSED else NarratorPhase.PREPARING, message = if (paused) null else "Preparando a voz…")
+            NarratorState(book.id, chapter, if (paused) NarratorPhase.PAUSED else NarratorPhase.PREPARING, sentence = it.sentence, message = if (paused) null else "Preparando a voz…")
         }
         val engine = withContext(ttsThread) {
             if (!installer.isReady()) {
@@ -329,7 +332,8 @@ class Narrator(
             val first = skip.coerceAtMost((parts.size - 1).coerceAtLeast(0))
             skip = 0
             _state.update { old ->
-                NarratorState(book.id, ch, if (old.phase == NarratorPhase.PAUSED) NarratorPhase.PAUSED else NarratorPhase.PLAYING, first, parts.size)
+                // base 1, como no resto: "trecho first+1 de N" (o próximo a tocar)
+                NarratorState(book.id, ch, if (old.phase == NarratorPhase.PAUSED) NarratorPhase.PAUSED else NarratorPhase.PLAYING, first + 1, parts.size)
             }
             val durations = DoubleArray(parts.size) { -1.0 }
             reading = Reading(book, ch, parts, durations)

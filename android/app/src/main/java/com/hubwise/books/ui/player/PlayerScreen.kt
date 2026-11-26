@@ -215,7 +215,9 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
                     else -> -1
                 }
                 val estimate = if (current < 0 && v.chapter == b.position.chapterIndex && b.position.sec > 0) v.fraction else null
-                SyncedText(vm, b.id, v.chapter, current, prefs?.textSize ?: 1, estimate) { vm.seekToSentence(b, v.chapter, it) }
+                SyncedText(vm, b.id, v.chapter, current, prefs?.textSize ?: 1, enabled = v.phase != NarratorPhase.PREPARING, estimate = estimate) {
+                    vm.seekToSentence(b, v.chapter, it)
+                }
             } else {
                 BookCover(b.title, b.author, b.cover, width = 176.dp)
             }
