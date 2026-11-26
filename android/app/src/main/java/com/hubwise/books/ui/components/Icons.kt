@@ -111,5 +111,14 @@ object AppIcons {
     private const val BOOK = "M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"
     val BookPlus = lucide("book-plus", BOOK, "M12 7v6", "M15 10H9")
     val BookX = lucide("book-x", BOOK, "m14.5 7-5 5", "m9.5 7 5 5")
+    // A5 · player
+    val Pause = lucide("pause", "M6 4h4v16H6z", "M14 4h4v16h-4z")
+    val Rewind = lucide("rotate-ccw", "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5")
+    val Forward = lucide("rotate-cw", "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8", "M21 3v5h-5")
+    val SkipBack = lucide("skip-back", "M19 20 9 12l10-8v16z", "M5 19V5")
+    val SkipForward = lucide("skip-forward", "m5 4 10 8-10 8V4z", "M19 5v14")
+    val Moon = lucide("moon", "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z")
+    val Gauge = lucide("gauge", "m12 14 4-4", "M3.34 19a10 10 0 1 1 17.32 0")
+    val Info = lucide("info", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0", "M12 16v-4", "M12 8h.01")
     val SearchX = lucide("search-x", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0", "m21 21-4.3-4.3", "m13.5 8.5-5 5", "m8.5 8.5 5 5")
 }

@@ -14,6 +14,7 @@ splashscreen = "1.0.1"
 work = "2.10.0"
 jsoup = "1.18.3"
 pdfbox = "2.0.27.0"
+media3 = "1.6.1"
 coroutines = "1.9.0"
 junit = "4.13.2"
 robolectric = "4.14.1"
@@ -41,6 +42,8 @@ room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
+media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
 room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }

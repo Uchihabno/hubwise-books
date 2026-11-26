@@ -1,5 +1,6 @@
 package com.hubwise.books
 
+import android.content.ComponentName
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,7 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import com.hubwise.books.data.ThemeMode
+import com.hubwise.books.narration.PlaybackService
 import com.hubwise.books.ui.AppViewModel
 import com.hubwise.books.ui.main.MainScaffold
 import com.hubwise.books.ui.onboarding.OnboardingScreen
@@ -30,6 +35,22 @@ import com.hubwise.books.ui.theme.HubWiseTheme
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels { AppViewModel.Factory }
+
+    /** A5: conectar à sessão de mídia mantém o serviço vivo enquanto o app está aberto */
+    private var controller: ListenableFuture<MediaController>? = null
+
+    override fun onStart() {
+        super.onStart()
+        val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
+        controller = MediaController.Builder(this, token).buildAsync()
+    }
+
+    override fun onStop() {
+        // tocando, o serviço continua sozinho (primeiro plano); a conexão da tela é solta
+        controller?.let { MediaController.releaseFuture(it) }
+        controller = null
+        super.onStop()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Abertura do sistema (Android 12+): fica na tela só até as preferências

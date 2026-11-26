@@ -5,7 +5,10 @@ import com.hubwise.books.ui.importer.ImportScreen
 import com.hubwise.books.ui.narration.NarrationScreen
 import com.hubwise.books.ui.importer.ProcessingScreen
 import java.util.UUID
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import com.hubwise.books.ui.player.MiniPlayer
+import com.hubwise.books.ui.player.PlayerTab
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -109,6 +112,10 @@ fun MainScaffold(vm: AppViewModel) {
             }
         },
         bottomBar = {
+          Column {
+            // A5 · mini player acima do menu, em todas as abas menos no Player
+            val onPlayer = current?.hierarchy?.any { it.route == Tab.PLAYER.route } == true
+            if (!onPlayer) MiniPlayer(vm, onOpen = { open(Tab.PLAYER) })
             NavigationBar(containerColor = c.surface, tonalElevation = 0.dp) {
                 Tab.entries.forEach { tab ->
                     val selected = current?.hierarchy?.any { it.route == tab.route } == true
@@ -127,6 +134,7 @@ fun MainScaffold(vm: AppViewModel) {
                     )
                 }
             }
+          }
         },
     ) { inner ->
         NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.padding(inner).consumeWindowInsets(inner)) {
