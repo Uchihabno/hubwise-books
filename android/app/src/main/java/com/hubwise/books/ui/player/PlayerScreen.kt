@@ -490,10 +490,22 @@ fun MiniPlayer(vm: AppViewModel, onOpen: () -> Unit) {
     val b = book ?: return
     val v = playerView(b, st)
     val hasText = remember(b.id) { vm.canNarrate(b) }
+    // A7 · H3: barrinha de progresso do capítulo (protótipo: MiniPlayer.tsx)
+    var tick by remember { mutableStateOf(0L) }
+    LaunchedEffect(v.phase) {
+        while (v.phase == NarratorPhase.PLAYING) {
+            delay(1_000)
+            tick++
+        }
+    }
+    val fraction = remember(tick, st, b) { playerView(b, st, heard = vm.heard()).fraction }
+    Column(Modifier.fillMaxWidth().background(c.surface2)) {
+    Box(Modifier.fillMaxWidth().height(2.dp).background(c.surface3)) {
+        Box(Modifier.fillMaxWidth(fraction).height(2.dp).background(c.primary))
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .background(c.surface2)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -534,5 +546,6 @@ fun MiniPlayer(vm: AppViewModel, onOpen: () -> Unit) {
                 tint = c.accent,
             )
         }
+    }
     }
 }

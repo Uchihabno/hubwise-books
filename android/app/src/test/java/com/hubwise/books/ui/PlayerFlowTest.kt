@@ -78,6 +78,7 @@ class PlayerFlowTest {
     private lateinit var repo: BookRepository
     private lateinit var vm: AppViewModel
     private lateinit var timer: SleepTimer
+    private lateinit var listening: com.hubwise.books.data.ListeningLog
 
     @Before fun start() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
@@ -94,7 +95,13 @@ class PlayerFlowTest {
         }
         val narrator = Narrator(ctx, text, repo, VoiceInstaller(noVoice, tmp.newFolder("voz"), "t", 1))
         timer = SleepTimer(scope, onExpire = { narrator.pause() }, setChapterEnd = { narrator.pauseAtChapterEnd = it })
-        vm = AppViewModel(prefs, repo, narrator = narrator, sleepTimer = timer)
+        listening = com.hubwise.books.data.ListeningLog(db.listeningDao(), scope, today = { java.time.LocalDate.of(2026, 11, 26) })
+        vm = AppViewModel(
+            prefs, repo, narrator = narrator, sleepTimer = timer,
+            pronunciations = com.hubwise.books.data.PronunciationRepository(db.pronunciationDao()),
+            listening = listening,
+            today = { java.time.LocalDate.of(2026, 11, 26) },
+        )
         compose.setContent { HubWiseBooksApp(vm) }
         compose.mainClock.autoAdvance = false
         compose.waitUntil(10_000) {
@@ -247,6 +254,41 @@ class PlayerFlowTest {
         eventually { vm.prefs.value?.playerShowsText == true }
         compose.onNodeWithContentDescription("Mostrar capa").performSemanticsAction(SemanticsActions.OnClick)
         eventually { vm.prefs.value?.playerShowsText == false }
+    }
+
+    @Test fun dicionario_de_pronuncia_no_perfil() {
+        compose.onNodeWithText("Perfil").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("Seu tempo ouvindo")
+        compose.onNodeWithText("Pronúncia").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("Nova palavra")
+        compose.onNode(hasText("Palavra no livro") and hasSetTextAction()).performTextInput("Wax")
+        compose.onNode(hasText("Como deve soar") and hasSetTextAction()).performTextInput("Uéks")
+        compose.onNode(hasText("Salvar") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("soa como “Uéks”")
+        // a mesma palavra de novo (com outra caixa) não duplica
+        compose.onNode(hasText("Palavra no livro") and hasSetTextAction()).performTextInput("WAX")
+        compose.onNode(hasText("Como deve soar") and hasSetTextAction()).performTextInput("Váks")
+        compose.onNode(hasText("Salvar") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        Thread.sleep(1_500); compose.waitForIdle()
+        assertEquals(1, vm.pronunciationItems.value.size)
+        assertEquals("Uéks", vm.pronunciationItems.value.single().sayAs)
+        // o que foi digitado continua no formulário (não foi salvo)
+        compose.onNode(hasText("WAX") and hasSetTextAction()).assertExists()
+        // tirar do dicionário
+        compose.onNodeWithContentDescription("Tirar Wax do dicionário").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("Tirar “Wax” do dicionário?")
+        compose.onNode(hasText("Tirar") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        eventually { vm.pronunciationItems.value.isEmpty() }
+    }
+
+    @Test fun estatisticas_contam_o_tempo_ouvido() {
+        compose.onNodeWithText("Perfil").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("Seu tempo ouvindo")
+        listening.add(25.0)
+        listening.add(20.0) // passa de 30 s: grava 45
+        eventually { vm.stats.value?.todaySec == 45 }
+        compose.onNodeWithContentDescription("Últimos 7 dias", substring = true).assertExists()
+        compose.onNodeWithText("Concluídos").assertExists()
     }
 
     @Test fun mini_player_aparece_fora_do_player_e_abre_o_player() {

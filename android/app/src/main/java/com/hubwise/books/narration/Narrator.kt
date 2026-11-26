@@ -11,6 +11,8 @@ import android.util.Log
 import com.hubwise.books.data.BookRepository
 import com.hubwise.books.domain.Book
 import com.hubwise.books.domain.Position
+import kotlinx.coroutines.delay
+import com.hubwise.books.domain.Pronouncer
 import com.hubwise.books.importer.TextStore
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
@@ -83,7 +85,57 @@ class Narrator(
     private val textStore: TextStore,
     private val books: BookRepository,
     private val installer: VoiceInstaller,
+    /** A7 · dicionário de pronúncia, lido a cada trecho (vale na hora) */
+    private val pronouncer: () -> Pronouncer = { Pronouncer.NONE },
+    /** A7 · segundos de áudio que tocaram (estatísticas) */
+    private val onListened: (Double) -> Unit = {},
+    /** A7 · a leitura parou ou pausou (grava o tempo ouvido pendente) */
+    private val onIdle: () -> Unit = {},
 ) {
+    private val _previewing = MutableStateFlow(false)
+    /** A7 · prévia de pronúncia tocando */
+    val previewing: StateFlow<Boolean> = _previewing
+
+    /**
+     * A7 · H1.2 — fala um texto curto com a voz do app (prévia do dicionário).
+     * Se o livro estiver tocando, pausa antes.
+     */
+    fun preview(text: String) {
+        val t = text.trim()
+        if (t.isEmpty() || _previewing.value) return
+        pause()
+        _previewing.value = true
+        scope.launch {
+            try {
+                val audio = withContext(ttsThread) {
+                    if (!installer.isReady()) installer.ensure()
+                    engine().generate(text = t, sid = 0, speed = 1f)
+                }
+                val samples = audio.samples
+                if (samples.isEmpty()) return@launch
+                val bytes = samples.size * 4
+                val tr = AudioTrack.Builder()
+                    .setAudioAttributes(attributes)
+                    .setAudioFormat(
+                        AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                            .setSampleRate(audio.sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+                    )
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(bytes)
+                    .build()
+                try {
+                    tr.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
+                    tr.play()
+                    delay((samples.size * 1000L / audio.sampleRate) + 150)
+                } finally {
+                    runCatching { tr.stop() }
+                    tr.release()
+                }
+            } finally {
+                _previewing.value = false
+            }
+        }
+    }
     /** qualquer falha da voz vira mensagem na tela, nunca derruba o app */
     private val onError = CoroutineExceptionHandler { _, e ->
         Log.e(TAG, "falha na narração", e)
@@ -246,6 +298,7 @@ class Narrator(
             val heard = if (it.sentenceAt > 0) ((now - it.sentenceAt) / 1000.0).coerceIn(0.0, it.sentenceSec) else 0.0
             it.copy(phase = NarratorPhase.PAUSED, heardSec = heard)
         }
+        onIdle()
     }
 
     fun resume() {
@@ -270,6 +323,7 @@ class Narrator(
             previous?.cancelAndJoin()
             abandonFocus()
             _state.value = NarratorState()
+            onIdle()
         }
     }
 
@@ -344,7 +398,8 @@ class Narrator(
                 val producer = launch(ttsThread) {
                     for (k in first until parts.size) {
                         if (!isActive) break
-                        val audio = engine.generate(text = parts[k], sid = 0, speed = book.speed)
+                        // A7: as palavras do dicionário saem como devem soar (o texto da tela não muda)
+                        val audio = engine.generate(text = pronouncer().apply(parts[k]), sid = 0, speed = book.speed)
                         queue.send(audio.samples)
                     }
                     queue.close()
@@ -377,6 +432,7 @@ class Narrator(
                         ensureActive() // parado/trocado durante o trecho: não segue para o próximo
                         if (written < 0) throw IllegalStateException("o alto-falante parou (código $written)")
                         framesWritten += samples.size
+                        onListened(samples.size / rate)
                         played++
                         idx++
                     }
@@ -396,6 +452,14 @@ class Narrator(
                 return out
             }
             chapter++
+            if (chapter < book.chapters.size && played > 0) {
+                // A7 · D4: ~1 s de silêncio entre capítulos, como nos audiobooks (respeita a pausa)
+                val silence = FloatArray(rate.toInt())
+                if (_state.value.phase == NarratorPhase.PAUSED) _state.first { it.phase != NarratorPhase.PAUSED || it.bookId != book.id }
+                coroutineContext.ensureActive()
+                withContext(Dispatchers.IO) { out.write(silence, 0, silence.size, AudioTrack.WRITE_BLOCKING) }
+                framesWritten += silence.size
+            }
         }
         if (chapter >= book.chapters.size && played == 0) {
             abandonFocus()
@@ -415,6 +479,7 @@ class Narrator(
             }
             abandonFocus()
             _state.value = NarratorState(book.id, last, NarratorPhase.IDLE, message = "Fim do livro.")
+            onIdle()
         }
         return out
     }

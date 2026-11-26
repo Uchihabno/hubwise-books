@@ -175,7 +175,8 @@ fun MainScaffold(vm: AppViewModel) {
                 narrationRoute(Tab.PLAYER, nav, vm)
             }
             navigation(startDestination = Tab.PROFILE.start, route = Tab.PROFILE.route) {
-                composable(Tab.PROFILE.start) { ProfileTab(vm) }
+                composable(Tab.PROFILE.start) { ProfileTab(vm, onOpenPronunciation = { nav.navigate("profile/pronuncia") }) }
+                composable("profile/pronuncia") { com.hubwise.books.ui.profile.PronunciationScreen(vm, onBack = { nav.popBackStack() }) }
             }
         }
     }
