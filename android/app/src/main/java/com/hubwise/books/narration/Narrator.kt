@@ -89,6 +89,75 @@ class Narrator(
 
     fun hasText(book: Book): Boolean = textStore.hasChapter(book.id, 0)
 
+    /** capítulo sendo lido agora: trechos e a duração real dos que já foram gerados (A5: pulos e barra) */
+    private class Reading(val book: Book, val chapter: Int, val parts: List<String>, val durations: DoubleArray)
+    @Volatile private var reading: Reading? = null
+
+    /** A5 · timer "fim do capítulo": ao terminar o capítulo atual, para e guarda o começo do próximo */
+    @Volatile var pauseAtChapterEnd: Boolean = false
+    /** avisado quando o timer "fim do capítulo" parou a leitura */
+    var onChapterEndPause: (() -> Unit)? = null
+
+    /**
+     * A5 · −15 s / +30 s: pula trechos inteiros até somar o tempo pedido (decisão D1).
+     * Tocando, continua tocando do trecho novo; parado, só muda a posição salva.
+     */
+    fun seekBy(book: Book, deltaSec: Int) = seekWith(book) { parts, durations, chapter, current ->
+        val t = SeekPlan.target(current, deltaSec, parts.map { it.length }, durations, SeekPlan.charsPerSec(parts, durations, book.speed))
+        chapter to t
+    }
+
+    /** A5 · barra de posição: vai ao trecho mais próximo da fração do capítulo (decisão D2). */
+    fun seekToFraction(book: Book, chapter: Int, fraction: Float) = seekWith(book, chapter) { parts, _, ch, _ ->
+        ch to (fraction.coerceIn(0f, 1f) * parts.size).toInt().coerceAtMost(parts.size - 1)
+    }
+
+    private fun seekWith(
+        book: Book,
+        chapterOverride: Int? = null,
+        plan: (parts: List<String>, durations: DoubleArray, chapter: Int, current: Int) -> Pair<Int, Int>,
+    ) {
+        val st = _state.value
+        val active = st.bookId == book.id && (st.phase == NarratorPhase.PLAYING || st.phase == NarratorPhase.PREPARING)
+        val r = reading?.takeIf { it.book.id == book.id && (chapterOverride == null || it.chapter == chapterOverride) }
+        if (r != null) {
+            val current = if (st.bookId == book.id && st.sentence > 0) st.sentence - 1 else book.position.sentence
+            val (ch, t) = plan(r.parts, r.durations, r.chapter, current)
+            jump(book, ch, t, r.parts.size, active)
+            return
+        }
+        // capítulo ainda não lido nesta sessão: lê o texto para saber quantos trechos tem
+        scope.launch {
+            val ch = chapterOverride ?: book.position.chapterIndex
+            val text = withContext(Dispatchers.IO) { textStore.chapterText(book.id, ch) } ?: return@launch
+            val parts = Sentences.split(text)
+            if (parts.isEmpty()) return@launch
+            val current = if (ch == book.position.chapterIndex) book.position.sentence else 0
+            val (c, t) = plan(parts, DoubleArray(parts.size) { -1.0 }, ch, current)
+            jump(book, c, t, parts.size, active)
+        }
+    }
+
+    /** t == total: passou do fim do capítulo → começo do próximo */
+    private fun jump(book: Book, chapter: Int, target: Int, total: Int, playing: Boolean) {
+        var ch = chapter
+        var t = target
+        if (t >= total) {
+            if (ch + 1 >= book.chapters.size) return
+            ch += 1; t = 0
+        }
+        if (playing) {
+            start(book, ch, t)
+        } else {
+            if (_state.value.phase == NarratorPhase.PAUSED && _state.value.bookId == book.id) stop()
+            scope.launch {
+                val chSec = book.chapters[ch].durationSec
+                // total de trechos de outro capítulo não é conhecido aqui: a posição em segundos é estimada no próximo "Ouvir"
+                savePosition(book.id, ch, t, if (ch == chapter) total else 0, chSec)
+            }
+        }
+    }
+
     /** Continua o livro de onde parou (capítulo e trecho salvos). */
     fun play(book: Book) = start(book, book.position.chapterIndex, book.position.sentence)
 
@@ -189,6 +258,9 @@ class Narrator(
             _state.update { old ->
                 NarratorState(book.id, ch, if (old.phase == NarratorPhase.PAUSED) NarratorPhase.PAUSED else NarratorPhase.PLAYING, first, parts.size)
             }
+            val durations = DoubleArray(parts.size) { -1.0 }
+            reading = Reading(book, ch, parts, durations)
+            val rate = engine.sampleRate().toDouble()
 
             val queue = Channel<FloatArray>(capacity = 3)
             coroutineScope {
@@ -213,6 +285,7 @@ class Narrator(
                             return@coroutineScope
                         }
                         val n = idx + 1
+                        durations[idx] = samples.size / rate
                         _state.update { it.copy(sentence = n) }
                         // bloqueia enquanto o áudio toca (ou enquanto está pausado): é o "relógio" da leitura
                         val written = withContext(Dispatchers.IO) { out.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING) }
@@ -227,6 +300,16 @@ class Narrator(
                 }
             }
             if (_state.value.bookId == null) { abandonFocus(); return out }
+            if (pauseAtChapterEnd && ch + 1 < book.chapters.size) {
+                // A5 · timer "fim do capítulo": deixa o fim tocar, guarda o começo do próximo e para
+                pauseAtChapterEnd = false
+                drain(out, framesWritten)
+                savePosition(book.id, ch + 1, 0, 0, book.chapters[ch + 1].durationSec)
+                abandonFocus()
+                _state.value = NarratorState(book.id, ch + 1, NarratorPhase.IDLE, message = "Timer: pausado no fim do capítulo.")
+                onChapterEndPause?.invoke()
+                return out
+            }
             chapter++
         }
         if (chapter >= book.chapters.size && played == 0) {
@@ -235,12 +318,7 @@ class Narrator(
             return out
         }
         if (chapter >= book.chapters.size) {
-            // fim do livro: deixa o alto-falante tocar o que ainda está no buffer (até 3 s)
-            withContext(Dispatchers.IO) {
-                runCatching { out.stop() }
-                val until = System.currentTimeMillis() + 3_000
-                while (System.currentTimeMillis() < until && out.playbackHeadPosition.toLong() and 0xFFFFFFFFL < framesWritten) Thread.sleep(50)
-            }
+            drain(out, framesWritten)
             val last = book.chapters.size - 1
             books.update(book.id) {
                 it.copy(completed = true, position = Position(last, book.chapters[last].durationSec, 0))
@@ -249,6 +327,13 @@ class Narrator(
             _state.value = NarratorState(book.id, last, NarratorPhase.IDLE, message = "Fim do livro.")
         }
         return out
+    }
+
+    /** deixa o alto-falante tocar o que ainda está no buffer (até 3 s) antes de parar */
+    private suspend fun drain(out: AudioTrack, framesWritten: Long) = withContext(Dispatchers.IO) {
+        runCatching { out.stop() }
+        val until = System.currentTimeMillis() + 3_000
+        while (System.currentTimeMillis() < until && out.playbackHeadPosition.toLong() and 0xFFFFFFFFL < framesWritten) Thread.sleep(50)
     }
 
     /** grava capítulo + trecho (e os segundos estimados, para a barra de progresso); false = livro não existe mais */
@@ -384,5 +469,42 @@ object Sentences {
         }
         if (rest.isNotEmpty()) parts += rest
         return parts
+    }
+}
+
+/** A5 · cálculo dos pulos de −15 s / +30 s em trechos inteiros (decisão D1). */
+object SeekPlan {
+    /** caracteres falados por segundo: medido nos trechos já gerados; senão, estimativa da voz Faber */
+    fun charsPerSec(parts: List<String>, durations: DoubleArray, speed: Float): Double {
+        var chars = 0L
+        var sec = 0.0
+        durations.forEachIndexed { i, d -> if (d > 0) { chars += parts[i].length; sec += d } }
+        return if (sec >= 3.0) chars / sec else 14.0 * speed
+    }
+
+    /**
+     * Trecho de destino a partir do trecho [current] (0-based). Devolve um índice entre 0 e
+     * lengths.size; lengths.size significa "passou do fim do capítulo".
+     */
+    fun target(current: Int, deltaSec: Int, lengths: List<Int>, durations: DoubleArray, charsPerSec: Double): Int {
+        if (lengths.isEmpty()) return 0
+        val cur = current.coerceIn(0, lengths.size - 1)
+        fun dur(i: Int) = durations.getOrNull(i)?.takeIf { it > 0 } ?: (lengths[i] / charsPerSec)
+        if (deltaSec < 0) {
+            // volta trechos anteriores até somar o tempo; o trecho atual recomeça do início
+            var t = cur
+            var acc = 0.0
+            while (t > 0 && acc < -deltaSec) { t--; acc += dur(t) }
+            return t
+        }
+        // avança: o trecho atual conta inteiro; pula até o início de um trecho pelo menos deltaSec à frente
+        var t = cur
+        var acc = dur(cur)
+        while (acc < deltaSec) {
+            t++
+            if (t >= lengths.size) return lengths.size
+            acc += dur(t)
+        }
+        return (t + 1).coerceAtMost(lengths.size)
     }
 }

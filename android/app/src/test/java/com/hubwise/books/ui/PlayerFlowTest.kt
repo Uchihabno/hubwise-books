@@ -1,0 +1,229 @@
+package com.hubwise.books.ui
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.hubwise.books.HubWiseBooksApp
+import com.hubwise.books.data.BookRepository
+import com.hubwise.books.data.PrefsRepository
+import com.hubwise.books.data.local.AppDatabase
+import com.hubwise.books.domain.LibraryView
+import com.hubwise.books.domain.VoiceId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import com.hubwise.books.importer.RawChapter
+import com.hubwise.books.importer.TextStore
+import com.hubwise.books.narration.Narrator
+import com.hubwise.books.narration.SleepMode
+import com.hubwise.books.narration.SleepTimer
+import com.hubwise.books.narration.VoiceInstaller
+import com.hubwise.books.narration.VoiceSource
+
+/**
+ * A5 · tela do Player (protótipo), folhas e mini player. O motor de voz não roda
+ * no computador: aqui só o que não depende do som (texto salvo, posição, timer, telas).
+ */
+@RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class PlayerFlowTest {
+    private fun SemanticsNodeInteraction.click() = performSemanticsAction(SemanticsActions.OnClick)
+
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var db: AppDatabase
+    private lateinit var prefs: PrefsRepository
+    private lateinit var repo: BookRepository
+    private lateinit var vm: AppViewModel
+    private lateinit var timer: SleepTimer
+
+    @Before fun start() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
+        prefs = PrefsRepository(PreferenceDataStoreFactory.create(scope = scope) { java.io.File(tmp.root, "p.preferences_pb") })
+        runBlocking { prefs.setOnboardingDone() }
+        val text = TextStore(tmp.newFolder("texto"))
+        repo = BookRepository(db.bookDao(), prefs, text)
+        // o Dom Casmurro de exemplo ganha texto (10 capítulos), como se tivesse sido importado
+        text.save("dom-casmurro", List(10) { i -> RawChapter("Cap $i", (1..40).joinToString(" ") { "Frase número $it do capítulo $i." }) })
+        val noVoice = object : VoiceSource {
+            override fun list(path: String) = emptyList<String>()
+            override fun open(path: String) = throw java.io.FileNotFoundException(path)
+        }
+        val narrator = Narrator(ctx, text, repo, VoiceInstaller(noVoice, tmp.newFolder("voz"), "t", 1))
+        timer = SleepTimer(scope, onExpire = { narrator.pause() }, setChapterEnd = { narrator.pauseAtChapterEnd = it })
+        vm = AppViewModel(prefs, repo, narrator = narrator, sleepTimer = timer)
+        compose.setContent { HubWiseBooksApp(vm) }
+        compose.mainClock.autoAdvance = false
+        compose.waitUntil(10_000) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.onAllNodes(hasContentDescription("HubWise Books. Toque para continuar")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("HubWise Books. Toque para continuar").click()
+        compose.mainClock.autoAdvance = true
+        waitFor("Olá, Bruno!")
+    }
+
+    @After fun tearDown() {
+        compose.activityRule.scenario.close()
+        db.close()
+        scope.cancel()
+    }
+
+    private fun eventually(timeoutMs: Long = 10_000, condition: () -> Boolean) {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            compose.waitForIdle()
+            if (condition()) return
+            if (System.currentTimeMillis() > end) throw AssertionError("condição não atendida em $timeoutMs ms")
+            Thread.sleep(50)
+        }
+    }
+
+    private fun waitFor(text: String, substring: Boolean = false) {
+        eventually { compose.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(300); compose.waitForIdle()
+    }
+
+    private fun waitForDesc(desc: String) {
+        eventually { compose.onAllNodes(hasContentDescription(desc)).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(300); compose.waitForIdle()
+    }
+
+    private fun book() = runBlocking { db.bookDao().getBook("dom-casmurro") }!!.book
+
+    private fun openPlayer() {
+        compose.onNodeWithText("Continuar").performClick()
+        waitFor("Tocando agora")
+    }
+
+    @Test fun player_tem_os_controles_do_prototipo() {
+        openPlayer()
+        waitForDesc("Ouvir")
+        listOf(
+            "Capítulo anterior", "Voltar 15 segundos", "Avançar 30 segundos", "Próximo capítulo",
+            "Capítulos", "Velocidade: 1.25x", "Timer de desligamento", "Detalhes do livro", "Remover dos favoritos",
+        ).forEach { compose.onNodeWithContentDescription(it).assertExists() }
+        compose.onNodeWithText("Capítulo 4 de 10", substring = true).assertExists()
+        compose.onNodeWithText("Faltam", substring = true).assertExists()
+    }
+
+    @Test fun timer_escolhido_aparece_no_botao() {
+        openPlayer()
+        compose.onNodeWithContentDescription("Timer de desligamento").performClick()
+        waitFor("A leitura pausa sozinha.")
+        compose.onNodeWithText("30 minutos").click()
+        waitForDesc("Timer de desligamento: 30 min")
+        assertEquals(SleepMode.MINUTES, vm.sleep.value.mode)
+        compose.onNodeWithContentDescription("Timer de desligamento: 30 min").performClick()
+        waitFor("Pausa em", substring = true)
+        compose.onNodeWithText("Fim do capítulo").click()
+        waitForDesc("Timer de desligamento: Fim do cap.")
+    }
+
+    @Test fun velocidade_pela_folha_vale_para_o_livro() {
+        openPlayer()
+        compose.onNodeWithContentDescription("Velocidade: 1.25x").performClick()
+        waitFor("Vale para este livro.")
+        compose.onNodeWithContentDescription("Aumentar velocidade").click()
+        eventually { book().speed == 1.5f }
+    }
+
+    @Test fun capitulos_pela_folha_e_avancar_parado_so_muda_a_posicao() {
+        openPlayer()
+        // parado: +30 s muda só a posição salva (trechos de ~2,4 s → vários trechos à frente)
+        val before = book().positionSentence
+        compose.onNodeWithContentDescription("Avançar 30 segundos").performClick()
+        eventually { book().positionSentence > before }
+        val after = book().positionSentence
+        // a tela precisa ver a posição nova antes do próximo toque
+        eventually { vm.playerBook.value?.position?.sentence == after }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Voltar 15 segundos").performClick()
+        eventually { book().positionSentence < after }
+        // a lista de capítulos marca o atual
+        compose.onNodeWithContentDescription("Capítulos").performClick()
+        waitFor("10 no total")
+        compose.onNode(hasText("4. IV", substring = true) and hasClickAction()).assertIsSelected()
+    }
+
+    private fun shot(name: String) {
+        val out = java.io.File("build/capturas").apply { mkdirs() }
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            val v = compose.activity.window.decorView
+            val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+            v.draw(android.graphics.Canvas(bmp))
+            java.io.File(out, "$name.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    @Test fun capturas_a5() {
+        openPlayer()
+        waitForDesc("Ouvir")
+        shot("30-player")
+        compose.onNodeWithContentDescription("Timer de desligamento").performClick()
+        waitFor("A leitura pausa sozinha.")
+        shot("31-player-timer")
+        compose.onNodeWithText("30 minutos").click()
+        waitForDesc("Timer de desligamento: 30 min")
+        compose.onNodeWithContentDescription("Capítulos").performClick()
+        waitFor("10 no total")
+        shot("32-player-capitulos")
+        compose.activity.onBackPressedDispatcher.let { d -> compose.runOnUiThread { d.onBackPressed() } }
+        Thread.sleep(500)
+        compose.onNodeWithText("Biblioteca").click()
+        waitForDesc("Abrir player: Dom Casmurro")
+        shot("33-mini-player")
+    }
+
+    @Test fun mini_player_aparece_fora_do_player_e_abre_o_player() {
+        openPlayer()
+        compose.onNodeWithText("Biblioteca").click()
+        waitForDesc("Abrir player: Dom Casmurro")
+        compose.onNodeWithContentDescription("Tocar").assertExists()
+        compose.onNodeWithContentDescription("Abrir player: Dom Casmurro").performClick()
+        waitFor("Tocando agora")
+        // no próprio Player o mini player some
+        compose.onNodeWithContentDescription("Abrir player: Dom Casmurro").assertDoesNotExist()
+    }
+}

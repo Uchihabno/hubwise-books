@@ -55,7 +55,38 @@ class AppViewModel(
     private val importer: ImportStarter? = null,
     /** narração ao vivo (prévia do A4b); null nos testes, que não têm o motor de voz */
     private val narrator: com.hubwise.books.narration.Narrator? = null,
+    /** A5: timer de desligamento; null nos testes que não usam */
+    private val sleepTimer: com.hubwise.books.narration.SleepTimer? = null,
 ) : ViewModel() {
+
+    val sleep: StateFlow<com.hubwise.books.narration.SleepState> =
+        sleepTimer?.state ?: MutableStateFlow(com.hubwise.books.narration.SleepState())
+
+    fun setSleep(mode: com.hubwise.books.narration.SleepMode, minutes: Int = 0) { sleepTimer?.set(mode, minutes) }
+
+    /** A5 · −15 s / +30 s (pulos por trecho inteiro, decisão D1) */
+    fun seekBy(book: Book, deltaSec: Int) { narrator?.seekBy(book, deltaSec) }
+
+    /** A5 · barra de posição: trecho mais próximo (decisão D2) */
+    fun seekToFraction(book: Book, chapterIndex: Int, fraction: Float) { narrator?.seekToFraction(book, chapterIndex, fraction) }
+
+    /** A5 · velocidade pela folha do Player: vale para este livro, na hora */
+    fun setBookSpeed(book: Book, speed: Float) {
+        viewModelScope.launch {
+            val updated = bookRepo.update(book.id) { it.copy(speed = speed) } ?: return@launch
+            applyToReading(updated)
+        }
+    }
+
+    /** tocando: continua do mesmo trecho com a escolha nova; pausado: não volta a tocar sozinho */
+    private fun applyToReading(updated: Book) {
+        when (phaseOf(updated.id)) {
+            com.hubwise.books.narration.NarratorPhase.PLAYING,
+            com.hubwise.books.narration.NarratorPhase.PREPARING -> narrator?.play(updated)
+            com.hubwise.books.narration.NarratorPhase.PAUSED -> narrator?.stop()
+            else -> Unit
+        }
+    }
 
     val narration: StateFlow<com.hubwise.books.narration.NarratorState> =
         narrator?.state ?: MutableStateFlow(com.hubwise.books.narration.NarratorState())
@@ -228,14 +259,7 @@ class AppViewModel(
                 it.copy(voice = usable, speed = speed, status = if (live) BookStatus.READY else it.status)
             } ?: return@launch
             if (asDefault) prefsRepo.setDefaultNarration(usable, speed)
-            when (phaseOf(id)) {
-                // tocando: continua do mesmo trecho, já na velocidade nova
-                com.hubwise.books.narration.NarratorPhase.PLAYING,
-                com.hubwise.books.narration.NarratorPhase.PREPARING -> narrator?.play(updated)
-                // pausado: não volta a tocar sozinho; a velocidade nova vale no próximo "Ouvir"
-                com.hubwise.books.narration.NarratorPhase.PAUSED -> narrator?.stop()
-                else -> Unit
-            }
+            applyToReading(updated)
             notify(
                 if (live) "Voz ${usable.label} em ${formatSpeed(speed)}. Toque em Ouvir para escutar."
                 else "Voz ${usable.label} e ${formatSpeed(speed)} salvas.",
@@ -286,7 +310,7 @@ class AppViewModel(
             initializer {
                 val container = (this[APPLICATION_KEY] as HubWiseApp).container
                 AppViewModel(container.prefsRepository, container.bookRepository, importer = container.importStarter,
-                    narrator = container.narrator)
+                    narrator = container.narrator, sleepTimer = container.sleepTimer)
             }
         }
     }

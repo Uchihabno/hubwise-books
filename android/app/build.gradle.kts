@@ -15,8 +15,8 @@ android {
         applicationId = "com.hubwise.books"
         minSdk = 26 // Android 8.0 — mesmo piso do teste das vozes (A0)
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5.0-a4b"
+        versionCode = 6
+        versionName = "0.6.0-a5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // a voz (sherpa-onnx) só tem bibliotecas nativas úteis em celulares arm64 (spike A0)
         ndk { abiFilters += listOf("arm64-v8a") }
@@ -55,6 +55,9 @@ dependencies {
     // motor de voz offline (sherpa-onnx v1.13.8, decisão do spike A0). O AAR fica em libs/,
     // fora do Git: android/spike-tts/scripts/baixar-sherpa-onnx.ps1 baixa e confere o SHA-256.
     implementation(files("libs/sherpa-onnx-1.13.8.aar"))
+    // A5: notificação, tela de bloqueio, fone e Bluetooth (sessão de mídia padrão do Android)
+    implementation(libs.media3.session)
+    implementation(libs.media3.common)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)

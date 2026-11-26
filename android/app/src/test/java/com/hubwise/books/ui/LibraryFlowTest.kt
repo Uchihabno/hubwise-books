@@ -389,7 +389,7 @@ class LibraryFlowTest {
     @Test fun remover_livro_do_player_esvazia_o_player() {
         compose.onNodeWithText("Continuar").performClick()
         waitFor("não tem texto para ler", substring = true)
-        compose.onNodeWithText("Ver detalhes").performClick()
+        compose.onNodeWithContentDescription("Detalhes do livro").performClick()
         waitFor("Capítulos")
         compose.onNodeWithContentDescription("Mais ações").performClick()
         waitFor("Remover da biblioteca")

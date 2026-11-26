@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- O A1 não pede nenhuma permissão. Cada permissão nova entra com o
-         incremento que precisar dela e é registrada em DECISOES.md. -->
+    <!-- Cada permissão entra com o incremento que precisar dela e é registrada em DECISOES.md.
+         A5: serviço de mídia em primeiro plano (ouvir com a tela apagada). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <application
         android:name=".HubWiseApp"
@@ -21,5 +23,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- A5: sessão de mídia (notificação, tela de bloqueio, fone, Bluetooth) -->
+        <service
+            android:name=".narration.PlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

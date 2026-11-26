@@ -11,6 +11,17 @@ import com.hubwise.books.importer.ImportStarter
 import com.hubwise.books.importer.TextStore
 import com.hubwise.books.narration.AssetVoiceSource
 import com.hubwise.books.narration.Narrator
+import com.hubwise.books.domain.Book
+import com.hubwise.books.domain.BookStatus
+import com.hubwise.books.narration.NarratorPlayer
+import com.hubwise.books.narration.SleepTimer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import com.hubwise.books.narration.VoiceInstaller
 import java.io.File
 
@@ -52,4 +63,24 @@ class AppContainer(context: Context) {
         )
     }
     val narrator: Narrator by lazy { Narrator(appContext, textStore, bookRepository, voiceInstaller) }
+
+    // ---- A5 · player real (serviço de mídia, timer) ----
+    /** escopo do app inteiro: vive enquanto o processo vive (a tela pode fechar) */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** livro carregado no player (o mesmo da aba Player), visto também pelo serviço de mídia */
+    val playerBook: StateFlow<Book?> by lazy {
+        combine(bookRepository.books, prefsRepository.prefs) { list, p ->
+            list.firstOrNull { it.id == p.playerBookId && it.status == BookStatus.READY }
+        }.stateIn(appScope, SharingStarted.Eagerly, null)
+    }
+
+    val sleepTimer: SleepTimer by lazy {
+        SleepTimer(appScope, onExpire = { narrator.pause() }, setChapterEnd = { narrator.pauseAtChapterEnd = it }).also { t ->
+            narrator.onChapterEndPause = { t.chapterEndReached() }
+        }
+    }
+
+    /** o "Player" que o Android enxerga (notificação, fone, tela de bloqueio) */
+    val mediaPlayer: NarratorPlayer by lazy { NarratorPlayer(narrator, playerBook, appScope) }
 }
