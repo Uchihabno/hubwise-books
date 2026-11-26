@@ -6,6 +6,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.SystemClock
 import android.util.Log
 import com.hubwise.books.data.BookRepository
 import com.hubwise.books.domain.Book
@@ -17,6 +18,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +61,22 @@ data class NarratorState(
     val sentence: Int = 0,
     val sentences: Int = 0,
     val message: String? = null,
-)
+    /** duração real do trecho atual (s), quando ele começou a tocar (SystemClock.elapsedRealtime) e quanto já tinha tocado ao pausar */
+    val sentenceSec: Double = 0.0,
+    val sentenceAt: Long = 0L,
+    val heardSec: Double = 0.0,
+) {
+    /** quanto do trecho atual já foi ouvido, de 0 a 1 (para a barra andar suave entre trechos) */
+    fun sentenceProgress(nowMs: Long): Float {
+        if (sentenceSec <= 0.0) return 0f
+        val heard = when (phase) {
+            NarratorPhase.PLAYING -> if (sentenceAt > 0) (nowMs - sentenceAt) / 1000.0 else 0.0
+            NarratorPhase.PAUSED -> heardSec
+            else -> 0.0
+        }
+        return (heard / sentenceSec).coerceIn(0.0, 1.0).toFloat()
+    }
+}
 
 class Narrator(
     private val context: Context,
@@ -184,7 +201,11 @@ class Narrator(
         val phase = _state.value.phase
         if (phase != NarratorPhase.PLAYING && phase != NarratorPhase.PREPARING) return
         runCatching { track?.pause() }
-        _state.update { it.copy(phase = NarratorPhase.PAUSED) }
+        val now = SystemClock.elapsedRealtime()
+        _state.update {
+            val heard = if (it.sentenceAt > 0) ((now - it.sentenceAt) / 1000.0).coerceIn(0.0, it.sentenceSec) else 0.0
+            it.copy(phase = NarratorPhase.PAUSED, heardSec = heard)
+        }
     }
 
     fun resume() {
@@ -194,7 +215,9 @@ class Narrator(
             return
         }
         runCatching { track?.play() }
-        _state.update { it.copy(phase = NarratorPhase.PLAYING, message = null) }
+        val now = SystemClock.elapsedRealtime()
+        // o relógio do trecho continua de onde parou
+        _state.update { it.copy(phase = NarratorPhase.PLAYING, message = null, sentenceAt = now - (it.heardSec * 1000).toLong()) }
     }
 
     fun stop() {
@@ -288,6 +311,12 @@ class Narrator(
                 try {
                     for (samples in queue) {
                         ensureActive()
+                        // pausado: a esteira espera aqui. Nada de empurrar trechos para o buffer,
+                        // avançar a barra ou salvar uma posição que ninguém ouviu.
+                        if (_state.value.phase == NarratorPhase.PAUSED) {
+                            _state.first { it.phase != NarratorPhase.PAUSED || it.bookId != book.id }
+                            ensureActive()
+                        }
                         // salva ANTES de tocar: ao voltar, o trecho interrompido é repetido do começo
                         val saved = savePosition(book.id, ch, idx, parts.size, chapterSec)
                         if (!saved) {
@@ -298,7 +327,8 @@ class Narrator(
                         }
                         val n = idx + 1
                         durations[idx] = samples.size / rate
-                        _state.update { it.copy(sentence = n) }
+                        val at = SystemClock.elapsedRealtime()
+                        _state.update { it.copy(sentence = n, sentenceSec = durations[idx], sentenceAt = at, heardSec = 0.0) }
                         // bloqueia enquanto o áudio toca (ou enquanto está pausado): é o "relógio" da leitura
                         val written = withContext(Dispatchers.IO) { out.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING) }
                         ensureActive() // parado/trocado durante o trecho: não segue para o próximo

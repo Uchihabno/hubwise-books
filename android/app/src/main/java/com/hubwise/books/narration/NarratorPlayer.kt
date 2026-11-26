@@ -62,7 +62,7 @@ class NarratorPlayer(
         val chapterMs = (b.chapters[chapter].durationSec * 1000L / speed).toLong()
         val positionMs = when {
             mine && st.sentences > 0 && (phase == NarratorPhase.PLAYING || phase == NarratorPhase.PAUSED) ->
-                chapterMs * (st.sentence - 1).coerceAtLeast(0) / st.sentences
+                (chapterMs * ((st.sentence - 1).coerceAtLeast(0) + st.sentenceProgress(android.os.SystemClock.elapsedRealtime())) / st.sentences).toLong()
             chapter == b.position.chapterIndex -> (b.position.sec * 1000L / speed).toLong()
             else -> 0L
         }.coerceIn(0, chapterMs)
@@ -104,7 +104,10 @@ class NarratorPlayer(
                 },
             )
             .setContentPositionMs(
-                if (phase == NarratorPhase.PLAYING) PositionSupplier.getExtrapolating(positionMs, 1f)
+                if (phase == NarratorPhase.PLAYING && st.sentenceSec > 0 && st.sentences > 0) {
+                    // ritmo da barra: a fatia do capítulo de um trecho, no tempo real desse trecho
+                    PositionSupplier.getExtrapolating(positionMs, ((chapterMs.toDouble() / st.sentences) / (st.sentenceSec * 1000)).toFloat().coerceIn(0.2f, 5f))
+                }
                 else PositionSupplier.getConstant(positionMs),
             )
             .setSeekBackIncrementMs(15_000)

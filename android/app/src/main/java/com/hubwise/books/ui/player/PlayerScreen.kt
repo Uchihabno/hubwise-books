@@ -33,6 +33,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,15 +102,16 @@ data class PlayerView(
     val status: String,
 )
 
-fun playerView(b: Book, st: NarratorState): PlayerView {
+fun playerView(b: Book, st: NarratorState, nowMs: Long = android.os.SystemClock.elapsedRealtime()): PlayerView {
     val mine = st.bookId == b.id
     val phase = if (mine) st.phase else NarratorPhase.IDLE
     val reading = phase == NarratorPhase.PLAYING || phase == NarratorPhase.PAUSED || phase == NarratorPhase.PREPARING
     val chapter = (if (mine && reading) st.chapterIndex else b.position.chapterIndex).coerceIn(0, (b.chapters.size - 1).coerceAtLeast(0))
     val rawSec = b.chapters.getOrNull(chapter)?.durationSec ?: 0
     val fraction = when {
+        // dentro do trecho, a barra anda pelo tempo real do áudio (não pula de trecho em trecho)
         mine && st.sentences > 0 && (phase == NarratorPhase.PLAYING || phase == NarratorPhase.PAUSED) ->
-            (st.sentence - 1).coerceAtLeast(0).toFloat() / st.sentences
+            ((st.sentence - 1).coerceAtLeast(0) + st.sentenceProgress(nowMs)) / st.sentences
         chapter == b.position.chapterIndex && rawSec > 0 -> b.position.sec.toFloat() / rawSec
         else -> 0f
     }.coerceIn(0f, 1f)
@@ -134,6 +137,15 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
     val st by vm.narration.collectAsStateWithLifecycle()
     val sleep by vm.sleep.collectAsStateWithLifecycle()
     var sheet by rememberSaveable { mutableStateOf<PlayerSheet?>(null) }
+    // relógio da barra: só corre enquanto lê
+    var now by remember { mutableStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(st.phase, st.sentence) {
+        now = android.os.SystemClock.elapsedRealtime()
+        while (st.phase == NarratorPhase.PLAYING) {
+            delay(250)
+            now = android.os.SystemClock.elapsedRealtime()
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().background(c.bg).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -165,7 +177,7 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
             return@Column
         }
         val hasText = remember(b.id) { vm.canNarrate(b) }
-        val v = playerView(b, st)
+        val v = playerView(b, st, now)
 
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             BookCover(b.title, b.author, b.cover, width = 176.dp)
