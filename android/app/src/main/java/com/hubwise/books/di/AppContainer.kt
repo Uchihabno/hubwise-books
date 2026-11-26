@@ -21,6 +21,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import com.hubwise.books.data.ListeningLog
+import com.hubwise.books.data.PronunciationRepository
+import com.hubwise.books.domain.Pronouncer
 import kotlinx.coroutines.flow.stateIn
 import com.hubwise.books.narration.VoiceInstaller
 import java.io.File
@@ -62,7 +68,25 @@ class AppContainer(context: Context) {
             sizeMb = Narrator.VOICE_SIZE_MB,
         )
     }
-    val narrator: Narrator by lazy { Narrator(appContext, textStore, bookRepository, voiceInstaller) }
+    // ---- A7 · dicionário de pronúncia e tempo ouvido ----
+    val pronunciationRepository: PronunciationRepository by lazy { PronunciationRepository(database.pronunciationDao()) }
+    val listeningLog: ListeningLog by lazy { ListeningLog(database.listeningDao(), appScope) }
+    /** o dicionário pronto para usar, sempre atualizado (vale na hora, inclusive com o livro tocando) */
+    private val pronouncer: StateFlow<Pronouncer> by lazy {
+        pronunciationRepository.rules.map { Pronouncer(it) }.stateIn(appScope, SharingStarted.Eagerly, Pronouncer.NONE)
+    }
+
+    val narrator: Narrator by lazy {
+        Narrator(
+            appContext, textStore, bookRepository, voiceInstaller,
+            pronouncer = { pronouncer.value },
+            onListened = { listeningLog.add(it) },
+            onIdle = { listeningLog.flush() },
+        ).also { n ->
+            // dicionário mudou com o livro tocando: a palavra nova vale já (H1.3)
+            appScope.launch { pronouncer.drop(1).collect { n.dictionaryChanged() } }
+        }
+    }
 
     // ---- A5 · player real (serviço de mídia, timer) ----
     /** escopo do app inteiro: vive enquanto o processo vive (a tela pode fechar) */

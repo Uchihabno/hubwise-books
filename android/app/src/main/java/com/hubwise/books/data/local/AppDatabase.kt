@@ -14,10 +14,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  *   v2 (A3): coluna sourceHash (impressão digital do arquivo importado)
  *   v3 (A4b): coluna positionSentence; vozes fora do catálogo viram Faber;
  *             livros importados (com sourceHash) ficam prontos para ouvir
+ *   v4 (A7): tabelas pronunciations (dicionário de pronúncia) e listening_days (tempo ouvido)
  */
-@Database(entities = [BookEntity::class, ChapterEntity::class], version = 3, exportSchema = true)
+@Database(
+    entities = [BookEntity::class, ChapterEntity::class, PronunciationEntity::class, ListeningDayEntity::class],
+    version = 4,
+    exportSchema = true,
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
+    abstract fun pronunciationDao(): PronunciationDao
+    abstract fun listeningDao(): ListeningDao
 
     companion object {
         /** v1 → v2: só acrescenta a coluna; os livros existentes ficam com null */
@@ -38,8 +45,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 → v4 (A7): só tabelas novas; nada dos livros muda */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `pronunciations` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`word` TEXT NOT NULL, `wordKey` TEXT NOT NULL, `sayAs` TEXT NOT NULL)",
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_pronunciations_wordKey` ON `pronunciations` (`wordKey`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `listening_days` (`day` TEXT NOT NULL, `seconds` INTEGER NOT NULL, PRIMARY KEY(`day`))")
+            }
+        }
+
         /** TODAS as migrações, em ordem. Toda versão nova do banco entra aqui (o teste confere). */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "hubwise-books.db")

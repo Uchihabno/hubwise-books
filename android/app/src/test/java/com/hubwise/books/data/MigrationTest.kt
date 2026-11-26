@@ -59,4 +59,23 @@ class MigrationTest {
             assertEquals(0, c.getInt(6))
         }
     }
+
+    /** A7: tabelas novas; os livros continuam como estavam */
+    @Test fun migra_v3_para_v4() {
+        helper.createDatabase("teste4.db", 3).apply {
+            val cols = "id,title,author,category,format,fileName,fileSizeKb,pages,importedAt,coverHue,coverMotif," +
+                "status,voice,speed,favorite,chapterIndex,positionSec,lastPlayedAt,completed,sourceHash,positionSentence"
+            execSQL("INSERT INTO books ($cols) VALUES ('imp','Mistborn','B','LITERATURA','EPUB','m.epub',1,1,1,1,'ARCS','READY','FABER',1.25,0,2,90,9,0,'abc',7)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("teste4.db", 4, true, *AppDatabase.MIGRATIONS)
+        db.query("SELECT positionSentence, speed FROM books").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(7, c.getInt(0))
+            assertEquals(1.25f, c.getFloat(1))
+        }
+        db.execSQL("INSERT INTO pronunciations(word, wordKey, sayAs) VALUES ('Wax', 'wax', 'Uéks')")
+        db.execSQL("INSERT INTO listening_days(day, seconds) VALUES ('2026-11-26', 60)")
+        db.query("SELECT COUNT(*) FROM pronunciations").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+    }
 }

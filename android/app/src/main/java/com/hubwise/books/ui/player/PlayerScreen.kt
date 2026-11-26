@@ -490,10 +490,11 @@ fun MiniPlayer(vm: AppViewModel, onOpen: () -> Unit) {
     val b = book ?: return
     val v = playerView(b, st)
     val hasText = remember(b.id) { vm.canNarrate(b) }
+    Column(Modifier.fillMaxWidth().background(c.surface2)) {
+    MiniProgress(vm, b, st)
     Row(
         Modifier
             .fillMaxWidth()
-            .background(c.surface2)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -534,5 +535,24 @@ fun MiniPlayer(vm: AppViewModel, onOpen: () -> Unit) {
                 tint = c.accent,
             )
         }
+    }
+    }
+}
+
+/** A7 · H3: barrinha do capítulo no mini player; só ela se redesenha a cada segundo */
+@Composable
+private fun MiniProgress(vm: AppViewModel, b: Book, st: NarratorState) {
+    val c = HubWiseTheme.colors
+    var tick by remember { mutableStateOf(0L) }
+    val playing = st.bookId == b.id && st.phase == NarratorPhase.PLAYING
+    LaunchedEffect(playing) {
+        while (playing) {
+            delay(1_000)
+            tick++
+        }
+    }
+    val fraction = remember(tick, st, b) { playerView(b, st, heard = vm.heard()).fraction }
+    Box(Modifier.fillMaxWidth().height(2.dp).background(c.surface3)) {
+        Box(Modifier.fillMaxWidth(fraction).height(2.dp).background(c.primary))
     }
 }

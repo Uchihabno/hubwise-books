@@ -57,7 +57,52 @@ class AppViewModel(
     private val narrator: com.hubwise.books.narration.Narrator? = null,
     /** A5: timer de desligamento; null nos testes que não usam */
     private val sleepTimer: com.hubwise.books.narration.SleepTimer? = null,
+    /** A7: dicionário de pronúncia e tempo ouvido; null nos testes que não usam */
+    private val pronunciations: com.hubwise.books.data.PronunciationRepository? = null,
+    private val listening: com.hubwise.books.data.ListeningLog? = null,
+    private val today: () -> java.time.LocalDate = java.time.LocalDate::now,
 ) : ViewModel() {
+
+    // ---- A7 · dicionário de pronúncia ----
+    val pronunciationItems: StateFlow<List<com.hubwise.books.data.PronunciationRepository.Item>> =
+        (pronunciations?.items ?: kotlinx.coroutines.flow.flowOf(emptyList()))
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val previewing: StateFlow<com.hubwise.books.narration.Narrator.Preview> =
+        narrator?.previewing ?: MutableStateFlow(com.hubwise.books.narration.Narrator.Preview.IDLE)
+
+    /** fala o texto com a voz do app (▶ Ouvir do dicionário), na velocidade padrão */
+    fun previewPronunciation(text: String) {
+        narrator?.preview(text, speed = prefs.value?.defaultSpeed ?: 1f) { msg -> notify(msg) }
+    }
+
+    /** devolve true se salvou; senão avisa o motivo */
+    fun savePronunciation(id: Long?, word: String, sayAs: String, onSaved: () -> Unit) {
+        val repo = pronunciations ?: return
+        viewModelScope.launch {
+            when (repo.save(id, word, sayAs)) {
+                com.hubwise.books.data.PronunciationRepository.SaveResult.SAVED -> {
+                    notify("“${word.trim()}” agora soa como “${sayAs.trim()}”.")
+                    onSaved()
+                }
+                com.hubwise.books.data.PronunciationRepository.SaveResult.EMPTY -> notify("Preencha a palavra e como ela deve soar.")
+                com.hubwise.books.data.PronunciationRepository.SaveResult.DUPLICATE -> notify("“${word.trim()}” já está no dicionário.")
+            }
+        }
+    }
+
+    fun deletePronunciation(id: Long, word: String) {
+        viewModelScope.launch {
+            pronunciations?.delete(id)
+            notify("“$word” saiu do dicionário.")
+        }
+    }
+
+    // ---- A7 · estatísticas ----
+    val stats: StateFlow<com.hubwise.books.domain.ListeningStats?> =
+        combine(listening?.days ?: kotlinx.coroutines.flow.flowOf(emptyMap()), bookRepo.books) { days, list ->
+            com.hubwise.books.domain.StatsRules.compute(days, list, today())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val sleep: StateFlow<com.hubwise.books.narration.SleepState> =
         sleepTimer?.state ?: MutableStateFlow(com.hubwise.books.narration.SleepState())
@@ -323,7 +368,8 @@ class AppViewModel(
             initializer {
                 val container = (this[APPLICATION_KEY] as HubWiseApp).container
                 AppViewModel(container.prefsRepository, container.bookRepository, importer = container.importStarter,
-                    narrator = container.narrator, sleepTimer = container.sleepTimer)
+                    narrator = container.narrator, sleepTimer = container.sleepTimer,
+                    pronunciations = container.pronunciationRepository, listening = container.listeningLog)
             }
         }
     }

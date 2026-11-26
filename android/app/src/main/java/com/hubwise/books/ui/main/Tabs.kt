@@ -77,7 +77,7 @@ private fun TabPage(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun ProfileTab(vm: AppViewModel) {
+fun ProfileTab(vm: AppViewModel, onOpenPronunciation: () -> Unit = {}) {
     val c = HubWiseTheme.colors
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val dark = (prefs?.theme ?: ThemeMode.DARK) == ThemeMode.DARK
@@ -88,7 +88,14 @@ fun ProfileTab(vm: AppViewModel) {
             .orEmpty()
     }
     val preview = rememberVoicePreview()
+    val stats by vm.stats.collectAsStateWithLifecycle()
+    val dictionary by vm.pronunciationItems.collectAsStateWithLifecycle()
     TabPage("Perfil") {
+        // A7 · H2 — o seu tempo ouvindo
+        Text("Seu tempo ouvindo", style = MaterialTheme.typography.labelMedium, color = c.text3)
+        Spacer(Modifier.height(8.dp))
+        stats?.let { com.hubwise.books.ui.profile.StatsSection(it) }
+        Spacer(Modifier.height(24.dp))
         Text("Aparência", style = MaterialTheme.typography.labelMedium, color = c.text3)
         Spacer(Modifier.height(8.dp))
         Row(
@@ -135,6 +142,14 @@ fun ProfileTab(vm: AppViewModel) {
             preview.stop()
             vm.stepDefaultSpeed(if (next > speed) +1 else -1)
         }
+
+        Spacer(Modifier.height(16.dp))
+        // A7 · H1 — dicionário de pronúncia
+        com.hubwise.books.ui.profile.ProfileLink(
+            "Pronúncia",
+            if (dictionary.isEmpty()) "Ensine a voz a falar nomes do jeito certo" else "${dictionary.size} palavra(s) no dicionário",
+            onOpenPronunciation,
+        )
 
         Spacer(Modifier.height(24.dp))
         Text("Sobre", style = MaterialTheme.typography.labelMedium, color = c.text3)
