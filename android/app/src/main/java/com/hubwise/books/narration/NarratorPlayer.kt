@@ -60,7 +60,11 @@ class NarratorPlayer(
         val art = runCatching { CoverArtwork.png(b) }.getOrNull()
         val speed = b.speed.coerceAtLeast(0.1f)
         val chapterMs = (b.chapters[chapter].durationSec * 1000L / speed).toLong()
+        val heard = narrator.heard()
         val positionMs = when {
+            mine && heard != null && heard.bookId == b.id && heard.chapter == st.chapterIndex && st.sentences > 0 &&
+                (phase == NarratorPhase.PLAYING || phase == NarratorPhase.PAUSED) ->
+                (chapterMs * (heard.sentence + heard.within) / st.sentences).toLong()
             mine && st.sentences > 0 && (phase == NarratorPhase.PLAYING || phase == NarratorPhase.PAUSED) ->
                 (chapterMs * ((st.sentence - 1).coerceAtLeast(0) + st.sentenceProgress(android.os.SystemClock.elapsedRealtime())) / st.sentences).toLong()
             chapter == b.position.chapterIndex -> (b.position.sec * 1000L / speed).toLong()

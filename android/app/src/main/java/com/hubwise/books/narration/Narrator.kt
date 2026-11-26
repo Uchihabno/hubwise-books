@@ -107,7 +107,33 @@ class Narrator(
     fun hasText(book: Book): Boolean = textStore.hasChapter(book.id, 0)
 
     /** capítulo sendo lido agora: trechos e a duração real dos que já foram gerados (A5: pulos e barra) */
-    private class Reading(val book: Book, val chapter: Int, val parts: List<String>, val durations: DoubleArray)
+    private class Reading(val book: Book, val chapter: Int, val parts: List<String>, val durations: DoubleArray) {
+        /** onde cada trecho começa no alto-falante (em amostras desde o início da leitura) e quantas amostras tem */
+        val startFrame = LongArray(parts.size) { -1L }
+        val frames = IntArray(parts.size)
+    }
+
+    /** O que o alto-falante já tocou de verdade: trecho (a partir de 0) e quanto dele (0 a 1). */
+    data class Heard(val bookId: String, val chapter: Int, val sentence: Int, val within: Float)
+
+    /**
+     * Posição real do áudio, lida do próprio alto-falante (não de estimativa):
+     * a barra acompanha o som exatamente, e para junto na pausa.
+     */
+    fun heard(): Heard? {
+        val r = reading ?: return null
+        val t = track ?: return null
+        val head = runCatching { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL }.getOrNull() ?: return null
+        var idx = -1
+        for (i in r.startFrame.indices) {
+            val s = r.startFrame[i]
+            if (s < 0 || s > head) break
+            idx = i
+        }
+        if (idx < 0) return null // ainda tocando o fim do capítulo anterior
+        val within = if (r.frames[idx] > 0) ((head - r.startFrame[idx]).toFloat() / r.frames[idx]).coerceIn(0f, 1f) else 0f
+        return Heard(r.book.id, r.chapter, idx, within)
+    }
     @Volatile private var reading: Reading? = null
 
     /** A5 · timer "fim do capítulo": ao terminar o capítulo atual, para e guarda o começo do próximo */
@@ -327,6 +353,7 @@ class Narrator(
                         }
                         val n = idx + 1
                         durations[idx] = samples.size / rate
+                        reading?.let { r -> if (r.chapter == ch) { r.startFrame[idx] = framesWritten; r.frames[idx] = samples.size } }
                         val at = SystemClock.elapsedRealtime()
                         _state.update { it.copy(sentence = n, sentenceSec = durations[idx], sentenceAt = at, heardSec = 0.0) }
                         // bloqueia enquanto o áudio toca (ou enquanto está pausado): é o "relógio" da leitura

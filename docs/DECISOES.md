@@ -353,3 +353,4 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 |---|---|---|
 | A5-17 | Pausado, a esteira de reprodução espera: não empurra trechos para o buffer, não avança a barra e não salva posição | O PO viu a barra correr com o livro pausado; a posição ficava salva à frente do que foi ouvido |
 | A5-18 | A barra e o relógio andam suave dentro do trecho, pelo tempo real do áudio (e congelam na pausa); no fim do trecho chegam exatamente à fatia dele | O PO viu o relógio pulando de trecho em trecho |
+| A5-19 | A barra e o relógio leem a posição real do alto-falante (amostras já tocadas, `playbackHeadPosition`) e sabem onde cada trecho começa; a estimativa por tempo fica só como reserva | O PO viu o relógio pular ~6 s ao tirar da pausa: o trecho "atual" da leitura fica à frente do som (o buffer do alto-falante guarda o fim do trecho anterior) |
