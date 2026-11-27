@@ -91,6 +91,13 @@ fun AboutScreen(onBack: () -> Unit) {
     SubPage("Sobre e licenças", onBack) {
         Text("HubWise Books $version", style = MaterialTheme.typography.titleMedium, color = c.text)
         Text("Conhecimento que acompanha você.", style = MaterialTheme.typography.bodyMedium, color = c.text2)
+        if (com.hubwise.books.ui.expired.TestExpiryGate.isTestBuild()) {
+            Text(
+                "Versão de teste · válida até ${com.hubwise.books.ui.expired.TestExpiryGate.expiresLabel()}",
+                style = MaterialTheme.typography.labelMedium,
+                color = c.accent,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         Text(
             "A voz é gerada no seu celular, sem internet. Seus livros, capas e progresso ficam só neste aparelho.",
