@@ -50,7 +50,8 @@ object Samples {
     }
 
     /** EPUB 3 com sumário (nav), capa sem texto e um arquivo de créditos curto. */
-    fun epub(drm: Boolean = false, epub2: Boolean = false): ByteArray {
+    /** cover: como o EPUB declara a capa — "property" (EPUB 3), "meta" (EPUB 2), "guide" ou "name" (só o nome do arquivo) */
+    fun epub(drm: Boolean = false, epub2: Boolean = false, cover: String? = null, coverImage: ByteArray = jpeg()): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z ->
             // o "mimetype" vem primeiro e sem compressão (regra do EPUB)
@@ -68,12 +69,26 @@ object Samples {
             val items = CHAPTERS.indices.joinToString("") { """<item id="c${it + 1}" href="Text/c${it + 1}.xhtml" media-type="application/xhtml+xml"/>""" }
             val spine = CHAPTERS.indices.joinToString("") { """<itemref idref="c${it + 1}"/>""" }
             val navItem = if (epub2) """<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>""" else """<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>"""
-            put(
-                "OEBPS/content.opf",
-                """<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>$TITLE</dc:title><dc:creator>$AUTHOR</dc:creator><dc:language>pt-BR</dc:language></metadata>""" +
-                    """<manifest><item id="cover" href="Text/cover.xhtml" media-type="application/xhtml+xml"/>$items$navItem</manifest><spine${if (epub2) " toc=\"ncx\"" else ""}><itemref idref="cover"/>$spine</spine></package>""",
-            )
-            put("OEBPS/Text/cover.xhtml", """<html><body><h1>$TITLE</h1><p>$AUTHOR</p></body></html>""")
+            fun putBytes(name: String, bytes: ByteArray) {
+                z.putNextEntry(ZipEntry(name)); z.write(bytes); z.closeEntry()
+            }
+            val imgName = if (cover == "name") "Images/cover-art.jpg" else "Images/i1.jpg"
+            val imgItem = when (cover) {
+                null -> ""
+                "property" -> """<item id="img1" href="$imgName" media-type="image/jpeg" properties="cover-image"/>"""
+                else -> """<item id="img1" href="$imgName" media-type="image/jpeg"/>"""
+            } + if (cover != null) """<item id="img2" href="Images/outra.jpg" media-type="image/jpeg"/>""" else ""
+            val meta = if (cover == "meta") """<meta name="cover" content="img1"/>""" else ""
+            val guide = if (cover == "guide") """<guide><reference type="cover" href="Text/cover.xhtml"/></guide>""" else ""
+            if (cover != null) {
+                putBytes("OEBPS/$imgName", coverImage)
+                putBytes("OEBPS/Images/outra.jpg", jpeg(10, 10))
+            }
+            put("OEBPS/content.opf",
+                """<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>$TITLE</dc:title><dc:creator>$AUTHOR</dc:creator><dc:language>pt-BR</dc:language>$meta</metadata>""" +
+                    """<manifest><item id="cover" href="Text/cover.xhtml" media-type="application/xhtml+xml"/>$imgItem$items$navItem</manifest><spine${if (epub2) " toc=\"ncx\"" else ""}><itemref idref="cover"/>$spine</spine>$guide</package>""")
+            val img = if (cover == "guide") """<img src="../$imgName"/>""" else ""
+            put("OEBPS/Text/cover.xhtml", """<html><body>$img<h1>$TITLE</h1><p>$AUTHOR</p></body></html>""")
             CHAPTERS.forEachIndexed { i, (t, ps) ->
                 put("OEBPS/Text/c${i + 1}.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body><h2>$t</h2>${ps.joinToString("") { "<p>$it</p>" }}</body></html>""")
             }
@@ -86,6 +101,13 @@ object Samples {
             }
         }
         return out.toByteArray()
+    }
+
+    /** imagem JPEG de verdade (a capa) */
+    fun jpeg(w: Int = 300, h: Int = 450): ByteArray {
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(android.graphics.Color.rgb(200, 60, 40))
+        return ByteArrayOutputStream().also { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
     }
 
     /**

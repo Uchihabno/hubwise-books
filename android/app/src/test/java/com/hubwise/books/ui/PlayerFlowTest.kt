@@ -143,7 +143,7 @@ class PlayerFlowTest {
 
     private fun openPlayer() {
         compose.onNodeWithText("Continuar").performClick()
-        waitFor("Tocando agora")
+        waitFor("TOCANDO AGORA")
     }
 
     @Test fun player_tem_os_controles_do_prototipo() {
@@ -151,10 +151,21 @@ class PlayerFlowTest {
         waitForDesc("Ouvir")
         listOf(
             "Capítulo anterior", "Voltar 15 segundos", "Avançar 30 segundos", "Próximo capítulo",
-            "Capítulos", "Velocidade: 1.25x", "Timer de desligamento", "Detalhes do livro", "Remover dos favoritos",
+            "Capítulos", "Texto do livro", "Timer de desligamento", "Detalhes do livro", "Remover dos favoritos",
+            "Minimizar o player",
         ).forEach { compose.onNodeWithContentDescription(it).assertExists() }
         compose.onNodeWithText("Capítulo 4 de 10", substring = true).assertExists()
         compose.onNodeWithText("Faltam", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Voz e velocidade: ", substring = true).assertExists()
+        // UX 2.0 · D1: tela cheia, sem barra inferior nem mini player
+        compose.onNodeWithText("Biblioteca").assertDoesNotExist()
+    }
+
+    @Test fun minimizar_volta_para_onde_estava() {
+        openPlayer()
+        compose.onNodeWithContentDescription("Minimizar o player").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("Olá, Bruno!")
+        waitForDesc("Abrir player: Dom Casmurro")
     }
 
     @Test fun timer_escolhido_aparece_no_botao() {
@@ -174,8 +185,10 @@ class PlayerFlowTest {
 
     @Test fun velocidade_pela_folha_vale_para_o_livro() {
         openPlayer()
-        compose.onNodeWithContentDescription("Velocidade: 1.25x").performClick()
-        waitFor("Vale para este livro.")
+        compose.onNodeWithContentDescription("Voz e velocidade: ", substring = true).performClick()
+        waitFor("Vale para este livro, na hora.")
+        // a voz do livro também fica aqui (UX 2.0 · D2); a Santa ainda não pode ser escolhida
+        compose.onNode(hasText("Santa") and hasClickAction()).assertIsNotEnabled()
         compose.onNodeWithContentDescription("Aumentar velocidade").click()
         eventually { book().speed == 1.5f }
     }
@@ -221,8 +234,13 @@ class PlayerFlowTest {
         compose.onNodeWithContentDescription("Capítulos").performClick()
         waitFor("10 no total")
         shot("32-player-capitulos")
+        // o voltar fecha a folha e, depois, minimiza o Player
         compose.activity.onBackPressedDispatcher.let { d -> compose.runOnUiThread { d.onBackPressed() } }
-        Thread.sleep(500)
+        Thread.sleep(500); compose.waitForIdle()
+        if (compose.onAllNodes(hasContentDescription("Minimizar o player")).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithContentDescription("Minimizar o player").performSemanticsAction(SemanticsActions.OnClick)
+        }
+        waitFor("Olá, Bruno!")
         compose.onNodeWithText("Biblioteca").click()
         waitForDesc("Abrir player: Dom Casmurro")
         shot("33-mini-player")
@@ -232,7 +250,7 @@ class PlayerFlowTest {
         // começo do capítulo IV, com trecho salvo
         runBlocking { repo.update("dom-casmurro") { it.copy(position = com.hubwise.books.domain.Position(3, 0, 0)) } }
         openPlayer()
-        compose.onNodeWithContentDescription("Mostrar texto").performClick()
+        compose.onNodeWithContentDescription("Texto do livro").performSemanticsAction(SemanticsActions.OnClick)
         // capítulo IV (índice 3): os trechos do texto, com o salvo (0) como atual
         waitFor("Frase número 1 do capítulo 3.", substring = true)
         compose.onNode(hasStateDescription("Trecho atual")).assertExists()
@@ -248,11 +266,13 @@ class PlayerFlowTest {
         compose.onNodeWithText("Voltar ao trecho atual").performClick()
         eventually { compose.onAllNodes(hasText("Voltar ao trecho atual")).fetchSemanticsNodes().isEmpty() }
         // tamanho da letra fica salvo
+        compose.onNodeWithContentDescription("Letra maior").assertDoesNotExist() // o A−/A/A+ fica no "Aa"
+        compose.onNodeWithContentDescription("Tamanho da letra").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithContentDescription("Letra maior").performSemanticsAction(SemanticsActions.OnClick)
         eventually { vm.prefs.value?.textSize == 2 }
         // a escolha Capa/Texto fica salva
         eventually { vm.prefs.value?.playerShowsText == true }
-        compose.onNodeWithContentDescription("Mostrar capa").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription("Texto do livro").performSemanticsAction(SemanticsActions.OnClick)
         eventually { vm.prefs.value?.playerShowsText == false }
     }
 
@@ -294,11 +314,13 @@ class PlayerFlowTest {
 
     @Test fun mini_player_aparece_fora_do_player_e_abre_o_player() {
         openPlayer()
+        compose.onNodeWithContentDescription("Minimizar o player").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("Olá, Bruno!")
         compose.onNodeWithText("Biblioteca").click()
         waitForDesc("Abrir player: Dom Casmurro")
         compose.onNodeWithContentDescription("Tocar").assertExists()
         compose.onNodeWithContentDescription("Abrir player: Dom Casmurro").performClick()
-        waitFor("Tocando agora")
+        waitFor("TOCANDO AGORA")
         // no próprio Player o mini player some
         compose.onNodeWithContentDescription("Abrir player: Dom Casmurro").assertDoesNotExist()
     }

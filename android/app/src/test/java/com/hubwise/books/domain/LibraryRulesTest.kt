@@ -77,7 +77,7 @@ class LibraryRulesTest {
     @Test fun rotulo_da_acao_principal() {
         assertEquals("Continuar", b("dom-casmurro").mainActionLabel)
         assertEquals("Ouvir de novo", b("a-metamorfose").mainActionLabel)
-        assertEquals("Configurar narração", b("memorias-postumas").mainActionLabel)
+        assertEquals("Como ouvir este livro", b("memorias-postumas").mainActionLabel)
         assertEquals("Ouvir", b("o-alienista").copy(position = Position(0, 0)).mainActionLabel)
     }
 

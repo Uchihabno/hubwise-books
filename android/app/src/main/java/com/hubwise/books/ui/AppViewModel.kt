@@ -123,6 +123,20 @@ class AppViewModel(
         }
     }
 
+    /** UX 2.0 · voz do livro, escolhida no Player (vale na hora, como a velocidade) */
+    fun setBookVoice(book: Book, voice: com.hubwise.books.domain.VoiceId) {
+        val usable = com.hubwise.books.domain.Voices.usable(voice)
+        if (usable != voice) {
+            notify("A voz ${voice.label} ainda não está disponível.")
+            return
+        }
+        if (usable == book.voice) return
+        viewModelScope.launch {
+            val updated = bookRepo.update(book.id) { it.copy(voice = usable) } ?: return@launch
+            applyToReading(updated)
+        }
+    }
+
     /** tocando: continua do mesmo trecho com a escolha nova; pausado: não volta a tocar sozinho */
     private fun applyToReading(updated: Book) {
         when (phaseOf(updated.id)) {
@@ -309,21 +323,6 @@ class AppViewModel(
      * importado fica pronto para ouvir (A4b: a voz gera na hora). Se o livro
      * estiver tocando, a leitura continua do mesmo trecho já na velocidade nova.
      */
-    fun saveNarration(id: String, voice: VoiceId, speed: Float, asDefault: Boolean) {
-        viewModelScope.launch {
-            val live = find(id)?.let { canNarrate(it) } == true
-            val usable = com.hubwise.books.domain.Voices.usable(voice)
-            val updated = bookRepo.update(id) {
-                it.copy(voice = usable, speed = speed, status = if (live) BookStatus.READY else it.status)
-            } ?: return@launch
-            if (asDefault) prefsRepo.setDefaultNarration(usable, speed)
-            applyToReading(updated)
-            notify(
-                if (live) "Voz ${usable.label} em ${formatSpeed(speed)}. Toque em Ouvir para escutar."
-                else "Voz ${usable.label} e ${formatSpeed(speed)} salvas.",
-            )
-        }
-    }
 
     fun setDefaultVoice(voice: VoiceId) {
         viewModelScope.launch { prefsRepo.setDefaultVoice(voice) }

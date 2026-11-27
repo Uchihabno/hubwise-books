@@ -50,6 +50,10 @@ class AppContainer(context: Context) {
     /** texto dos capítulos importados, em arquivos privados do app */
     val textStore: TextStore by lazy { TextStore(appContext.filesDir) }
 
+    init {
+        com.hubwise.books.ui.components.Covers.store = textStore
+    }
+
     val bookRepository: BookRepository by lazy { BookRepository(database.bookDao(), prefsRepository, textStore) }
 
     // ---- A3 · importação ----

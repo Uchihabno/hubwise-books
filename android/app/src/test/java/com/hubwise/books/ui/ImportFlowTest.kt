@@ -78,7 +78,7 @@ class ImportFlowTest {
         compose.runOnUiThread { compose.activity.actionBar?.hide() }
         compose.setContent {
             HubWiseBooksTheme {
-                workId?.let { id -> ProcessingScreen(vm, id, onClose = { closed++ }, onChooseAnother = {}, onOpenDetails = { opened = it }, onNarration = {}) }
+                workId?.let { id -> ProcessingScreen(vm, id, onClose = { closed++ }, onChooseAnother = {}, onOpenDetails = { opened = it }) }
             }
         }
 

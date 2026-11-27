@@ -16,6 +16,8 @@ data class ExtractedBook(
     val chapters: List<RawChapter>,
     /** páginas reais (PDF) ou null para estimar pelo número de palavras */
     val pages: Int?,
+    /** UX 2.0: imagem da capa (EPUB: a capa do arquivo; PDF: a 1ª página), se houver */
+    val cover: ByteArray? = null,
 )
 
 enum class ImportErrorKind(val title: String, val message: String) {

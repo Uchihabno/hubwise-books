@@ -1,14 +1,15 @@
 package com.hubwise.books.ui.main
 
+import androidx.compose.runtime.getValue
+
 import android.net.Uri
 import com.hubwise.books.ui.importer.ImportScreen
-import com.hubwise.books.ui.narration.NarrationScreen
 import com.hubwise.books.ui.importer.ProcessingScreen
 import java.util.UUID
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import com.hubwise.books.ui.player.MiniPlayer
-import com.hubwise.books.ui.player.PlayerTab
+import com.hubwise.books.ui.player.PlayerScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -17,7 +18,6 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -46,11 +46,13 @@ import com.hubwise.books.ui.AppViewModel
 import com.hubwise.books.ui.components.AppIcons
 import com.hubwise.books.ui.theme.HubWiseTheme
 
-/** As 4 abas da barra inferior (BottomNav.tsx). `route` é o grupo da aba; `start`, a tela inicial dela. */
+/**
+ * As 3 abas da barra inferior (UX 2.0 · D1: o Player saiu da barra e virou
+ * tela cheia, aberta pelo mini player). `route` é o grupo da aba; `start`, a tela inicial dela.
+ */
 enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Início", AppIcons.House),
     LIBRARY("library", "Biblioteca", AppIcons.Library),
-    PLAYER("player", "Player", AppIcons.Headphones),
     PROFILE("profile", "Perfil", AppIcons.User),
     ;
 
@@ -59,8 +61,6 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     val import: String get() = "$route/import"
 
     fun processing(workId: UUID) = "$route/processing/$workId"
-
-    fun narration(bookId: String) = "$route/narration/${Uri.encode(bookId)}"
 
     /** Detalhes abertos DENTRO desta aba (a barra inferior continua nela) */
     fun details(bookId: String) = "$route/details/${Uri.encode(bookId)}" // id com "/" ou "?" não quebra a rota
@@ -89,6 +89,12 @@ fun MainScaffold(vm: AppViewModel) {
         }
     }
 
+    // Player em tela cheia: rota própria, por cima das abas (sem barra inferior)
+    val onPlayer = current?.route?.startsWith(PLAYER_ROUTE) == true
+    fun openPlayer() {
+        if (!onPlayer) nav.navigate(PLAYER_ROUTE) { launchSingleTop = true }
+    }
+
     fun open(tab: Tab) {
         val alreadyHere = current?.hierarchy?.any { it.route == tab.route } == true
         if (alreadyHere) {
@@ -112,10 +118,9 @@ fun MainScaffold(vm: AppViewModel) {
             }
         },
         bottomBar = {
-          Column {
-            // A5 · mini player acima do menu, em todas as abas menos no Player
-            val onPlayer = current?.hierarchy?.any { it.route == Tab.PLAYER.route } == true
-            if (!onPlayer) MiniPlayer(vm, onOpen = { open(Tab.PLAYER) })
+          if (!onPlayer) Column {
+            // A5 · mini player acima do menu; tocar nele abre o Player
+            MiniPlayer(vm, onOpen = { openPlayer() })
             NavigationBar(containerColor = c.surface, tonalElevation = 0.dp) {
                 Tab.entries.forEach { tab ->
                     val selected = current?.hierarchy?.any { it.route == tab.route } == true
@@ -138,7 +143,7 @@ fun MainScaffold(vm: AppViewModel) {
         },
     ) { inner ->
         NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.padding(inner).consumeWindowInsets(inner)) {
-            val toPlayer = { open(Tab.PLAYER) }
+            val toPlayer = { openPlayer() }
             navigation(startDestination = Tab.HOME.start, route = Tab.HOME.route) {
                 composable(Tab.HOME.start) {
                     HomeScreen(
@@ -150,7 +155,6 @@ fun MainScaffold(vm: AppViewModel) {
                     )
                 }
                 detailsRoute(Tab.HOME, nav, vm, toPlayer)
-                narrationRoute(Tab.HOME, nav, vm)
                 importRoutes(Tab.HOME, nav, vm, toPlayer)
             }
             navigation(startDestination = Tab.LIBRARY.start, route = Tab.LIBRARY.route) {
@@ -160,23 +164,49 @@ fun MainScaffold(vm: AppViewModel) {
                         onOpenDetails = { nav.navigate(Tab.LIBRARY.details(it)) },
                         onListened = toPlayer,
                         onImport = { nav.navigate(Tab.LIBRARY.import) },
-                        onNarration = { nav.navigate(Tab.LIBRARY.narration(it)) },
                     )
                 }
                 detailsRoute(Tab.LIBRARY, nav, vm, toPlayer)
-                narrationRoute(Tab.LIBRARY, nav, vm)
                 importRoutes(Tab.LIBRARY, nav, vm, toPlayer)
             }
-            navigation(startDestination = Tab.PLAYER.start, route = Tab.PLAYER.route) {
-                composable(Tab.PLAYER.start) {
-                    PlayerTab(vm, onOpenLibrary = { open(Tab.LIBRARY) }, onOpenDetails = { nav.navigate(Tab.PLAYER.details(it)) })
-                }
-                detailsRoute(Tab.PLAYER, nav, vm, toPlayer)
-                narrationRoute(Tab.PLAYER, nav, vm)
-            }
             navigation(startDestination = Tab.PROFILE.start, route = Tab.PROFILE.route) {
-                composable(Tab.PROFILE.start) { ProfileTab(vm, onOpenPronunciation = { nav.navigate("profile/pronuncia") }) }
+                composable(Tab.PROFILE.start) {
+                    ProfileTab(
+                        vm,
+                        onOpenPronunciation = { nav.navigate("profile/pronuncia") },
+                        onOpenNarration = { nav.navigate("profile/narracao") },
+                        onOpenAbout = { nav.navigate("profile/sobre") },
+                    )
+                }
                 composable("profile/pronuncia") { com.hubwise.books.ui.profile.PronunciationScreen(vm, onBack = { nav.popBackStack() }) }
+                composable("profile/narracao") { com.hubwise.books.ui.profile.DefaultNarrationScreen(vm, onBack = { nav.popBackStack() }) }
+                composable("profile/sobre") { com.hubwise.books.ui.profile.AboutScreen(onBack = { nav.popBackStack() }) }
+            }
+            // UX 2.0 · D1: Player em tela cheia; os Detalhes abertos dele ficam por cima, e voltar retorna ao Player
+            composable(PLAYER_ROUTE) {
+                PlayerScreen(
+                    vm,
+                    onClose = { nav.popBackStack() },
+                    onOpenLibrary = {
+                        // sai do Player direto para o começo da Biblioteca (não para uma tela antiga dela)
+                        nav.navigate(Tab.LIBRARY.route) {
+                            popUpTo(nav.graph.findStartDestination().id)
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenDetails = { nav.navigate("$PLAYER_ROUTE/details/${Uri.encode(it)}") },
+                )
+            }
+            composable(
+                "$PLAYER_ROUTE/details/{bookId}",
+                arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+            ) { entry ->
+                DetailsScreen(
+                    vm,
+                    bookId = entry.arguments?.getString("bookId").orEmpty(),
+                    onBack = { nav.popBackStack() },
+                    onListened = { nav.popBackStack(PLAYER_ROUTE, inclusive = false) },
+                )
             }
         }
     }
@@ -213,7 +243,6 @@ private fun NavGraphBuilder.importRoutes(tab: Tab, nav: NavHostController, vm: A
             onClose = { nav.popBackStack() },
             onChooseAnother = { nav.navigate(tab.import) { popUpTo(route) { inclusive = true } } },
             onOpenDetails = { bookId -> nav.navigate(tab.details(bookId)) { popUpTo(route) { inclusive = true } } },
-            onNarration = { bookId -> nav.navigate(tab.narration(bookId)) { popUpTo(route) { inclusive = true } } },
             onListened = {
                 nav.popBackStack(route, inclusive = true)
                 toPlayer()
@@ -233,17 +262,8 @@ private fun NavGraphBuilder.detailsRoute(tab: Tab, nav: NavHostController, vm: A
             bookId = entry.arguments?.getString("bookId").orEmpty(),
             onBack = { nav.popBackStack() },
             onListened = toPlayer,
-            onNarration = { nav.navigate(tab.narration(it)) },
         )
     }
 }
 
-/** Narração dentro de uma aba: "<aba>/narration/{bookId}" */
-private fun NavGraphBuilder.narrationRoute(tab: Tab, nav: NavHostController, vm: AppViewModel) {
-    composable(
-        "${tab.route}/narration/{bookId}",
-        arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
-    ) { entry ->
-        NarrationScreen(vm, bookId = entry.arguments?.getString("bookId").orEmpty(), onBack = { nav.popBackStack() })
-    }
-}
+const val PLAYER_ROUTE = "player"

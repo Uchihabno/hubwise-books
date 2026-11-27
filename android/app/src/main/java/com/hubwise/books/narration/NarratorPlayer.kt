@@ -40,7 +40,8 @@ class NarratorPlayer(
     init {
         // qualquer mudança no livro ou na leitura atualiza notificação e tela de bloqueio
         scope.launch(Dispatchers.Main) {
-            combine(book, narrator.state) { _, _ -> }.collect { invalidateState() }
+            // UX 2.0: e a troca de capa também (notificação com a capa nova)
+            combine(book, narrator.state, com.hubwise.books.ui.components.Covers.version) { _, _, _ -> }.collect { invalidateState() }
         }
     }
 
@@ -85,7 +86,8 @@ class NarratorPlayer(
                                 .setTrackNumber(i + 1)
                                 .setTotalTrackCount(b.chapters.size)
                                 .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER)
-                                .apply { if (art != null) setArtworkData(art, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }
+                                // só o capítulo atual leva a imagem: 30 capítulos × capa estourariam o limite entre processos
+                                .apply { if (art != null && i == chapter) setArtworkData(art, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }
                                 .build(),
                         )
                         .build(),

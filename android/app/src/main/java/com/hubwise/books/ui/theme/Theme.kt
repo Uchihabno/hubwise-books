@@ -109,6 +109,12 @@ val Montserrat = FontFamily(
     Font(R.font.montserrat_700, FontWeight.Bold),
 )
 
+/** UX 2.0 · D3: fonte serifada para ler o texto do livro (Literata, SIL OFL) */
+val Literata = FontFamily(
+    Font(R.font.literata_400, FontWeight.Normal),
+    Font(R.font.literata_600, FontWeight.SemiBold),
+)
+
 /** Escala do protótipo: display 28, title 22, headline 18, body 15, label 13, caption 12. */
 private val AppTypography = Typography().let { base ->
     // começa com TODOS os estilos do Material em Montserrat; depois ajusta a escala do protótipo

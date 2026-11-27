@@ -1,5 +1,6 @@
 package com.hubwise.books.narration
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -19,9 +20,34 @@ import java.io.ByteArrayOutputStream
  */
 object CoverArtwork {
     private var cache: Pair<String, ByteArray>? = null
+    private var real: Pair<String, ByteArray?>? = null
 
+    /**
+     * UX 2.0: capa real (notificação e tela de bloqueio) quando o livro tem.
+     * Lida do disco uma vez por capa (chave = livro + versão das capas) e reduzida
+     * a 384 px (~25 KB): a sessão de mídia manda isso para outros processos.
+     */
+    private fun realCover(bookId: String): ByteArray? {
+        val key = "$bookId@${com.hubwise.books.ui.components.Covers.version.value}"
+        real?.takeIf { it.first == key }?.let { return it.second }
+        val bytes = com.hubwise.books.ui.components.Covers.load(bookId, 256)?.let { img ->
+            val src = img.asAndroidBitmap()
+            val h = 384
+            val w = (src.width * h / src.height.coerceAtLeast(1)).coerceIn(1, 384)
+            val scaled = Bitmap.createScaledBitmap(src, w, h, true)
+            java.io.ByteArrayOutputStream().use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 80, out)
+                out.toByteArray()
+            }
+        }
+        real = key to bytes
+        return bytes
+    }
+
+    /** imagem da capa para a mídia (JPEG da capa real ou PNG da capa gerada) */
     @Synchronized
     fun png(book: Book): ByteArray {
+        runCatching { realCover(book.id) }.getOrNull()?.let { return it }
         val key = "${book.id}|${book.title}|${book.cover.hue}"
         cache?.takeIf { it.first == key }?.let { return it.second }
         val size = 512

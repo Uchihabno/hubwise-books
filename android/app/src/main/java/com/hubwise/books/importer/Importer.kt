@@ -65,11 +65,44 @@ object Importer {
         val book = when (format) {
             BookFileFormat.TXT -> TxtReader.read(file.readBytes())
             BookFileFormat.EPUB -> EpubReader.read(file)
-            BookFileFormat.PDF -> PdfReader.read(file)
+            BookFileFormat.PDF -> PdfReader.read(file).let { it.copy(cover = it.cover ?: pdfFirstPage(file)) }
         }
         if (book.chapters.isEmpty()) throw ImportException(ImportErrorKind.EMPTY)
         return format to book
     }
+
+    /** UX 2.0: só a capa do arquivo (EPUB: a do arquivo; PDF: a 1ª página; TXT: nenhuma) */
+    fun coverOnly(fileName: String, file: File): ByteArray? = runCatching {
+        when (detectFormat(fileName, header(file))) {
+            BookFileFormat.EPUB -> EpubReader.coverOnly(file)
+            BookFileFormat.PDF -> pdfFirstPage(file)
+            else -> null
+        }
+    }.getOrNull()
+
+    /**
+     * UX 2.0 · capa de PDF = a 1ª página desenhada como imagem (quase sempre é a capa).
+     * Usa o leitor de PDF do próprio Android; se não der (PDF estranho), fica a capa gerada.
+     */
+    fun pdfFirstPage(file: File): ByteArray? = runCatching {
+        android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+            android.graphics.pdf.PdfRenderer(fd).use { pdf ->
+                if (pdf.pageCount == 0) return null
+                pdf.openPage(0).use { page ->
+                    val h = 900
+                    val w = (page.width * h / page.height.coerceAtLeast(1)).coerceIn(1, 1400)
+                    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                    bmp.eraseColor(android.graphics.Color.WHITE)
+                    page.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    java.io.ByteArrayOutputStream().use { out ->
+                        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+                        bmp.recycle()
+                        out.toByteArray()
+                    }
+                }
+            }
+        }
+    }.getOrNull()
 
     /** Impressão digital do arquivo: o mesmo arquivo importado de novo é reconhecido. */
     fun sha256(bytes: ByteArray): String =

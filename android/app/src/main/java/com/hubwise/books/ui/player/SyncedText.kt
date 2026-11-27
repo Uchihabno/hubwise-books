@@ -70,6 +70,10 @@ fun SyncedText(
     enabled: Boolean = true,
     /** sem trecho salvo: posição estimada no capítulo (0 a 1) */
     estimate: Float? = null,
+    /** UX 2.0: ocupa a altura que sobrar (modo texto do Player) e o A−/A/A+ aparece só quando pedido */
+    modifier: Modifier = Modifier,
+    fill: Boolean = false,
+    showSizes: Boolean = true,
     onTap: (Int) -> Unit,
 ) {
     val c = HubWiseTheme.colors
@@ -118,11 +122,11 @@ fun SyncedText(
     // altura proporcional à tela: os controles cabem sem rolar a página por cima do texto
     val boxHeight = (LocalConfiguration.current.screenHeightDp * 0.42f).coerceIn(220f, 420f).dp
 
-    Column(Modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth()) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(boxHeight)
+                .then(if (fill) Modifier.weight(1f) else Modifier.height(boxHeight))
                 .clip(RoundedCornerShape(16.dp))
                 .background(c.surface)
                 .border(1.dp, c.border, RoundedCornerShape(16.dp))
@@ -156,6 +160,7 @@ fun SyncedText(
                                 else -> c.text2
                             },
                             style = MaterialTheme.typography.bodyLarge,
+                            fontFamily = com.hubwise.books.ui.theme.Literata,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
@@ -177,9 +182,9 @@ fun SyncedText(
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        if (showSizes) Spacer(Modifier.height(8.dp))
         // A−  A  A+ (lembrado para todos os livros)
-        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        if (showSizes) Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             listOf("A−" to "Letra menor", "A" to "Letra média", "A+" to "Letra maior").forEachIndexed { i, (label, desc) ->
                 val on = i == textSize
                 Box(

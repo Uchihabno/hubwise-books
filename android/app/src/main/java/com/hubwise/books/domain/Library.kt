@@ -92,7 +92,7 @@ fun Book.chapterState(index: Int): ChapterState = when {
 /** Rótulo da ação principal nos Detalhes */
 val Book.mainActionLabel: String
     get() = when {
-        status != BookStatus.READY -> "Configurar narração"
+        status != BookStatus.READY -> "Como ouvir este livro"
         completed -> "Ouvir de novo"
         isStarted -> "Continuar"
         else -> "Ouvir"
