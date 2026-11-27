@@ -1,6 +1,18 @@
 package com.hubwise.books.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,7 +115,33 @@ fun BookCover(
     showText: Boolean = true,
     decorative: Boolean = false,
     modifier: Modifier = Modifier,
+    /** UX 2.0: com o id, mostra a capa real do livro quando houver */
+    bookId: String? = null,
 ) {
+    if (bookId != null) {
+        val version by Covers.version.collectAsState()
+        val px = with(LocalDensity.current) { width.roundToPx() }
+        // começa com a imagem já carregada (sem piscar); lê do disco fora da thread principal
+        var real by remember(bookId, version, px) { mutableStateOf(Covers.cached(bookId, px)) }
+        LaunchedEffect(bookId, version, px) {
+            real = withContext(Dispatchers.IO) { Covers.load(bookId, px) }
+        }
+        val img = real
+        if (img != null) {
+            val shape = RoundedCornerShape(if (width < 70.dp) 6.dp else 10.dp)
+            Image(
+                img,
+                contentDescription = if (decorative) null else "Capa de $title, de $author",
+                contentScale = ContentScale.Crop,
+                modifier = modifier
+                    .then(if (decorative) Modifier.clearAndSetSemantics { } else Modifier)
+                    .size(width, width * 1.5f)
+                    .shadow(8.dp, shape)
+                    .clip(shape),
+            )
+            return
+        }
+    }
     val shape = RoundedCornerShape(if (width < 70.dp) 6.dp else 10.dp)
     val a11y = if (decorative) {
         Modifier.clearAndSetSemantics { }

@@ -83,19 +83,15 @@ class AppViewModelTest {
         assertTrue(vm.listen("dom-casmurro"))
         waitUntil { vm.playerBook.value?.id == "dom-casmurro" }
         waitUntil { book("dom-casmurro")?.book?.lastPlayedAt == 1_000L }
-        assertEquals(false, vm.listen("memorias-postumas")) // sem narração: não carrega (a tela abre a Narração)
+        assertEquals(false, vm.listen("memorias-postumas")) // sem narração: não carrega (a tela mostra um aviso)
     }
 
-    @Test fun salvar_narracao_sem_texto_mantem_aguardando_e_troca_voz_nao_instalada() {
-        // a Santa é premium (não instalada): o livro e o padrão ficam com a Faber
-        vm.saveNarration("memorias-postumas", com.hubwise.books.domain.VoiceId.SANTA, 1.5f, asDefault = true)
-        waitUntil { book("memorias-postumas")?.book?.speed == 1.5f }
-        assertEquals("FABER", book("memorias-postumas")?.book?.voice)
-        assertEquals(1.5f, book("memorias-postumas")?.book?.speed)
-        assertEquals("NEEDS_NARRATION", book("memorias-postumas")?.book?.status)
-        waitUntil { vm.prefs.value?.defaultSpeed == 1.5f }
+    @Test fun voz_do_livro_pelo_player_nao_aceita_voz_nao_instalada() {
+        val b = runBlocking { vm.books.first { it != null } }!!.first { it.id == "dom-casmurro" }
+        // a Santa é premium (não instalada): o livro continua com a voz dele e aparece um aviso
+        vm.setBookVoice(b, com.hubwise.books.domain.VoiceId.SANTA)
         val msg = runBlocking { withTimeout(5_000) { vm.messages.first() } }
-        assertEquals("Voz Faber e 1.5x salvas.", msg)
-        assertEquals(com.hubwise.books.domain.VoiceId.FABER, vm.prefs.value?.defaultVoice)
+        assertEquals("A voz Santa ainda não está disponível.", msg)
+        assertEquals(b.voice.name, book("dom-casmurro")?.book?.voice)
     }
 }

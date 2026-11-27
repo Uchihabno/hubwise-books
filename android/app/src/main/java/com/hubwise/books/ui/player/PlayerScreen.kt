@@ -1,5 +1,11 @@
 package com.hubwise.books.ui.player
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,11 +41,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,17 +70,20 @@ import com.hubwise.books.ui.AppViewModel
 import com.hubwise.books.ui.components.AppButton
 import com.hubwise.books.ui.components.AppIcons
 import com.hubwise.books.ui.components.BookCover
-import com.hubwise.books.ui.components.ButtonKind
 import com.hubwise.books.ui.components.EmptyState
 import com.hubwise.books.ui.components.IconAction
 import com.hubwise.books.ui.components.SheetRow
 import com.hubwise.books.ui.narration.SpeedStepper
+import com.hubwise.books.ui.narration.VoicePicker
+import com.hubwise.books.ui.narration.rememberVoicePreview
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.hubwise.books.ui.theme.HubWiseTheme
 
 /*
- * A5 · H3 — Player real, fiel ao protótipo (src/screens/Player.tsx):
- * capa, capítulo e barra; ◀ capítulo, −15 s, tocar/pausar, +30 s, capítulo ▶;
- * linha inferior com Capítulos, Velocidade e Timer.
+ * Player em tela cheia (UX 2.0 · D1), aberto pelo mini player; ⌄ minimiza.
+ * Capa grande (ou o texto que a voz lê, D3); barra do capítulo; ◀ capítulo,
+ * −15 s, tocar/pausar, +30 s, capítulo ▶; atalhos Capítulos, Texto,
+ * Voz e velocidade (D2) e Timer.
  */
 
 private enum class PlayerSheet { CHAPTERS, SPEED, SLEEP }
@@ -140,7 +147,7 @@ fun playerView(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (String) -> Unit) {
+fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Unit, onOpenDetails: (String) -> Unit) {
     val c = HubWiseTheme.colors
     val book by vm.playerBook.collectAsStateWithLifecycle()
     val st by vm.narration.collectAsStateWithLifecycle()
@@ -148,6 +155,7 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val showText = prefs?.playerShowsText == true
     var sheet by rememberSaveable { mutableStateOf<PlayerSheet?>(null) }
+    var sizes by rememberSaveable { mutableStateOf(false) }
     // relógio da barra: só corre enquanto lê
     var now by remember { mutableStateOf(android.os.SystemClock.elapsedRealtime()) }
     var heard by remember { mutableStateOf<com.hubwise.books.narration.Narrator.Heard?>(null) }
@@ -160,28 +168,40 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
             heard = vm.heard()
         }
     }
+    val b = book
+    val hasText = remember(b?.id) { b != null && vm.canNarrate(b) }
+    val textMode = showText && hasText
+    // tela baixa, deitada ou letra grande do sistema: a página rola e o meio tem altura fixa,
+    // para os controles nunca ficarem fora da tela
+    val compact = LocalConfiguration.current.screenHeightDp < 640 || LocalDensity.current.fontScale > 1.3f
+    val middle = if (compact) Modifier.height(340.dp) else Modifier
 
     Column(
-        Modifier.fillMaxSize().background(c.bg).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        Modifier
+            .fillMaxSize()
+            .background(c.bg)
+            .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(16.dp))
-        val b = book
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (b == null) "Player" else "Tocando agora",
-                style = MaterialTheme.typography.titleLarge,
-                color = c.text,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            if (b != null) {
-                // A6 · alterna Capa ⇄ Texto (só para livros com texto)
-                if (remember(b.id) { vm.canNarrate(b) }) {
-                    IconAction(
-                        if (showText) AppIcons.BookOpen else AppIcons.TextLines,
-                        if (showText) "Mostrar capa" else "Mostrar texto",
-                        { vm.setPlayerShowsText(!showText) },
+        // ---- topo: ⌄ minimiza · o que toca · favorito e detalhes ----
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(AppIcons.ChevronDown, "Minimizar o player", onClose)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "TOCANDO AGORA",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.text3,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (b != null) {
+                    Text(
+                        "Capítulo ${playerView(b, st).chapter + 1} de ${b.chapters.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = c.text2,
                     )
                 }
+            }
+            if (b != null) {
                 IconAction(
                     if (b.favorite) AppIcons.HeartFilled else AppIcons.Heart,
                     if (b.favorite) "Remover dos favoritos" else "Favoritar",
@@ -189,60 +209,109 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
                     tint = if (b.favorite) c.accent else null,
                 )
                 IconAction(AppIcons.Info, "Detalhes do livro", { onOpenDetails(b.id) })
+            } else {
+                Spacer(Modifier.width(48.dp))
             }
         }
-        Spacer(Modifier.height(8.dp))
         if (b == null) {
-            EmptyState(AppIcons.Headphones, "Nada tocando agora", "Escolha um livro na Biblioteca para começar a ouvir.") {
-                AppButton("Ir para a Biblioteca", onOpenLibrary, small = true)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                EmptyState(AppIcons.Headphones, "Nada tocando agora", "Escolha um livro na Biblioteca para começar a ouvir.") {
+                    AppButton("Ir para a Biblioteca", onOpenLibrary, small = true)
+                }
             }
             return@Column
         }
-        val hasText = remember(b.id) { vm.canNarrate(b) }
         val v = playerView(b, st, now, heard)
 
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (showText && hasText) {
-                // trecho atual: o que o alto-falante está tocando; parado, o trecho salvo
-                val mine = st.bookId == b.id
-                val reading = mine && (v.phase == NarratorPhase.PLAYING || v.phase == NarratorPhase.PAUSED || v.phase == NarratorPhase.PREPARING)
-                val current = when {
-                    reading && st.chapterIndex == v.chapter ->
-                        heard?.takeIf { it.bookId == b.id && it.chapter == v.chapter }?.sentence ?: (st.sentence - 1).coerceAtLeast(0)
-                    // livro ouvido antes do A4b: só tem os segundos; o trecho é estimado pela barra
-                    v.chapter == b.position.chapterIndex && b.position.sentence == 0 && b.position.sec > 0 -> -1
-                    v.chapter == b.position.chapterIndex -> b.position.sentence
-                    else -> -1
+        // ---- meio: capa grande, ou o texto que a voz lê (D3) ----
+        if (textMode) {
+            // cabeçalho compacto: o texto ganha a tela
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                BookCover(b.title, b.author, b.cover, bookId = b.id, width = 40.dp, showText = false, decorative = true)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(b.title, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        b.chapters.getOrNull(v.chapter)?.title.orEmpty(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = c.accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                val estimate = if (current < 0 && v.chapter == b.position.chapterIndex && b.position.sec > 0) v.fraction else null
-                SyncedText(vm, b.id, v.chapter, current, prefs?.textSize ?: 1, enabled = v.phase != NarratorPhase.PREPARING, estimate = estimate) {
-                    vm.seekToSentence(b, v.chapter, it)
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .toggleable(value = sizes, role = Role.Switch) { sizes = it }
+                        .semantics { contentDescription = "Tamanho da letra" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(AppIcons.TextSize, contentDescription = null, tint = if (sizes) c.accent else c.text)
                 }
-            } else {
-                BookCover(b.title, b.author, b.cover, width = 176.dp)
             }
-            Spacer(Modifier.height(20.dp))
-            Text(b.title, style = MaterialTheme.typography.titleLarge, color = c.text, textAlign = TextAlign.Center)
-            Text(b.author, style = MaterialTheme.typography.bodyLarge, color = c.text2)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Capítulo ${v.chapter + 1} de ${b.chapters.size} · ${b.chapters.getOrNull(v.chapter)?.title.orEmpty()}",
-                style = MaterialTheme.typography.labelMedium,
-                color = c.accent,
-                textAlign = TextAlign.Center,
-            )
+            // trecho atual: o que o alto-falante está tocando; parado, o trecho salvo
+            val mine = st.bookId == b.id
+            val reading = mine && (v.phase == NarratorPhase.PLAYING || v.phase == NarratorPhase.PAUSED || v.phase == NarratorPhase.PREPARING)
+            val current = when {
+                reading && st.chapterIndex == v.chapter ->
+                    heard?.takeIf { it.bookId == b.id && it.chapter == v.chapter }?.sentence ?: (st.sentence - 1).coerceAtLeast(0)
+                // livro ouvido antes do A4b: só tem os segundos; o trecho é estimado pela barra
+                v.chapter == b.position.chapterIndex && b.position.sentence == 0 && b.position.sec > 0 -> -1
+                v.chapter == b.position.chapterIndex -> b.position.sentence
+                else -> -1
+            }
+            val estimate = if (current < 0 && v.chapter == b.position.chapterIndex && b.position.sec > 0) v.fraction else null
+            SyncedText(
+                vm, b.id, v.chapter, current, prefs?.textSize ?: 1,
+                enabled = v.phase != NarratorPhase.PREPARING,
+                estimate = estimate,
+                modifier = if (compact) middle else Modifier.weight(1f),
+                fill = true,
+                showSizes = sizes,
+            ) { vm.seekToSentence(b, v.chapter, it) }
+        } else {
+            BoxWithConstraints((if (compact) middle else Modifier.weight(1f)).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                // a capa usa o espaço que sobrar, sem passar de 300 dp nem esmagar o título
+                val coverW = minOf(maxWidth * 0.78f, (maxHeight - 76.dp) / 1.5f, 300.dp).coerceAtLeast(96.dp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    BookCover(b.title, b.author, b.cover, bookId = b.id, width = coverW)
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        b.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = c.text,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(b.author, style = MaterialTheme.typography.bodyLarge, color = c.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
-        Spacer(Modifier.height(12.dp))
 
         if (!hasText) {
             Note("Este livro não tem texto para ler. Importe um PDF, EPUB ou TXT para ouvir com a voz do app.")
+            Spacer(Modifier.height(24.dp))
             return@Column
         }
+        Spacer(Modifier.height(8.dp))
 
-        // ---- barra de posição do capítulo (vai ao trecho mais próximo: decisão D2) ----
+        // ---- barra de posição do capítulo (vai ao trecho mais próximo: decisão D2 do A5) ----
         var dragging by remember { mutableStateOf<Float?>(null) }
         val shown = dragging ?: v.fraction
         val chapterTitle = b.chapters.getOrNull(v.chapter)?.title.orEmpty()
+        if (!textMode) {
+            Text(
+                chapterTitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = c.accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+        }
         Slider(
             value = shown,
             onValueChange = { dragging = it },
@@ -251,7 +320,7 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
                 dragging = null
             },
             enabled = v.phase != NarratorPhase.PREPARING,
-            colors = SliderDefaults.colors(thumbColor = c.primary, activeTrackColor = c.primary, inactiveTrackColor = c.surface2),
+            colors = SliderDefaults.colors(thumbColor = c.text, activeTrackColor = c.primary, inactiveTrackColor = c.surface2),
             modifier = Modifier.fillMaxWidth().semantics {
                 contentDescription = "Posição em $chapterTitle"
                 stateDescription = "${formatDuration((v.chapterSec * shown).toInt())} de ${formatDuration(v.chapterSec)}"
@@ -259,17 +328,13 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
         )
         Row(Modifier.fillMaxWidth()) {
             Text(formatClock((v.chapterSec * shown).toInt()), style = MaterialTheme.typography.labelSmall, color = c.text2, modifier = Modifier.weight(1f))
-            Text("-" + formatClock((v.chapterSec * (1 - shown)).toInt()), style = MaterialTheme.typography.labelSmall, color = c.text2)
+            Text(
+                if (b.completed) "Livro concluído" else "Faltam ${formatDuration(b.remainingAtSpeedSec)} no livro",
+                style = MaterialTheme.typography.labelSmall,
+                color = c.text3,
+            )
+            Text("-" + formatClock((v.chapterSec * (1 - shown)).toInt()), style = MaterialTheme.typography.labelSmall, color = c.text2, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            if (b.completed) "Livro concluído" else "Faltam ${formatDuration(b.remainingAtSpeedSec)} no livro em ${formatSpeed(b.speed)}",
-            style = MaterialTheme.typography.labelSmall,
-            color = c.text3,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(10.dp))
 
         // ---- situação da leitura: o TalkBack anuncia preparo, erro e fim (não cada trecho) ----
         val announce = v.phase == NarratorPhase.PREPARING || v.phase == NarratorPhase.ERROR ||
@@ -279,9 +344,9 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
             style = MaterialTheme.typography.bodyMedium,
             color = if (v.phase == NarratorPhase.ERROR) c.error else c.text2,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().then(if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
+            maxLines = 2,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).then(if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
         )
-        Spacer(Modifier.height(14.dp))
 
         // ---- controles ----
         val busy = v.phase == NarratorPhase.PREPARING
@@ -299,35 +364,46 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
             SkipButton(AppIcons.Forward, "30", "Avançar 30 segundos", enabled = !busy) { vm.seekBy(b, 30) }
             IconAction(AppIcons.SkipForward, "Próximo capítulo", { vm.playChapter(b, v.chapter + 1) }, enabled = v.chapter < b.chapters.size - 1 && !busy)
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
 
-        // ---- Capítulos · Velocidade · Timer ----
+        // ---- atalhos: Capítulos · Texto · Voz e velocidade · Timer ----
         val sleepLabel = sleepLabel(sleep)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Tool(AppIcons.List, "Capítulos", "Capítulos") { sheet = PlayerSheet.CHAPTERS }
-            Tool(AppIcons.Gauge, formatSpeed(b.speed), "Velocidade: ${formatSpeed(b.speed)}") { sheet = PlayerSheet.SPEED }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tool(AppIcons.List, "Capítulos", "Capítulos", modifier = Modifier.weight(1f)) { sheet = PlayerSheet.CHAPTERS }
+            Tool(
+                AppIcons.TextLines,
+                "Texto",
+                "Texto do livro",
+                on = textMode,
+                toggle = true,
+                modifier = Modifier.weight(1f),
+            ) { vm.setPlayerShowsText(!showText) }
+            Tool(AppIcons.Gauge, formatSpeed(b.speed), "Voz e velocidade: ${b.voice.label}, ${formatSpeed(b.speed)}", modifier = Modifier.weight(1f)) {
+                sheet = PlayerSheet.SPEED
+            }
             Tool(
                 AppIcons.Moon,
                 sleepLabel ?: "Timer",
                 if (sleepLabel == null) "Timer de desligamento" else "Timer de desligamento: $sleepLabel",
                 on = sleep.mode != SleepMode.OFF,
+                modifier = Modifier.weight(1f),
             ) { sheet = PlayerSheet.SLEEP }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
     }
 
-    val b = book ?: return
+    val bk = book ?: return
     when (sheet) {
-        PlayerSheet.CHAPTERS -> PlayerSheetHost("Capítulos", "${b.chapters.size} no total", { sheet = null }) {
-            val current = playerView(b, st).chapter
+        PlayerSheet.CHAPTERS -> PlayerSheetHost("Capítulos", "${bk.chapters.size} no total", { sheet = null }) {
+            val current = playerView(bk, st).chapter
             val list = rememberLazyListState(initialFirstVisibleItemIndex = (current - 2).coerceAtLeast(0))
             LazyColumn(Modifier.heightIn(max = 480.dp).selectableGroup(), state = list) {
-                itemsIndexed(b.chapters) { i, ch ->
+                itemsIndexed(bk.chapters) { i, ch ->
                     SheetRow(
                         "${i + 1}. ${ch.title}",
                         {
                             sheet = null
-                            vm.playChapter(b, i)
+                            vm.playChapter(bk, i)
                         },
                         trailing = if (i == current) AppIcons.AudioLines else null,
                         role = Role.RadioButton,
@@ -336,9 +412,33 @@ fun PlayerTab(vm: AppViewModel, onOpenLibrary: () -> Unit, onOpenDetails: (Strin
                 }
             }
         }
-        PlayerSheet.SPEED -> PlayerSheetHost("Velocidade", "Vale para este livro.", { sheet = null }) {
-            Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-                SpeedStepper(b.speed) { vm.setBookSpeed(b, it) }
+        PlayerSheet.SPEED -> PlayerSheetHost("Voz e velocidade", "Vale para este livro, na hora.", { sheet = null }) {
+            val preview = rememberVoicePreview()
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+                Text("Voz", style = MaterialTheme.typography.labelLarge, color = c.text2, modifier = Modifier.semantics { heading() })
+                Spacer(Modifier.height(8.dp))
+                VoicePicker(
+                    selected = bk.voice,
+                    playing = preview.playing,
+                    onSelect = {
+                        preview.stop() // a voz nova vale para a leitura; a prévia não fica tocando por cima
+                        vm.setBookVoice(bk, it)
+                    },
+                    onPreview = { preview.toggle(it, bk.speed) },
+                )
+                Spacer(Modifier.height(16.dp))
+                Text("Velocidade", style = MaterialTheme.typography.labelLarge, color = c.text2, modifier = Modifier.semantics { heading() })
+                Spacer(Modifier.height(8.dp))
+                SpeedStepper(bk.speed) {
+                    preview.stop()
+                    vm.setBookSpeed(bk, it)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "O padrão dos próximos livros fica no Perfil.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.text3,
+                )
             }
         }
         PlayerSheet.SLEEP -> PlayerSheetHost("Timer de desligamento", "A leitura pausa sozinha.", { sheet = null }) {
@@ -414,22 +514,22 @@ private fun PlayButton(phase: NarratorPhase, completed: Boolean, onPlay: () -> U
     }
     Box(
         Modifier
-            .size(72.dp)
+            .size(76.dp)
             .clip(CircleShape)
-            .background(c.primaryFill)
+            .background(c.text) // UX 2.0: botão claro e grande, o foco da tela
             .clickable(enabled = phase != NarratorPhase.PREPARING, role = Role.Button, onClickLabel = label, onClick = onPlay)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         if (phase == NarratorPhase.PREPARING) {
-            CircularProgressIndicator(color = c.onPrimary, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+            CircularProgressIndicator(color = c.bg, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
         } else {
             val icon = when {
                 phase == NarratorPhase.PLAYING -> AppIcons.Pause
                 completed && phase == NarratorPhase.IDLE -> AppIcons.Restart
                 else -> AppIcons.Play
             }
-            Icon(icon, contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(30.dp))
+            Icon(icon, contentDescription = null, tint = c.bg, modifier = Modifier.size(32.dp))
         }
     }
 }
@@ -451,16 +551,28 @@ private fun SkipButton(icon: androidx.compose.ui.graphics.vector.ImageVector, se
 }
 
 @Composable
-private fun Tool(icon: androidx.compose.ui.graphics.vector.ImageVector, caption: String, label: String, on: Boolean = false, onClick: () -> Unit) {
+private fun Tool(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    caption: String,
+    label: String,
+    on: Boolean = false,
+    /** liga/desliga (TalkBack: "Texto do livro, chave, ligado") */
+    toggle: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val c = HubWiseTheme.colors
     Column(
-        Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (on) c.primarySoft else c.surface)
+            .then(
+                if (toggle) Modifier.toggleable(value = on, role = Role.Switch) { onClick() }
+                else Modifier.clickable(role = Role.Button, onClick = onClick),
+            )
             .semantics(mergeDescendants = true) { contentDescription = label }
-            .heightIn(min = 56.dp)
-            .width(96.dp)
-            .padding(vertical = 8.dp),
+            .heightIn(min = 64.dp)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, contentDescription = null, tint = if (on) c.accent else c.text2, modifier = Modifier.size(22.dp))
@@ -506,7 +618,7 @@ fun MiniPlayer(vm: AppViewModel, onOpen: () -> Unit) {
                 .semantics(mergeDescendants = true) { contentDescription = "Abrir player: ${b.title}" },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BookCover(b.title, b.author, b.cover, width = 36.dp, showText = false, decorative = true)
+            BookCover(b.title, b.author, b.cover, bookId = b.id, width = 36.dp, showText = false, decorative = true)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(b.title, style = MaterialTheme.typography.labelLarge, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

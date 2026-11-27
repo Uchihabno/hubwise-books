@@ -109,7 +109,6 @@ class ScreenshotTest {
         passSplash()
         waitFor("Dom Casmurro"); shot("05-inicio")
         compose.onNodeWithText("Biblioteca").performClick(); waitFor("4 livros · Mais recentes"); shot("06-biblioteca")
-        compose.onNodeWithText("Player").performClick(); waitFor("Nada tocando agora"); shot("07-player")
         compose.onNodeWithText("Perfil").performClick(); waitFor("Tema escuro"); shot("08-perfil")
     }
 
@@ -132,7 +131,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Início").performClick(); waitFor("Olá, Bruno!")
         // a Início guardou a rolagem lá embaixo (Descubra): volta até o "Continuar"
         compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá, Bruno!"))).performScrollToNode(hasText("Continuar"))
-        compose.onNodeWithText("Continuar").performClick(); waitFor("não tem texto para ler", substring = true); shot("19-player-provisorio")
+        compose.onNodeWithText("Continuar").performClick(); waitFor("não tem texto para ler", substring = true); shot("19-player-tela-cheia")
     }
 
     @Test fun captura_importar() {
@@ -143,13 +142,38 @@ class ScreenshotTest {
         waitFor("Escolha um livro para ouvir"); shot("20-importar")
     }
 
+    // UX 2.0 · Perfil em grupos e a sub-tela do padrão (a tela Narração saiu)
     @Test fun captura_narracao() {
         start(onboardingDone = true)
         passSplash()
         waitFor("Dom Casmurro")
-        compose.onNode(hasText("Biblioteca") and hasClickAction()).performClick(); waitFor("4 livros · Mais recentes")
-        compose.onNodeWithContentDescription("Memórias Póstumas de Brás Cubas, Machado de Assis", substring = true).performClick(); waitFor("Capítulos")
-        compose.onNodeWithText("Configurar narração").performClick(); waitFor("Salvar escolha"); shot("24-narracao")
+        compose.onNode(hasText("Perfil") and hasClickAction()).performClick(); waitFor("Voz e velocidade padrão")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Sobre e licenças")); shot("24-perfil-grupos")
+        compose.onNodeWithText("Voz e velocidade padrão").performClick(); waitFor("Velocidade padrão"); shot("25-voz-padrao")
+    }
+
+    // UX 2.0 · capa real (imagem gravada como se viesse do EPUB) no Início e no Player em tela cheia
+    @Test fun capturas_ux2_capa_real() {
+        val dir = java.io.File(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "capas").apply { deleteRecursively() }
+        val store = com.hubwise.books.importer.TextStore(dir)
+        val bmp = android.graphics.Bitmap.createBitmap(400, 600, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bmp).apply {
+            drawColor(android.graphics.Color.rgb(120, 40, 30))
+            drawCircle(200f, 260f, 120f, android.graphics.Paint().apply { color = android.graphics.Color.rgb(230, 190, 90) })
+        }
+        val bytes = java.io.ByteArrayOutputStream().also { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+        org.junit.Assert.assertTrue(store.saveCover("dom-casmurro", bytes))
+        com.hubwise.books.ui.components.Covers.store = store
+        com.hubwise.books.ui.components.Covers.changed()
+        try {
+            start(onboardingDone = true)
+            passSplash()
+            waitFor("Dom Casmurro"); Thread.sleep(600); compose.waitForIdle(); shot("40-inicio-capa-real")
+            compose.onNodeWithText("Continuar").performClick(); waitFor("TOCANDO AGORA"); Thread.sleep(600); compose.waitForIdle(); shot("41-player-tela-cheia")
+        } finally {
+            com.hubwise.books.ui.components.Covers.store = null
+            com.hubwise.books.ui.components.Covers.changed()
+        }
     }
 
     @Test fun capturas_tema_claro() {

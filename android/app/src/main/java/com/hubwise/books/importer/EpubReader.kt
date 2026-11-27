@@ -28,6 +28,8 @@ object EpubReader {
     private const val MAX_ENTRY_BYTES = 20L * 1024 * 1024
     private const val MAX_TOTAL_BYTES = 100L * 1024 * 1024
     private val TEXT_EXTENSIONS = setOf("opf", "ncx", "xhtml", "html", "htm", "xml")
+    private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp")
+    private const val MAX_COVER_BYTES = 10L * 1024 * 1024
     private val HTML_TYPES = setOf("application/xhtml+xml", "text/html")
 
     /** Blocos que começam um parágrafo novo ao extrair o texto. */
@@ -83,8 +85,62 @@ object EpubReader {
         val chapters = raw.filter { Chapters.wordCount(it.text) >= Chapters.MIN_CHAPTER_WORDS }
             .map { ch -> n++; if (ch.title.isEmpty()) ch.copy(title = "Capítulo $n") else ch }
         if (chapters.isEmpty()) throw ImportException(ImportErrorKind.EMPTY)
-        return ExtractedBook(title, author, chapters, pages = null)
+        return ExtractedBook(title, author, chapters, pages = null, cover = coverOf(file, opf, manifest, files, base))
     }
+
+    /**
+     * UX 2.0 · a imagem da capa, do jeito que os EPUBs a declaram (na ordem):
+     * item com properties="cover-image" (EPUB 3); <meta name="cover"> (EPUB 2);
+     * a imagem dentro da página de capa (<guide type="cover">); imagem com "cover" no nome.
+     * Nada encontrado (ou grande demais): null, e o livro fica com a capa gerada.
+     */
+    /** UX 2.0: só a capa (reimportar um livro que já existe), sem extrair os capítulos */
+    fun coverOnly(file: File): ByteArray? = runCatching {
+        val files = unzip(file)
+        val container = files["META-INF/container.xml"] ?: return null
+        val opfPath = xml(container).selectFirst("rootfile")?.attr("full-path")?.takeIf { it.isNotBlank() } ?: return null
+        val opf = xml(files[opfPath] ?: return null)
+        val base = opfPath.substringBeforeLast('/', "")
+        val manifest = opf.select("manifest > item").associate {
+            it.attr("id") to (resolve(base, it.attr("href")) to it.attr("media-type").lowercase())
+        }
+        coverOf(file, opf, manifest, files, base)
+    }.getOrNull()
+
+    private fun coverOf(file: File, opf: Document, manifest: Map<String, Pair<String, String>>, files: Map<String, ByteArray>, base: String): ByteArray? = runCatching {
+        val images = manifest.filterValues { (path, type) -> type.startsWith("image/") || path.substringAfterLast('.').lowercase() in IMAGE_EXTENSIONS }
+        val byProperty = opf.select("manifest > item").firstOrNull { it.attr("properties").split(' ').contains("cover-image") }
+            ?.let { manifest[it.attr("id")]?.first }
+        val byMeta = opf.select("metadata > meta[name=cover]").firstOrNull()?.attr("content")
+            ?.let { id -> images[id]?.first ?: images.values.firstOrNull { it.first.endsWith(id) }?.first }
+        val byGuide = opf.select("guide > reference[type=cover]").firstOrNull()?.attr("href")?.let { href ->
+            val page = resolve(base, href.substringBefore('#'))
+            val html = files[page] ?: return@let null
+            val img = Jsoup.parse(String(html, Charsets.UTF_8)).selectFirst("img[src], image")
+            val src = img?.attr("src")?.ifBlank { null } ?: img?.attr("xlink:href")?.ifBlank { null } ?: img?.attr("href")
+            src?.let { resolve(page.substringBeforeLast('/', ""), it) }
+        }
+        val byName = images.values.firstOrNull { (path, _) -> path.substringAfterLast('/').lowercase().contains("cover") }?.first
+        val path = byProperty ?: byMeta ?: byGuide ?: byName ?: return null
+        ZipFile(file).use { zip ->
+            val e = zip.getEntry(path) ?: return null
+            if (e.size > MAX_COVER_BYTES) return null
+            // o tamanho declarado pode mentir: lê em pedaços e desiste passando do limite
+            zip.getInputStream(e).use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > MAX_COVER_BYTES) return null
+                    out.write(buf, 0, n)
+                }
+                out.toByteArray()
+            }
+        }
+    }.getOrNull()
 
     private fun xml(bytes: ByteArray): Document = Jsoup.parse(String(bytes, Charsets.UTF_8), "", Parser.xmlParser())
 

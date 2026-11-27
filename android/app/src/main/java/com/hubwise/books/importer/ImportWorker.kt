@@ -23,6 +23,7 @@ class ImportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         const val KEY_STEP = "step"
         const val KEY_BOOK = "book"
         const val KEY_DUPLICATE = "duplicate"
+        const val KEY_COVER_UPDATED = "cover_updated"
         const val KEY_ERROR = "error"
 
         /** erro já descoberto antes de copiar (formato ou tamanho) */
@@ -46,7 +47,9 @@ class ImportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             }
             when (out) {
                 is ImportOutcome.Imported -> Result.success(workDataOf(KEY_BOOK to out.bookId, KEY_NAME to name, KEY_STEP to current))
-                is ImportOutcome.Duplicate -> Result.success(workDataOf(KEY_DUPLICATE to out.bookId, KEY_NAME to name, KEY_STEP to current))
+                is ImportOutcome.Duplicate -> Result.success(
+                    workDataOf(KEY_DUPLICATE to out.bookId, KEY_COVER_UPDATED to out.coverUpdated, KEY_NAME to name, KEY_STEP to current),
+                )
                 is ImportOutcome.Failed -> Result.failure(workDataOf(KEY_ERROR to out.kind.name, KEY_NAME to name, KEY_STEP to current))
             }
         } catch (e: CancellationException) {

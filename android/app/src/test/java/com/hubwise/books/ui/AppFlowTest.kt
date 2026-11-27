@@ -3,6 +3,7 @@ package com.hubwise.books.ui
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
@@ -187,8 +188,10 @@ class AppFlowTest {
         compose.onNodeWithText("Biblioteca").performClick()
         waitFor("4 livros · Mais recentes")
         compose.onNodeWithContentDescription("Aguardando narração", substring = true).assertExists() // o bloco do livro é lido inteiro
-        compose.onNodeWithText("Player").performClick()
-        waitFor("Nada tocando agora")
+        compose.onNode(hasText("Perfil") and hasClickAction()).performClick()
+        waitFor("Seu tempo ouvindo")
+        // UX 2.0 · D1: a barra tem 3 abas (o Player abre pelo mini player)
+        compose.onNodeWithText("Player").assertDoesNotExist()
         // voltar de qualquer aba leva ao Início
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitFor("Olá, Bruno!")

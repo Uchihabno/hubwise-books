@@ -14,7 +14,8 @@ import java.io.File
 /** Resultado de uma importação. */
 sealed interface ImportOutcome {
     data class Imported(val bookId: String) : ImportOutcome
-    data class Duplicate(val bookId: String) : ImportOutcome
+    /** coverUpdated: o livro já existia sem capa real e ganhou a do arquivo (UX 2.0) */
+    data class Duplicate(val bookId: String, val coverUpdated: Boolean = false) : ImportOutcome
     data class Failed(val kind: ImportErrorKind) : ImportOutcome
 }
 
@@ -47,7 +48,18 @@ class ImportProcessor(
         if (!file.exists() || file.length() == 0L) return@withLock ImportOutcome.Failed(ImportErrorKind.EMPTY)
         if (file.length() > Importer.MAX_BYTES) return@withLock ImportOutcome.Failed(ImportErrorKind.TOO_LARGE)
         val hash = Importer.sha256(file)
-        repo.findBySourceHash(hash)?.let { return@withLock ImportOutcome.Duplicate(it) }
+        repo.findBySourceHash(hash)?.let { id ->
+            // UX 2.0: livro importado antes das capas reais → reimportar só atualiza a capa (o progresso fica)
+            if (!texts.hasCover(id)) {
+                onStep(1)
+                val cover = Importer.coverOnly(fileName, file)
+                if (cover != null && texts.saveCover(id, cover)) {
+                    com.hubwise.books.ui.components.Covers.changed()
+                    return@withLock ImportOutcome.Duplicate(id, coverUpdated = true)
+                }
+            }
+            return@withLock ImportOutcome.Duplicate(id)
+        }
         pause()
 
         // 1 · extrair o texto (cada formato tem seu leitor)
@@ -78,6 +90,7 @@ class ImportProcessor(
         // a partir daqui vai até o fim, mesmo que o cancelamento chegue no meio
         withContext(NonCancellable) {
             texts.save(book.id, extracted.chapters)
+            extracted.cover?.let { texts.saveCover(book.id, it) }
             if (repo.add(book)) {
                 ImportOutcome.Imported(book.id)
             } else {

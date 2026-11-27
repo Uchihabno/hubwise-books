@@ -1,5 +1,11 @@
 package com.hubwise.books.ui.books
 
+import androidx.compose.runtime.getValue
+
+import androidx.compose.runtime.setValue
+
+import kotlinx.coroutines.launch
+import androidx.lifecycle.viewModelScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,12 +26,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -90,18 +94,21 @@ class BookActionsState {
     }
 }
 
+/** livro do Descubra/exemplo: não tem o texto da obra para a voz ler */
+const val NOT_READY_MESSAGE = "Este livro de exemplo não tem o texto da obra. Importe um PDF, EPUB ou TXT para ouvir com a voz do app."
+
 @Composable
 fun rememberBookActions(): BookActionsState = rememberSaveable(saver = BookActionsState.Saver) { BookActionsState() }
 
 /**
  * Ouvir um livro, com a regra dos capítulos (T40):
- * - livro sem narração: abre a tela Narração;
+ * - livro sem texto (exemplo do Descubra): explica num aviso (UX 2.0: a tela Narração saiu);
  * - capítulo atual ou livro novo: carrega e chama onListened (abre o Player);
  * - outro capítulo de um livro já começado: pede confirmação.
  */
-fun BookActionsState.listen(vm: AppViewModel, book: Book, chapterIndex: Int? = null, onListened: () -> Unit, onNarration: (String) -> Unit) {
+fun BookActionsState.listen(vm: AppViewModel, book: Book, chapterIndex: Int? = null, onListened: () -> Unit) {
     if (book.status != BookStatus.READY) {
-        onNarration(book.id) // sem narração: abre a tela Narração
+        vm.notify(NOT_READY_MESSAGE)
         return
     }
     if (chapterIndex == null) {
@@ -123,11 +130,45 @@ fun BookActionsHost(
     books: List<Book>,
     onListened: () -> Unit,
     onOpenDetails: ((String) -> Unit)?,
-    onNarration: (String) -> Unit,
     onRemoved: (() -> Unit)? = null,
 ) {
     val c = HubWiseTheme.colors
     fun find(id: String?) = books.firstOrNull { it.id == id }
+
+    // UX 2.0 · "Trocar capa": imagem da galeria (seletor do sistema, sem pedir permissão)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var coverFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val pickCover = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val id = coverFor
+        coverFor = null
+        if (uri == null || id == null) return@rememberLauncherForActivityResult
+        // no escopo do ViewModel: sair da tela no meio não deixa a capa gravada sem aviso
+        vm.viewModelScope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                        // até 15 MB: foto de câmera cabe; arquivo enorme não trava o app
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(64 * 1024)
+                        var total = 0
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            total += n
+                            if (total > 15 * 1024 * 1024) return@runCatching false
+                            out.write(buf, 0, n)
+                        }
+                        out.toByteArray()
+                    } ?: return@runCatching false
+                    com.hubwise.books.ui.components.Covers.store?.saveCover(id, bytes) == true
+                }.getOrDefault(false)
+            }
+            if (ok) com.hubwise.books.ui.components.Covers.changed()
+            vm.notify(if (ok) "Capa atualizada." else "Não deu para usar essa imagem. Tente outra.")
+        }
+    }
 
     // ---- menu ⋮ ----
     find(actions.menuId)?.let { b ->
@@ -146,9 +187,7 @@ fun BookActionsHost(
                     fn()
                 }
                 if (b.status == BookStatus.READY) {
-                    SheetRow(if (b.completed) "Ouvir de novo" else "Ouvir", { then { actions.listen(vm, b, onListened = onListened, onNarration = onNarration) } }, AppIcons.Headphones)
-                } else {
-                    SheetRow("Configurar narração", { then { actions.listen(vm, b, onListened = onListened, onNarration = onNarration) } }, AppIcons.Wand)
+                    SheetRow(if (b.completed) "Ouvir de novo" else "Ouvir", { then { actions.listen(vm, b, onListened = onListened) } }, AppIcons.Headphones)
                 }
                 if (onOpenDetails != null) SheetRow("Ver detalhes", { then { onOpenDetails(b.id) } }, AppIcons.BookOpen)
                 SheetRow(
@@ -157,6 +196,20 @@ fun BookActionsHost(
                     if (b.favorite) AppIcons.HeartFilled else AppIcons.Heart,
                 )
                 SheetRow("Editar informações", { then { actions.editId = b.id } }, AppIcons.Pencil)
+                SheetRow(
+                    "Trocar capa",
+                    {
+                        then {
+                            coverFor = b.id
+                            pickCover.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                ),
+                            )
+                        }
+                    },
+                    AppIcons.Image,
+                )
                 SheetRow("Remover da biblioteca", { then { actions.removeId = b.id } }, AppIcons.Trash, danger = true)
             }
         }

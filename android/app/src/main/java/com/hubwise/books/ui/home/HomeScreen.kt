@@ -1,5 +1,8 @@
 package com.hubwise.books.ui.home
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,10 +32,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,8 +89,48 @@ fun HomeScreen(
             .padding(horizontal = 20.dp),
     ) {
         Spacer(Modifier.height(16.dp))
-        Text("Olá, Bruno!", style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
-        Text("Seus livros, no seu ritmo.", style = MaterialTheme.typography.bodyLarge, color = c.text2)
+        // UX 2.0 · topo: saudação, o dia de hoje (minutos e sequência) e "+" para importar
+        val stats by vm.stats.collectAsStateWithLifecycle()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Olá, Bruno!", style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
+                val st = stats
+                val today = st?.todaySec ?: 0
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.semantics(mergeDescendants = true) { },
+                ) {
+                    Icon(AppIcons.Clock, contentDescription = null, tint = c.text3, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        if (today < 60) "Nada ouvido hoje" else "${com.hubwise.books.ui.profile.formatListened(today)} hoje",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = c.text2,
+                    )
+                    if ((st?.streakDays ?: 0) > 0) {
+                        Spacer(Modifier.width(12.dp))
+                        Icon(AppIcons.Flame, contentDescription = null, tint = c.accent, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            if (st!!.streakDays == 1) "1 dia seguido" else "${st.streakDays} dias seguidos",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = c.text2,
+                        )
+                    }
+                }
+            }
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(c.primaryFill)
+                    .clickable(role = Role.Button, onClick = onImport)
+                    .semantics { contentDescription = "Importar livro" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(AppIcons.Plus, contentDescription = null, tint = c.onPrimary)
+            }
+        }
         Spacer(Modifier.height(16.dp))
 
         // 1. Continue ouvindo
@@ -121,7 +162,7 @@ fun HomeScreen(
                         .semantics(mergeDescendants = true) { contentDescription = "Ver detalhes de ${current.title}" },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BookCover(current.title, current.author, current.cover, width = 84.dp, showText = false, decorative = true)
+                    BookCover(current.title, current.author, current.cover, bookId = current.id, width = 104.dp, showText = false, decorative = true)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(current.title, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -151,7 +192,10 @@ fun HomeScreen(
             }
         }
 
-        // 2. Converter um livro novo
+        // 2. Converter um livro novo — o banner grande só aparece enquanto não há livro importado
+        // (depois disso o "+" do topo basta)
+        val imported = list?.any { it.sourceHash != null }
+        if (imported == false) {
         Spacer(Modifier.height(20.dp))
         Column(
             Modifier
@@ -178,6 +222,7 @@ fun HomeScreen(
                 icon = AppIcons.BookPlus,
             )
         }
+        }
 
         // 3. Minha biblioteca
         Spacer(Modifier.height(12.dp))
@@ -195,7 +240,7 @@ fun HomeScreen(
                             .clickable(role = Role.Button) { onOpenDetails(b.id) }
                             .semantics(mergeDescendants = true) { },
                     ) {
-                        BookCover(b.title, b.author, b.cover, width = 108.dp, decorative = true)
+                        BookCover(b.title, b.author, b.cover, bookId = b.id, width = 108.dp, decorative = true)
                         Spacer(Modifier.height(8.dp))
                         Text(b.title, style = MaterialTheme.typography.labelMedium, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(b.statusLabel, style = MaterialTheme.typography.labelSmall, color = c.text2, maxLines = 1)
@@ -225,7 +270,7 @@ fun HomeScreen(
                         .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BookCover(d.title, d.author, d.cover, width = 52.dp, showText = false, decorative = true)
+                    BookCover(d.title, d.author, d.cover, bookId = d.id, width = 52.dp, showText = false, decorative = true)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(d.title, style = MaterialTheme.typography.labelLarge, color = c.text)
@@ -250,7 +295,7 @@ fun HomeScreen(
                 Text("${d.author} · ${d.year} · ${d.pages} páginas", style = MaterialTheme.typography.bodyMedium, color = c.text2)
                 Spacer(Modifier.height(16.dp))
                 Row {
-                    BookCover(d.title, d.author, d.cover, width = 96.dp)
+                    BookCover(d.title, d.author, d.cover, bookId = d.id, width = 96.dp)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(d.blurb, style = MaterialTheme.typography.bodyLarge, color = c.text)

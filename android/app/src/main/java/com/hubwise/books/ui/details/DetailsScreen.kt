@@ -1,5 +1,7 @@
 package com.hubwise.books.ui.details
 
+import androidx.compose.runtime.getValue
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,10 +67,10 @@ import kotlin.math.roundToInt
 /*
  * Detalhes do livro (BookDetails.tsx). Abre por cima da Início ou da
  * Biblioteca e mantém a barra inferior. Ação principal muda com o
- * estado: Ouvir / Continuar / Ouvir de novo / Configurar narração.
+ * estado: Ouvir / Continuar / Ouvir de novo / Sem narração.
  */
 @Composable
-fun DetailsScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit, onListened: () -> Unit, onNarration: (String) -> Unit) {
+fun DetailsScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit, onListened: () -> Unit) {
     val c = HubWiseTheme.colors
     val books by vm.books.collectAsStateWithLifecycle()
     val actions = rememberBookActions()
@@ -107,11 +108,11 @@ fun DetailsScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit, onListen
             }
             return@Column
         }
-        DetailsBody(book, onListen = { ch -> actions.listen(vm, book, ch, onListened, onNarration) }, onRestart = { actions.restartId = book.id })
+        DetailsBody(book, onListen = { ch -> actions.listen(vm, book, ch, onListened) }, onRestart = { actions.restartId = book.id })
     }
 
     // depois de remover, volta para a tela anterior
-    BookActionsHost(actions, vm, all, onListened = onListened, onOpenDetails = null, onNarration = onNarration, onRemoved = onBack)
+    BookActionsHost(actions, vm, all, onListened = onListened, onOpenDetails = null, onRemoved = onBack)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -135,7 +136,7 @@ private fun DetailsBody(book: Book, onListen: (Int?) -> Unit, onRestart: () -> U
             .padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BookCover(book.title, book.author, book.cover, width = 168.dp)
+        BookCover(book.title, book.author, book.cover, bookId = book.id, width = 168.dp)
         Spacer(Modifier.height(20.dp))
         Text(book.title, style = MaterialTheme.typography.titleLarge, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(book.author, style = MaterialTheme.typography.bodyLarge, color = c.text2, textAlign = TextAlign.Center)
@@ -172,7 +173,7 @@ private fun DetailsBody(book: Book, onListen: (Int?) -> Unit, onRestart: () -> U
         }
 
         Spacer(Modifier.height(20.dp))
-        AppButton(book.mainActionLabel, { onListen(null) }, Modifier.fillMaxWidth(), icon = if (ready) AppIcons.Headphones else AppIcons.Wand)
+        AppButton(book.mainActionLabel, { onListen(null) }, Modifier.fillMaxWidth(), icon = if (ready) AppIcons.Headphones else AppIcons.Info)
         if (ready && started && !book.completed) {
             Spacer(Modifier.height(10.dp))
             AppButton("Recomeçar", onRestart, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = AppIcons.Restart)

@@ -397,3 +397,22 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | A7-12 | Tempo ouvido gravado a cada ~10 s e também na parada pelo timer e por erro | Perder no máximo ~10 s se o Android matar o app |
 | A7-13 | Palavras normalizadas (acentos NFC, espaços simples); lista em ordem alfabética do português | EPUBs com acentos decompostos; "Élendel" junto do E |
 | A7-14 | Barrinha do mini player isolada (só ela redesenha a cada segundo); TalkBack lê "rótulo: valor" e marca "hoje" no gráfico | Desempenho e acessibilidade |
+
+## Técnica — UX 2.0 · Player em tela cheia, Perfil em grupos, leitura e capas reais (26/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| UX2-1 | Player é uma rota própria ("player") por cima das abas; a barra inferior tem 3 abas e some no Player e nos Detalhes abertos dele; ⌄ e o voltar do sistema minimizam | Decisão D1; o livro que toca ganha a tela inteira |
+| UX2-2 | A tela Narração saiu: "Voz e velocidade" do livro é uma folha do Player (vale na hora); o padrão dos próximos livros é a sub-tela "Voz e velocidade padrão" do Perfil | Decisão D2 |
+| UX2-3 | Livro sem texto (exemplo do Descubra) mostra um aviso em vez de abrir uma tela; o botão principal dele diz "Como ouvir este livro" | Sem a tela Narração, o toque precisa explicar o que fazer |
+| UX2-4 | Perfil em grupos: Seu tempo ouvindo · Ouvir (voz padrão, Pronúncia) · App (Tema, Sobre e licenças) | Configuração fora do caminho de quem só quer ouvir |
+| UX2-5 | Modo texto: topo compacto, "Aa" mostra o A−/A/A+, fonte Literata (SIL OFL, 2 pesos, ~100 KB) | Decisão D3 |
+| UX2-6 | Capa do EPUB: `cover-image` → `meta name="cover"` → imagem da página de capa (`guide`) → imagem com "cover" no nome; lida em pedaços com limite de 10 MB (o tamanho declarado no ZIP pode mentir) | Decisão D4; cobre EPUB 2 e 3 |
+| UX2-7 | Capa do PDF = 1ª página desenhada pelo leitor de PDF do próprio Android; TXT continua com a capa gerada | Decisão D4 |
+| UX2-8 | Capa guardada em `books/<id>/cover.jpg`, reduzida já na leitura pelo lado maior (máx. 900 px, JPEG 85, ~100 KB); remover o livro apaga a capa junto | Memória e espaço; panoramas não estouram a memória |
+| UX2-9 | Reimportar o mesmo arquivo num livro sem capa real só lê a capa (sem extrair o livro de novo), grava e mostra "Capa atualizada"; o progresso fica. Livro que já tem capa não é tocado | Livros importados antes do UX 2.0 ganham capa sem perder nada |
+| UX2-10 | "Trocar capa" no menu ⋮ usa o seletor de fotos do sistema (sem pedir permissão), lê até 15 MB e grava no escopo do ViewModel | Funciona mesmo se o usuário sair da tela no meio |
+| UX2-11 | As telas carregam a capa fora da thread principal, com cache em memória (24 MB) que começa com a imagem já carregada (sem piscar); o arquivo é conferido antes do cache | Rolagem fluida; livro removido não "ressuscita" a capa |
+| UX2-12 | Notificação e tela de bloqueio usam a capa real reduzida a 384 px, lida uma vez por troca de capa e só no capítulo atual; trocar a capa atualiza a notificação | Limite de tamanho entre processos da sessão de mídia |
+| UX2-13 | Tela baixa (< 640 dp), deitada ou letra grande do sistema (> 130%): o Player rola e o meio tem altura fixa | Os controles nunca ficam fora da tela |
+| UX2-14 | Início: topo com minutos de hoje e sequência + botão "+"; cartão "Continue ouvindo" maior; banner de importar só enquanto não há livro importado | Mockup UX 2.0 |

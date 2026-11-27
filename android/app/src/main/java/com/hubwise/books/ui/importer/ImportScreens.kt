@@ -1,5 +1,8 @@
 package com.hubwise.books.ui.importer
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,11 +34,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -166,7 +167,7 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onStarted: (UUID) -> Unit
                             .padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        BookCover(b.title, b.author, b.cover, width = 44.dp, showText = false, decorative = true)
+                        BookCover(b.title, b.author, b.cover, bookId = b.id, width = 44.dp, showText = false, decorative = true)
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(b.title, style = MaterialTheme.typography.labelLarge, color = c.text)
@@ -187,7 +188,6 @@ fun ProcessingScreen(
     onClose: () -> Unit,
     onChooseAnother: () -> Unit,
     onOpenDetails: (String) -> Unit,
-    onNarration: (String) -> Unit,
     onListened: () -> Unit = {},
 ) {
     val c = HubWiseTheme.colors
@@ -212,6 +212,7 @@ fun ProcessingScreen(
     val fileName = data?.getString(ImportWorker.KEY_NAME)?.ifBlank { null }
     val bookId = info?.outputData?.getString(ImportWorker.KEY_BOOK)
     val duplicateId = info?.outputData?.getString(ImportWorker.KEY_DUPLICATE)
+    val coverUpdated = info?.outputData?.getBoolean(ImportWorker.KEY_COVER_UPDATED, false) == true
     val error = info?.outputData?.getString(ImportWorker.KEY_ERROR)?.let { e -> ImportErrorKind.entries.firstOrNull { it.name == e } }
         ?: if (state == WorkInfo.State.FAILED) ImportErrorKind.CORRUPTED else null
     val cancelled = state == WorkInfo.State.CANCELLED
@@ -313,7 +314,7 @@ fun ProcessingScreen(
                     // resumo (H5)
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(8.dp))
-                        BookCover(book.title, book.author, book.cover, width = 140.dp)
+                        BookCover(book.title, book.author, book.cover, bookId = book.id, width = 140.dp)
                         Spacer(Modifier.height(16.dp))
                         Text(
                             book.title,
@@ -345,12 +346,10 @@ fun ProcessingScreen(
                         Spacer(Modifier.height(20.dp))
                         AppButton(
                             "Ouvir",
-                            { if (vm.listen(book.id)) onListened() else onNarration(book.id) },
+                            { if (vm.listen(book.id)) onListened() else vm.notify(com.hubwise.books.ui.books.NOT_READY_MESSAGE) },
                             Modifier.fillMaxWidth(),
                             icon = AppIcons.Play,
                         )
-                        Spacer(Modifier.height(10.dp))
-                        AppButton("Configurar narração", { onNarration(book.id) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = AppIcons.Wand)
                         Spacer(Modifier.height(10.dp))
                         AppButton("Ver detalhes", { onOpenDetails(book.id) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = AppIcons.BookOpen)
                     }
@@ -361,9 +360,13 @@ fun ProcessingScreen(
                     if (fileName != null) Text(fileName, style = MaterialTheme.typography.labelLarge, color = c.text)
                     Spacer(Modifier.height(16.dp))
                     Notice(
-                    title = "Este livro já está na sua biblioteca",
-                    message = duplicateBook?.let { "“${it.title}” foi importado antes. Você pode abrir o livro que já existe." }
-                        ?: "Esse arquivo foi importado antes. Você pode abrir o livro que já existe.",
+                    title = if (coverUpdated) "Capa atualizada" else "Este livro já está na sua biblioteca",
+                    message = if (coverUpdated) {
+                        "“${duplicateBook?.title ?: "O livro"}” ganhou a capa do arquivo. O seu progresso continua igual."
+                    } else {
+                        duplicateBook?.let { "“${it.title}” foi importado antes. Você pode abrir o livro que já existe." }
+                            ?: "Esse arquivo foi importado antes. Você pode abrir o livro que já existe."
+                    },
                     error = false,
                 ) {
                     AppButton("Abrir livro", { onOpenDetails(duplicateId) }, Modifier.fillMaxWidth())

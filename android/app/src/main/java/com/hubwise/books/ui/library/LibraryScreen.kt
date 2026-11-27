@@ -1,5 +1,8 @@
 package com.hubwise.books.ui.library
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,11 +35,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -87,7 +88,7 @@ import com.hubwise.books.ui.theme.HubWiseTheme
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened: () -> Unit, onImport: () -> Unit, onNarration: (String) -> Unit) {
+fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened: () -> Unit, onImport: () -> Unit) {
     val c = HubWiseTheme.colors
     val books by vm.books.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -247,7 +248,7 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
         }
     }
 
-    BookActionsHost(actions, vm, all, onListened = onListened, onOpenDetails = onOpenDetails, onNarration = onNarration)
+    BookActionsHost(actions, vm, all, onListened = onListened, onOpenDetails = onOpenDetails)
 }
 
 @Composable
@@ -263,7 +264,7 @@ private fun BookTile(book: Book, onOpen: () -> Unit, onMore: () -> Unit) {
                 .clearAndSetSemantics { contentDescription = "${book.title}, ${book.author}. ${book.statusLabel}" },
         ) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                BookCover(book.title, book.author, book.cover, width = maxWidth, decorative = true)
+                BookCover(book.title, book.author, book.cover, bookId = book.id, width = maxWidth, decorative = true)
             }
             if (book.status == BookStatus.READY && !book.completed && book.isStarted) {
                 Spacer(Modifier.height(8.dp))
@@ -296,7 +297,7 @@ private fun BookRow(book: Book, onOpen: () -> Unit, onMore: () -> Unit) {
                 .semantics(mergeDescendants = true) { },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BookCover(book.title, book.author, book.cover, width = 52.dp, showText = false, decorative = true)
+            BookCover(book.title, book.author, book.cover, bookId = book.id, width = 52.dp, showText = false, decorative = true)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(book.title, style = MaterialTheme.typography.labelLarge, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
