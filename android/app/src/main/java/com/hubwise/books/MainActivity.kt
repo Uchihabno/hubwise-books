@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (com.hubwise.books.ui.expired.TestExpiryGate.isExpired(this)) return
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         controller = MediaController.Builder(this, token).buildAsync()
     }
@@ -57,6 +58,7 @@ class MainActivity : ComponentActivity() {
         // carregarem (milissegundos); depois entra a nossa abertura animada.
         installSplashScreen().setKeepOnScreenCondition { vm.prefs.value == null }
         super.onCreate(savedInstanceState)
+        val expired = com.hubwise.books.ui.expired.TestExpiryGate.isExpired(this)
         setContent {
             val prefs by vm.prefs.collectAsStateWithLifecycle()
             val dark = (prefs?.theme ?: ThemeMode.DARK) == ThemeMode.DARK
@@ -70,7 +72,12 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose { }
             }
-            HubWiseBooksApp(vm)
+            // versão de teste vencida: só o aviso (nada de biblioteca nem leitura)
+            if (expired) {
+                HubWiseBooksTheme(dark = true) { com.hubwise.books.ui.expired.ExpiredScreen() }
+            } else {
+                HubWiseBooksApp(vm)
+            }
         }
     }
 }

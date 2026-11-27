@@ -1,3 +1,6 @@
+import java.time.LocalDate
+import java.time.ZoneId
+
 // Configuração do app. Como o projeto tem um módulo só (decisão E1),
 // o plugin do Android é aplicado aqui mesmo, na raiz.
 plugins {
@@ -16,10 +19,22 @@ android {
         minSdk = 26 // Android 8.0 — mesmo piso do teste das vozes (A0)
         targetSdk = 35
         versionCode = 13
-        versionName = "0.9.4-paragrafos"
+        versionName = "0.9.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // a voz (sherpa-onnx) só tem bibliotecas nativas úteis em celulares arm64 (spike A0)
         ndk { abiFilters += listOf("arm64-v8a") }
+        // versão de teste com validade: ./gradlew assembleDebug -PtesteDias=7
+        // (sem a opção, o app não expira). A data é fixada na hora do build.
+        // ou com data fixa: -PtesteAte=2026-12-05 (vale até 23h59 desse dia, horário de Brasília)
+        val testeDias = (project.findProperty("testeDias") as String?)?.toLongOrNull() ?: 0L
+        val testeAte = project.findProperty("testeAte") as String?
+        val expira = when {
+            testeAte != null -> LocalDate.parse(testeAte).plusDays(1)
+                .atStartOfDay(ZoneId.of("America/Sao_Paulo")).toInstant().toEpochMilli() - 60_000
+            testeDias > 0 -> System.currentTimeMillis() + testeDias * 24 * 60 * 60 * 1000
+            else -> 0L
+        }
+        buildConfigField("long", "TEST_EXPIRES_AT", "${expira}L")
     }
 
     buildTypes {
@@ -34,7 +49,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     testOptions {
         // testes de banco e de telas rodam no computador (Robolectric), sem celular
         unitTests.isIncludeAndroidResources = true
