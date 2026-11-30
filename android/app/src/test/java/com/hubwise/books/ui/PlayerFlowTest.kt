@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
@@ -88,7 +89,7 @@ class PlayerFlowTest {
         val text = TextStore(tmp.newFolder("texto"))
         repo = BookRepository(db.bookDao(), prefs, text)
         // o Dom Casmurro de exemplo ganha texto (10 capítulos), como se tivesse sido importado
-        text.save("dom-casmurro", List(10) { i -> RawChapter("Cap $i", (1..40).joinToString(" ") { "Frase número $it do capítulo $i." }) })
+        text.save("dom-casmurro", List(10) { i -> RawChapter("Cap $i", "Capítulo $i\n\n" + (1..40).chunked(5).joinToString("\n\n") { g -> g.joinToString(" ") { "Frase número $it do capítulo $i." } }) })
         val noVoice = object : VoiceSource {
             override fun list(path: String) = emptyList<String>()
             override fun open(path: String) = throw java.io.FileNotFoundException(path)
@@ -154,7 +155,7 @@ class PlayerFlowTest {
             "Capítulos", "Texto do livro", "Timer de desligamento", "Detalhes do livro", "Remover dos favoritos",
             "Minimizar o player",
         ).forEach { compose.onNodeWithContentDescription(it).assertExists() }
-        compose.onNodeWithText("Capítulo 4 de 10", substring = true).assertExists()
+        compose.onAllNodesWithText("IV · Um dever amaríssimo", substring = true).onFirst().assertExists() // o capítulo como o livro chama
         compose.onNodeWithText("Faltam", substring = true).assertExists()
         compose.onNodeWithContentDescription("Voz e velocidade: ", substring = true).assertExists()
         // UX 2.0 · D1: tela cheia, sem barra inferior nem mini player
@@ -251,13 +252,14 @@ class PlayerFlowTest {
         runBlocking { repo.update("dom-casmurro") { it.copy(position = com.hubwise.books.domain.Position(3, 0, 0)) } }
         openPlayer()
         compose.onNodeWithContentDescription("Texto do livro").performSemanticsAction(SemanticsActions.OnClick)
-        // capítulo IV (índice 3): os trechos do texto, com o salvo (0) como atual
+        // capítulo IV (índice 3): o título como no livro e os parágrafos; o salvo (0) é o título
         waitFor("Frase número 1 do capítulo 3.", substring = true)
-        compose.onNode(hasStateDescription("Trecho atual")).assertExists()
+        compose.onNode(hasText("Capítulo 3") and hasStateDescription("Trecho atual neste parágrafo")).assertExists()
         shot("34-player-texto")
-        compose.onNode(hasText("Frase número 1 do capítulo 3.", substring = true) and hasStateDescription("Trecho atual")).assertExists()
-        // tocar num trecho mais à frente leva a leitura até ele (parado: só a posição)
-        val alvo = compose.onAllNodes(hasClickAction() and hasText("Frase número 5 do capítulo 3.", substring = true))
+        // MEL-02: os 5 primeiros trechos formam um parágrafo só (como no livro)
+        compose.onNode(hasText("Frase número 1 do capítulo 3.", substring = true) and hasText("Frase número 5 do capítulo 3.", substring = true)).assertExists()
+        // tocar num parágrafo mais à frente leva a leitura até ele (parado: só a posição)
+        val alvo = compose.onAllNodes(hasClickAction() and hasText("Frase número 11 do capítulo 3.", substring = true))
         alvo[0].performSemanticsAction(SemanticsActions.OnClick)
         eventually { book().positionSentence > 0 }
         // o dedo rola o texto: a rolagem automática para e aparece o botão para voltar

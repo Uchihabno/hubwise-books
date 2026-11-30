@@ -194,10 +194,14 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
                     modifier = Modifier.semantics { heading() },
                 )
                 if (b != null) {
+                    // o capítulo como o livro chama ("22", "Capítulo 3"); a contagem do arquivo fica nos Capítulos
+                    val chIdx = playerView(b, st).chapter
                     Text(
-                        "Capítulo ${playerView(b, st).chapter + 1} de ${b.chapters.size}",
+                        b.chapters.getOrNull(chIdx)?.title?.takeIf { it.isNotBlank() } ?: "Capítulo ${chIdx + 1} de ${b.chapters.size}",
                         style = MaterialTheme.typography.labelMedium,
                         color = c.text2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -232,9 +236,9 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
                 Column(Modifier.weight(1f)) {
                     Text(b.title, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        b.chapters.getOrNull(v.chapter)?.title.orEmpty(),
+                        b.author,
                         style = MaterialTheme.typography.labelSmall,
-                        color = c.accent,
+                        color = c.text2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

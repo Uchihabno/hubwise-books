@@ -236,11 +236,10 @@ class Narrator(
         ch to sentence.coerceIn(0, (parts.size - 1).coerceAtLeast(0))
     }
 
-    /** A6 · trechos do capítulo, exatamente como a voz lê (para o texto sincronizado). Ler fora da thread principal. */
-    fun chapterParts(bookId: String, chapter: Int): List<String> {
-        reading?.takeIf { it.book.id == bookId && it.chapter == chapter }?.let { return it.parts }
+    /** MEL-02 · trechos do capítulo, exatamente como a voz lê, com o parágrafo de cada um. Ler fora da thread principal. */
+    fun chapterSegments(bookId: String, chapter: Int): List<Segment> {
         val text = textStore.chapterText(bookId, chapter) ?: return emptyList()
-        return Sentences.split(text)
+        return Sentences.segments(text)
     }
 
     /** A5 · barra de posição: vai ao trecho mais próximo da fração do capítulo (decisão D2). */
@@ -651,13 +650,116 @@ class Narrator(
     }
 }
 
+/** BUG-02 / MEL-02 · trecho lido pela voz, com o parágrafo do livro a que pertence */
+data class Segment(val text: String, val paragraph: Int, val heading: Boolean)
+
 /** Divide o texto em trechos curtos, para a voz começar a falar logo. */
 object Sentences {
     private const val MAX = 280
     private const val MIN = 40
+    private val TERMINAL = Regex("[.!?…:;\"”»’')\\]]$")
+    /** começa como fala ou citação: nunca é título */
+    private val SPEECH = Regex("^[—–\"“«‘']")
 
-    fun split(text: String): List<String> {
+    fun split(text: String): List<String> = segments(text).map { it.text }
+
+    /**
+     * Divide o capítulo em trechos sem nunca juntar dois parágrafos do livro
+     * (BUG-02: o título "22" grudava na primeira frase). Os parágrafos vêm das
+     * linhas em branco do texto importado. Título no começo do capítulo (curto,
+     * sem pontuação final) vira um trecho próprio, marcado como título.
+     */
+    fun segments(text: String): List<Segment> {
+        val paragraphs = paragraphs(text)
+        val out = ArrayList<Segment>()
+        var titles = true // título só no começo: enquanto tudo antes também foi título
+        paragraphs.forEachIndexed { pi, para ->
+            val heading = titles && pi < 3 && pi < paragraphs.lastIndex && para.length <= 80 &&
+                !TERMINAL.containsMatchIn(para) && !SPEECH.containsMatchIn(para)
+            if (!heading) titles = false
+            if (heading) {
+                out += Segment(para, pi, true)
+                return@forEachIndexed
+            }
+            val raw = para.split(Regex("(?<=[.!?…;:])\\s+")).flatMap { breakLong(it) }
+            val acc = StringBuilder()
+            for (sn in raw) {
+                if (acc.isNotEmpty() && acc.length + sn.length + 1 > MAX) {
+                    out += Segment(acc.toString(), pi, false); acc.clear()
+                }
+                if (acc.isNotEmpty()) acc.append(' ')
+                acc.append(sn)
+                if (acc.length >= MIN) { out += Segment(acc.toString(), pi, false); acc.clear() }
+            }
+            if (acc.isNotBlank()) out += Segment(acc.toString(), pi, false)
+        }
+        return out.filter { it.text.any(Char::isLetterOrDigit) }
+    }
+
+    /**
+     * Parágrafos do texto (separados por linha em branco), cada um numa linha só.
+     * Parágrafo que termina sem pontuação e é seguido por um que começa com
+     * minúscula é a mesma frase quebrada (virada de página de PDF): junta.
+     */
+    fun paragraphs(text: String): List<String> {
+        val out = ArrayList<String>()
+        for (p in text.split(Regex("\\n\\s*\\n")).flatMap { lineParagraphs(it) }) {
+            if (p.isEmpty()) continue
+            val prev = out.lastOrNull()
+            if (prev != null && !TERMINAL.containsMatchIn(prev) && p.first().isLowerCase()) {
+                out[out.lastIndex] = "$prev $p"
+            } else {
+                out += p
+            }
+        }
+        return out
+    }
+
+    /**
+     * Dentro de um bloco sem linha em branco (TXT com um parágrafo por linha, ou
+     * texto quebrado em linhas): linha que termina com pontuação, ou linha curta
+     * sem pontuação no começo do bloco (título "22"), fecha o parágrafo.
+     * Linhas quebradas no meio da frase são juntadas.
+     */
+    private fun lineParagraphs(block: String): List<String> {
         // linhas sem letras (separadores como "* * *") não viram fala
+        val lines = block.lines().map { it.trim() }.filter { l -> l.any(Char::isLetterOrDigit) }
+        val out = ArrayList<String>()
+        val acc = StringBuilder()
+        lines.forEachIndexed { i, l ->
+            if (acc.isNotEmpty()) acc.append(' ')
+            acc.append(l)
+            val last = i == lines.lastIndex
+            val ends = TERMINAL.containsMatchIn(l)
+            val shortTitle = out.isEmpty() && acc.length == l.length && l.length <= 40 && !ends && !last &&
+                lines[i + 1].firstOrNull()?.isUpperCase() == true
+            if (last || ends || shortTitle) {
+                out += acc.toString().replace(Regex("\\s+"), " ").trim()
+                acc.clear()
+            }
+        }
+        return out
+    }
+
+    /** posição salva com a divisão antiga (antes do BUG-02): letras e números até o trecho [k] */
+    fun lettersBefore(parts: List<String>, k: Int): Int = parts.take(k.coerceIn(0, parts.size)).sumOf { p -> p.count(Char::isLetterOrDigit) }
+
+    /** o trecho novo que começa mais perto (sem passar) da mesma posição do texto */
+    fun remap(oldParts: List<String>, newParts: List<String>, oldIndex: Int): Int {
+        val target = lettersBefore(oldParts, oldIndex)
+        var acc = 0
+        var j = 0
+        while (j < newParts.size) {
+            val n = newParts[j].count(Char::isLetterOrDigit)
+            if (acc + n > target) break
+            acc += n
+            j++
+        }
+        return j.coerceAtMost((newParts.size - 1).coerceAtLeast(0))
+    }
+
+    /** a divisão antiga (até a v0.9.3), só para converter posições salvas */
+    fun legacySplit(text: String): List<String> {
         val clean = text.lines().filter { l -> l.any(Char::isLetterOrDigit) }.joinToString(" ")
         val raw = clean.replace(Regex("\\s+"), " ").trim()
             .split(Regex("(?<=[.!?…;:])\\s+"))

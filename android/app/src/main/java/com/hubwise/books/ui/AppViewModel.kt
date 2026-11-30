@@ -160,7 +160,7 @@ class AppViewModel(
     fun seekToSentence(book: Book, chapter: Int, sentence: Int) { narrator?.seekToSentence(book, chapter, sentence) }
 
     /** trechos do capítulo (lê arquivo: chamar fora da thread principal) */
-    fun chapterParts(bookId: String, chapter: Int): List<String> = narrator?.chapterParts(bookId, chapter).orEmpty()
+    fun chapterSegments(bookId: String, chapter: Int): List<com.hubwise.books.narration.Segment> = narrator?.chapterSegments(bookId, chapter).orEmpty()
 
     /** posição real do áudio (A5: barra do Player) */
     fun heard(): com.hubwise.books.narration.Narrator.Heard? = narrator?.heard()

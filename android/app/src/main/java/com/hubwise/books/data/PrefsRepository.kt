@@ -59,6 +59,7 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
         val defaultVoice = stringPreferencesKey("default_voice")
         val defaultSpeed = floatPreferencesKey("default_speed")
         val playerShowsText = booleanPreferencesKey("player_shows_text")
+        val splitV2 = booleanPreferencesKey("posicoes_trechos_v2")
         val textSize = intPreferencesKey("text_size")
     }
 
@@ -108,6 +109,13 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
 
     /** voz e velocidade padrão, lidas agora (para livros novos) */
     suspend fun narrationDefaults(): Pair<VoiceId, Float> = prefs.first().let { it.defaultVoice to it.defaultSpeed }
+
+    /** BUG-02: as posições salvas já foram convertidas para a divisão nova de trechos? */
+    suspend fun splitV2Done(): Boolean = store.data.first()[Keys.splitV2] == true
+
+    suspend fun setSplitV2Done() {
+        store.edit { it[Keys.splitV2] = true }
+    }
 
     suspend fun setPlayerShowsText(on: Boolean) {
         store.edit { it[Keys.playerShowsText] = on }

@@ -197,7 +197,7 @@ class LibraryFlowTest {
         waitFor("Ouvir a partir deste capítulo?")
         compose.onNodeWithText("Ouvir daqui").click()
         waitFor("não tem texto para ler", substring = true)
-        waitFor("Capítulo 6 de 10", substring = true)
+        waitFor("VI · Tio Cosme", substring = true)
     }
 
     // UX 2.0 · D2: a tela Narração saiu; livro de exemplo sem texto explica num aviso
