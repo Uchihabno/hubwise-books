@@ -41,7 +41,11 @@ class NarratorPlayer(
         // qualquer mudança no livro ou na leitura atualiza notificação e tela de bloqueio
         scope.launch(Dispatchers.Main) {
             // UX 2.0: e a troca de capa também (notificação com a capa nova)
-            combine(book, narrator.state, com.hubwise.books.ui.components.Covers.version) { _, _, _ -> }.collect { invalidateState() }
+            combine(book, narrator.state, com.hubwise.books.ui.components.Covers.version) { _, _, v -> v }.collect { v ->
+                // A8: capa ou texto mudou (reimportação): o "tem texto?" é lido de novo
+                if (v != lastCoversVersion) { textCache = null; lastCoversVersion = v }
+                invalidateState()
+            }
         }
     }
 
@@ -186,6 +190,7 @@ class NarratorPlayer(
 
     /** olha o disco uma vez por livro (getState roda a cada mudança) */
     private var textCache: Pair<String, Boolean>? = null
+    private var lastCoversVersion = -1
     private fun hasText(b: Book): Boolean =
         textCache?.takeIf { it.first == b.id }?.second ?: narrator.hasText(b).also { textCache = b.id to it }
 

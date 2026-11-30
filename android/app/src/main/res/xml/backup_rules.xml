@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A8 · D3 — backup automático (Android 6 a 11): só a biblioteca, o progresso,
+  as preferências e o dicionário. Textos dos livros, capas e a voz ficam de fora
+  (são grandes e voltam reimportando o arquivo / reinstalando o app).
+-->
+<full-backup-content>
+    <include domain="database" path="." />
+    <include domain="file" path="datastore/" />
+</full-backup-content>

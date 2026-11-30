@@ -180,7 +180,12 @@ fun MainScaffold(vm: AppViewModel) {
                 }
                 composable("profile/pronuncia") { com.hubwise.books.ui.profile.PronunciationScreen(vm, onBack = { nav.popBackStack() }) }
                 composable("profile/narracao") { com.hubwise.books.ui.profile.DefaultNarrationScreen(vm, onBack = { nav.popBackStack() }) }
-                composable("profile/sobre") { com.hubwise.books.ui.profile.AboutScreen(onBack = { nav.popBackStack() }) }
+                composable("profile/sobre") {
+                    com.hubwise.books.ui.profile.AboutScreen(onBack = { nav.popBackStack() }, onOpenLicense = { nav.navigate("profile/licenca/$it") })
+                }
+                composable("profile/licenca/{i}", arguments = listOf(navArgument("i") { type = NavType.IntType })) { e ->
+                    com.hubwise.books.ui.profile.LicenseScreen(e.arguments?.getInt("i") ?: 0, onBack = { nav.popBackStack() })
+                }
             }
             // UX 2.0 · D1: Player em tela cheia; os Detalhes abertos dele ficam por cima, e voltar retorna ao Player
             composable(PLAYER_ROUTE) {

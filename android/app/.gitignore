@@ -10,3 +10,8 @@ captures/
 # Biblioteca do sherpa-onnx (AAR de 50 MB): baixada, nunca versionada
 libs/
 voz-embutida/
+
+# A8: chave de assinatura da loja e suas senhas — ficam só no computador do Bruno
+keystore.properties
+*.jks
+*.keystore

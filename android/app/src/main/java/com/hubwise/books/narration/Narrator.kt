@@ -387,6 +387,11 @@ class Narrator(
         var estimateFromSec = startSentence == 0 && startChapter == book.position.chapterIndex && book.position.sentence == 0 && book.position.sec > 0
         var framesWritten = 0L
         var played = 0
+        // A8: livro restaurado do backup sem o texto: não toca nem marca como terminado
+        if (!textStore.hasChapter(book.id, 0)) {
+            _state.value = NarratorState(book.id, startChapter, NarratorPhase.ERROR, message = "O texto deste livro não está neste celular. Importe o mesmo arquivo de novo.")
+            return null
+        }
         _state.update {
             // pausado durante o preparo (fone tirado, timer, ligação): continua pausado
             val paused = it.bookId == book.id && it.phase == NarratorPhase.PAUSED

@@ -150,6 +150,10 @@ class ScreenshotTest {
         compose.onNode(hasText("Perfil") and hasClickAction()).performClick(); waitFor("Voz e velocidade padrão")
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Sobre e licenças")); shot("24-perfil-grupos")
         compose.onNodeWithText("Voz e velocidade padrão").performClick(); waitFor("Velocidade padrão"); shot("25-voz-padrao")
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Sobre e licenças")
+        compose.onNodeWithText("Sobre e licenças").performClick(); waitFor("Licenças de terceiros"); shot("26-sobre")
+        compose.onNodeWithText("espeak-ng (pronúncia)").performClick(); waitFor("GNU GENERAL PUBLIC LICENSE", substring = true); shot("27-licenca")
     }
 
     // UX 2.0 · capa real (imagem gravada como se viesse do EPUB) no Início e no Player em tela cheia

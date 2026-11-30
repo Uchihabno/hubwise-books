@@ -213,6 +213,7 @@ fun ProcessingScreen(
     val bookId = info?.outputData?.getString(ImportWorker.KEY_BOOK)
     val duplicateId = info?.outputData?.getString(ImportWorker.KEY_DUPLICATE)
     val coverUpdated = info?.outputData?.getBoolean(ImportWorker.KEY_COVER_UPDATED, false) == true
+    val textRestored = info?.outputData?.getBoolean(ImportWorker.KEY_TEXT_RESTORED, false) == true
     val error = info?.outputData?.getString(ImportWorker.KEY_ERROR)?.let { e -> ImportErrorKind.entries.firstOrNull { it.name == e } }
         ?: if (state == WorkInfo.State.FAILED) ImportErrorKind.CORRUPTED else null
     val cancelled = state == WorkInfo.State.CANCELLED
@@ -360,8 +361,14 @@ fun ProcessingScreen(
                     if (fileName != null) Text(fileName, style = MaterialTheme.typography.labelLarge, color = c.text)
                     Spacer(Modifier.height(16.dp))
                     Notice(
-                    title = if (coverUpdated) "Capa atualizada" else "Este livro já está na sua biblioteca",
-                    message = if (coverUpdated) {
+                    title = when {
+                        textRestored -> "Livro pronto para ouvir de novo"
+                        coverUpdated -> "Capa atualizada"
+                        else -> "Este livro já está na sua biblioteca"
+                    },
+                    message = if (textRestored) {
+                        "“${duplicateBook?.title ?: "O livro"}” voltou a ter o texto. O seu progresso continua igual."
+                    } else if (coverUpdated) {
                         "“${duplicateBook?.title ?: "O livro"}” ganhou a capa do arquivo. O seu progresso continua igual."
                     } else {
                         duplicateBook?.let { "“${it.title}” foi importado antes. Você pode abrir o livro que já existe." }

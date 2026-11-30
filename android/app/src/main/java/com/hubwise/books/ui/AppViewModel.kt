@@ -386,6 +386,8 @@ class AppViewModel(
     fun startNext(id: String): Boolean {
         val b = find(id) ?: return false
         if (b.status != BookStatus.READY) return false
+        // A8: livro restaurado do backup sem o texto: só abre no Player (que explica como recuperar)
+        if (!canNarrate(b)) return listen(id)
         if (narration.value.bookId != null && narration.value.bookId != id) narrator?.stop()
         val at = now()
         viewModelScope.launch {

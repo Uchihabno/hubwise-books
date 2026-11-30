@@ -169,7 +169,8 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
         }
     }
     val b = book
-    val hasText = remember(b?.id) { b != null && vm.canNarrate(b) }
+    val coversVer by com.hubwise.books.ui.components.Covers.version.collectAsStateWithLifecycle()
+    val hasText = remember(b?.id, coversVer) { b != null && vm.canNarrate(b) }
     val textMode = showText && hasText
     // tela baixa, deitada ou letra grande do sistema: a página rola e o meio tem altura fixa,
     // para os controles nunca ficarem fora da tela
@@ -295,7 +296,14 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
         }
 
         if (!hasText) {
-            Note("Este livro não tem texto para ler. Importe um PDF, EPUB ou TXT para ouvir com a voz do app.")
+            // A8: livro que voltou do backup (celular novo) — o texto fica no arquivo original
+            Note(
+                if (b.sourceHash != null) {
+                    "O texto deste livro não está neste celular. Importe o mesmo arquivo de novo para continuar de onde parou."
+                } else {
+                    "Este livro não tem texto para ler. Importe um PDF, EPUB ou TXT para ouvir com a voz do app."
+                },
+            )
             Spacer(Modifier.height(24.dp))
             return@Column
         }
@@ -619,7 +627,8 @@ fun MiniPlayer(vm: AppViewModel, onOpen: () -> Unit) {
     val st by vm.narration.collectAsStateWithLifecycle()
     val b = book ?: return
     val v = playerView(b, st)
-    val hasText = remember(b.id) { vm.canNarrate(b) }
+    val coversVersion by com.hubwise.books.ui.components.Covers.version.collectAsStateWithLifecycle()
+    val hasText = remember(b.id, coversVersion) { vm.canNarrate(b) }
     Column(Modifier.fillMaxWidth().background(c.surface2)) {
     MiniProgress(vm, b, st)
     Row(

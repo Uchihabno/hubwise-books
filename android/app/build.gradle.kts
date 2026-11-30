@@ -1,3 +1,4 @@
+import java.util.Properties
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -18,8 +19,8 @@ android {
         applicationId = "com.hubwise.books"
         minSdk = 26 // Android 8.0 — mesmo piso do teste das vozes (A0)
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.9.4"
+        versionCode = 14
+        versionName = "1.0.0-beta1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // a voz (sherpa-onnx) só tem bibliotecas nativas úteis em celulares arm64 (spike A0)
         ndk { abiFilters += listOf("arm64-v8a") }
@@ -37,8 +38,29 @@ android {
         buildConfigField("long", "TEST_EXPIRES_AT", "${expira}L")
     }
 
+    // A8 · assinatura da versão de loja: a chave fica SÓ no computador do Bruno
+    // (android/app/keystore.properties + o arquivo .jks), nunca no Git. Sem ela, o release
+    // é assinado com a chave de teste (serve só para conferir o build, não para a loja).
+    val keystoreFile = rootProject.file("keystore.properties")
+    val keystore = Properties().apply { if (keystoreFile.isFile) keystoreFile.inputStream().use { load(it) } }
+    if (!keystoreFile.isFile) {
+        logger.warn("AVISO: sem keystore.properties — a versão de release sai com a chave de TESTE e a Play Store não aceita.")
+    }
+    signingConfigs {
+        if (keystoreFile.isFile) {
+            create("upload") {
+                // caminho com barras normais (C:/dev/...): no .properties, "\" é lido como escape
+                storeFile = rootProject.file(requireNotNull(keystore.getProperty("storeFile")) { "storeFile ausente em keystore.properties" })
+                storePassword = keystore.getProperty("storePassword")
+                keyAlias = keystore.getProperty("keyAlias")
+                keyPassword = keystore.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = if (keystoreFile.isFile) signingConfigs.getByName("upload") else signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -15,7 +15,7 @@ import java.io.File
 sealed interface ImportOutcome {
     data class Imported(val bookId: String) : ImportOutcome
     /** coverUpdated: o livro já existia sem capa real e ganhou a do arquivo (UX 2.0) */
-    data class Duplicate(val bookId: String, val coverUpdated: Boolean = false) : ImportOutcome
+    data class Duplicate(val bookId: String, val coverUpdated: Boolean = false, val textRestored: Boolean = false) : ImportOutcome
     data class Failed(val kind: ImportErrorKind) : ImportOutcome
 }
 
@@ -49,6 +49,27 @@ class ImportProcessor(
         if (file.length() > Importer.MAX_BYTES) return@withLock ImportOutcome.Failed(ImportErrorKind.TOO_LARGE)
         val hash = Importer.sha256(file)
         repo.findBySourceHash(hash)?.let { id ->
+            // A8: livro que veio do backup (celular novo) tem progresso mas não tem o texto:
+            // reimportar o mesmo arquivo devolve o texto e a capa, sem mexer no progresso
+            if (!texts.hasChapter(id, 0)) {
+                onStep(1)
+                val extracted = try {
+                    Importer.read(fileName, file).second
+                } catch (e: ImportException) {
+                    return@withLock ImportOutcome.Failed(e.kind)
+                } catch (e: OutOfMemoryError) {
+                    return@withLock ImportOutcome.Failed(ImportErrorKind.TOO_LARGE)
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    return@withLock ImportOutcome.Failed(ImportErrorKind.CORRUPTED)
+                }
+                if (extracted.chapters.isNotEmpty()) {
+                    texts.save(id, extracted.chapters)
+                    extracted.cover?.let { texts.saveCover(id, it) }
+                    com.hubwise.books.ui.components.Covers.changed()
+                    return@withLock ImportOutcome.Duplicate(id, textRestored = true)
+                }
+            }
             // UX 2.0: livro importado antes das capas reais → reimportar só atualiza a capa (o progresso fica)
             if (!texts.hasCover(id)) {
                 onStep(1)

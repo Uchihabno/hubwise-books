@@ -455,3 +455,21 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | BUG02-6 | Na primeira abertura da versão nova, as posições salvas são convertidas para a divisão nova de trechos (mesmo ponto do texto) | Sem isso, quem estava no meio de um capítulo voltaria alguns trechos |
 | BUG02-7 | Título só no começo do capítulo (enquanto tudo antes também foi título); fala (travessão, aspas) nunca é título | Revisão: evitava falsos títulos |
 | MEL02-4 | Parágrafo muito longo (página de PDF) vira mais de um bloco na tela | Desenho leve em celulares mais simples |
+
+## Produto e técnica — A8 · preparação para publicar (30/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A8-1 | Teste fechado agora; abrir o código (GPL) ou trocar o espeak-ng decidido antes da loja aberta | Decisão D1 do PO |
+| A8-2 | Conta pessoal na Play Store (CPF); 12 testadores por 14 dias antes da produção | Decisão D2 do PO |
+| A8-3 | Backup só de banco e preferências; reimportar o mesmo arquivo devolve texto e capa a um livro restaurado, sem perder o progresso | Decisão D3; celular novo sem perder a biblioteca |
+| A8-4 | Nome HubWise Books, identificador com.hubwise.books | Decisão D4 (definitivo após publicar) |
+| A8-5 | Versão de loja com R8 (código otimizado e embaralhado); chave de upload e senhas só no computador do PO, fora do Git; Assinatura de apps do Google Play | Segurança e tamanho (108 MB → AAB de 92 MB) |
+| A8-6 | Licenças completas no app (Sobre e licenças → toque no componente) | Obrigação das licenças Apache, MIT, ISC, OFL e GPL |
+| A8-7 | Política de privacidade em hubwise.app.br/privacidade; contato suporte@hubwise.app.br | Exigência da Play Store |
+| A8-8 | Risco R2 registrado: base lessac (licença de pesquisa) na voz Faber bloqueia a loja aberta até avaliação | Levantamento do spike A0 |
+| A8-9 | Versões de teste com validade por data fixa (-PtesteAte=AAAA-MM-DD) | Teste com conhecidos até 05/12 |
+| A8-10 | Livro restaurado sem texto nunca toca nem é marcado como lido; "Começar" da fila só abre o Player com a explicação | Revisão: evitava perder o progresso restaurado |
+| A8-11 | Reimportação que falha ao extrair o texto mostra o erro de importação (não "capa atualizada") | Revisão |
+| A8-12 | Licenças incluem o fork exato do espeak-ng (código-fonte), recursos do PdfBox (Liberation Sans, Adobe AFM), Guava, piper-phonemize e aviso de terceiros do onnxruntime | Revisão: obrigações de atribuição |
+| A8-13 | Build de release avisa quando está sem a chave de upload | Evita enviar à loja um AAB assinado com a chave de teste |
