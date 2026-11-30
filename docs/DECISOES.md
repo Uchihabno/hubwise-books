@@ -416,3 +416,10 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | UX2-12 | Notificação e tela de bloqueio usam a capa real reduzida a 384 px, lida uma vez por troca de capa e só no capítulo atual; trocar a capa atualiza a notificação | Limite de tamanho entre processos da sessão de mídia |
 | UX2-13 | Tela baixa (< 640 dp), deitada ou letra grande do sistema (> 130%): o Player rola e o meio tem altura fixa | Os controles nunca ficam fora da tela |
 | UX2-14 | Início: topo com minutos de hoje e sequência + botão "+"; cartão "Continue ouvindo" maior; banner de importar só enquanto não há livro importado | Mockup UX 2.0 |
+
+## Técnica — BUG-01 · destaque do texto pulava um trecho ao pausar (30/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| BUG01-1 | `heard()` pula os trechos anteriores ao ponto de partida (nunca tocados nesta leitura) em vez de parar neles | Ao continuar do meio do capítulo, o trecho tocado não era encontrado e a tela usava a posição da esteira, um trecho à frente do alto-falante |
+| BUG01-2 | Na pausa, a posição salva é a do trecho realmente ouvido | A esteira salva o trecho seguinte antes de ele tocar; reabrir o app não pula mais um pedaço |
