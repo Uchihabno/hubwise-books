@@ -66,6 +66,11 @@ object Chapters {
     fun joinPdfLines(text: String): String =
         clean(text)
             .replace(Regex("(\\p{L})-\\n(\\p{Ll})"), "$1$2")
+            // BUG-02: linha curta sem pontuação no começo da página ("22") é título: vira parágrafo próprio
+            .replace(Regex("\\A([^\\n.!?…:;]{1,40})\\n(?=[\\p{Lu}—–\"“«])"), "$1\n\n")
+            .replace(Regex("(?<=\\n\\n)([^\\n.!?…:;]{1,40})\\n(?=[\\p{Lu}—–\"“«])"), "$1\n\n")
+            // fim de frase no fim da linha + fala (travessão/aspas) na seguinte: novo parágrafo
+            .replace(Regex("([.!?…\"”»])\\n(?=[—–\"“«])"), "$1\n\n")
             .replace(Regex("(?<!\\n)\\n(?!\\n)"), " ")
             .replace(Regex(" {2,}"), " ")
 

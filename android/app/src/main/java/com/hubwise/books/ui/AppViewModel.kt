@@ -1,5 +1,7 @@
 package com.hubwise.books.ui
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -158,7 +160,7 @@ class AppViewModel(
     fun seekToSentence(book: Book, chapter: Int, sentence: Int) { narrator?.seekToSentence(book, chapter, sentence) }
 
     /** trechos do capítulo (lê arquivo: chamar fora da thread principal) */
-    fun chapterParts(bookId: String, chapter: Int): List<String> = narrator?.chapterParts(bookId, chapter).orEmpty()
+    fun chapterSegments(bookId: String, chapter: Int): List<com.hubwise.books.narration.Segment> = narrator?.chapterSegments(bookId, chapter).orEmpty()
 
     /** posição real do áudio (A5: barra do Player) */
     fun heard(): com.hubwise.books.narration.Narrator.Heard? = narrator?.heard()
@@ -299,6 +301,41 @@ class AppViewModel(
         }
     }
 
+    // ---- MEL-01 · Quero ler / Na fila ----
+
+    /** marca manual; entrar na fila põe o livro no fim dela */
+    // operações da fila uma de cada vez, sempre com a lista atual do banco
+    private val queueLock = kotlinx.coroutines.sync.Mutex()
+
+    fun setShelf(id: String, shelf: com.hubwise.books.domain.Shelf) {
+        viewModelScope.launch {
+          queueLock.withLock {
+            val all = bookRepo.books.first()
+            val order = com.hubwise.books.domain.nextQueueOrder(all)
+            val b = bookRepo.update(id) {
+                if (shelf == com.hubwise.books.domain.Shelf.QUEUE && it.shelf != shelf) it.copy(shelf = shelf, queueOrder = order) else it.copy(shelf = shelf)
+            } ?: return@launch
+            notify(
+                when (shelf) {
+                    com.hubwise.books.domain.Shelf.QUEUE -> "“${b.title}” entrou na fila"
+                    com.hubwise.books.domain.Shelf.WANT -> "“${b.title}” está em Quero ler"
+                    else -> "“${b.title}” ficou sem marca"
+                },
+            )
+          }
+        }
+    }
+
+    /** subir (-1) ou descer (+1) na fila */
+    fun moveInQueue(id: String, delta: Int) {
+        viewModelScope.launch {
+            queueLock.withLock {
+                val changed = com.hubwise.books.domain.moveInQueue(bookRepo.books.first(), id, delta)
+                changed.forEach { nb -> bookRepo.update(nb.id) { it.copy(queueOrder = nb.queueOrder) } }
+            }
+        }
+    }
+
     /** Editar: devolve false (e não salva) se título ou autor estiverem vazios. */
     fun editBook(id: String, title: String, author: String, category: Category): Boolean {
         if (find(id) == null || title.isBlank() || author.isBlank()) return false
@@ -345,6 +382,20 @@ class AppViewModel(
      * Ouvir: carrega o livro no player (a tela então abre a aba Player).
      * Devolve false quando o livro ainda não tem narração — nesse caso só avisa.
      */
+    /** MEL-01 · "Começar" do próximo da fila: abre no Player e já começa a tocar */
+    fun startNext(id: String): Boolean {
+        val b = find(id) ?: return false
+        if (b.status != BookStatus.READY) return false
+        if (narration.value.bookId != null && narration.value.bookId != id) narrator?.stop()
+        val at = now()
+        viewModelScope.launch {
+            prefsRepo.setPlayerBook(id)
+            val fresh = bookRepo.update(id) { it.loadedForListening(at) } ?: return@launch
+            narrator?.play(fresh)
+        }
+        return true
+    }
+
     fun listen(id: String, chapterIndex: Int? = null): Boolean {
         val b = find(id) ?: return false
         if (b.status != BookStatus.READY) return false // sem narração: a tela abre a Narração

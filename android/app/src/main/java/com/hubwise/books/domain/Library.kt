@@ -17,19 +17,25 @@ sealed interface LibraryFilter {
     data object Favorites : LibraryFilter
     data class Of(val category: Category) : LibraryFilter
 
+    /** MEL-01: Lendo, Na fila, Quero ler, Lidos */
+    data class Status(val status: ReadingStatus) : LibraryFilter
+
     /** texto guardado nas preferências */
     val key: String
         get() = when (this) {
             All -> "all"
             Favorites -> "favorites"
             is Of -> category.name
+            is Status -> "status:${status.name}"
         }
 
     companion object {
         fun fromKey(key: String?): LibraryFilter = when (key) {
             null, "all" -> All
             "favorites" -> Favorites
-            else -> Category.entries.firstOrNull { it.name == key }?.let { Of(it) } ?: All
+            else -> if (key.startsWith("status:")) {
+                ReadingStatus.entries.firstOrNull { "status:${it.name}" == key }?.let { Status(it) } ?: All
+            } else Category.entries.firstOrNull { it.name == key }?.let { Of(it) } ?: All
         }
     }
 }
@@ -48,9 +54,12 @@ fun normalize(s: String): String =
         .lowercase(ptBr)
         .trim()
 
-/** Chips que aparecem: Todos, Favoritos e só as categorias presentes na biblioteca */
+/** status que viram chip, na ordem da Biblioteca */
+val STATUS_CHIPS = listOf(ReadingStatus.READING, ReadingStatus.QUEUED, ReadingStatus.WANT, ReadingStatus.READ)
+
+/** Chips que aparecem: Todos, os 4 status (sempre), Favoritos e só as categorias presentes na biblioteca */
 fun filterChips(books: List<Book>): List<LibraryFilter> =
-    listOf(LibraryFilter.All, LibraryFilter.Favorites) +
+    listOf<LibraryFilter>(LibraryFilter.All) + STATUS_CHIPS.map { LibraryFilter.Status(it) } + listOf(LibraryFilter.Favorites) +
         Category.entries.filter { c -> books.any { it.category == c } }.map { LibraryFilter.Of(it) }
 
 /** Filtro salvo que não tem mais chip (categoria esvaziou) vale como "Todos" */
@@ -64,6 +73,7 @@ fun filterBooks(books: List<Book>, query: String, filter: LibraryFilter): List<B
             LibraryFilter.All -> true
             LibraryFilter.Favorites -> b.favorite
             is LibraryFilter.Of -> b.category == filter.category
+            is LibraryFilter.Status -> b.readingStatus == filter.status
         }
         passFilter && (q.isEmpty() || normalize(b.title).contains(q) || normalize(b.author).contains(q))
     }
@@ -129,4 +139,4 @@ fun Book.loadedForListening(now: Long, chapterIndex: Int? = null): Book {
 }
 
 /** Recomeçar: volta ao início do capítulo 1 */
-fun Book.restarted(): Book = copy(position = Position(0, 0), completed = false)
+fun Book.restarted(): Book = copy(position = Position(0, 0), completed = false, shelf = if (shelf == Shelf.STARTED) Shelf.NONE else shelf)

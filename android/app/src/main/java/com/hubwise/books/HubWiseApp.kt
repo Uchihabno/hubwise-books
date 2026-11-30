@@ -13,6 +13,7 @@ class HubWiseApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.migratePositions()
         // o leitor de PDF precisa carregar as fontes e tabelas dele uma vez
         PDFBoxResourceLoader.init(this)
         // cópias temporárias de importações antigas que ficaram para trás

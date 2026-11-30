@@ -39,6 +39,9 @@ data class BookEntity(
     val sourceHash: String? = null,
     /** A4b (banco versão 3): trecho do capítulo onde a leitura parou */
     @ColumnInfo(defaultValue = "0") val positionSentence: Int = 0,
+    /** MEL-01 (banco versão 5): Quero ler / Na fila, e a ordem na fila */
+    @ColumnInfo(defaultValue = "NONE") val shelf: String = "NONE",
+    @ColumnInfo(defaultValue = "0") val queueOrder: Long = 0,
 )
 
 @Entity(

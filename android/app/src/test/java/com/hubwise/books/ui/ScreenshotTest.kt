@@ -190,4 +190,18 @@ class ScreenshotTest {
         passSplash()
         waitFor("1 de 3"); compose.mainClock.autoAdvance = false; compose.mainClock.advanceTimeBy(600); shot("12-apresentacao-tela-pequena")
     }
+
+    // MEL-01 · etiquetas de status na grade e na lista, e o filtro "Na fila"
+    @Test fun capturas_status_de_leitura() {
+        start(onboardingDone = true)
+        passSplash()
+        waitFor("Dom Casmurro")
+        compose.onNode(hasText("Biblioteca") and hasClickAction()).performClick(); waitFor("4 livros · Mais recentes")
+        compose.onNodeWithContentDescription("Mais ações: Memórias Póstumas de Brás Cubas").performClick(); waitFor("Adicionar à fila")
+        compose.onNodeWithText("Adicionar à fila").performClick(); Thread.sleep(600); compose.waitForIdle()
+        shot("50-biblioteca-status")
+        compose.onNodeWithContentDescription("Mostrar em lista").performClick()
+        Thread.sleep(1500); compose.waitForIdle(); Thread.sleep(600); compose.waitForIdle()
+        shot("51-lista-status")
+    }
 }

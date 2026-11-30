@@ -1,5 +1,11 @@
 package com.hubwise.books.ui.player
 
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,9 +56,9 @@ import kotlinx.coroutines.withContext
 
 /*
  * A6 · texto sincronizado (protótipo: SyncedText em Player.tsx).
- * Mostra os trechos do capítulo exatamente como a voz lê (decisão D1),
- * com o atual em destaque, os lidos apagados, rolagem que acompanha a voz
- * e toque num trecho para ir até ele.
+ * MEL-02: o texto aparece como no livro — parágrafos com recuo e o título do
+ * capítulo destacado — e o trecho que a voz lê fica marcado DENTRO do
+ * parágrafo. Rolagem acompanha a voz; tocar numa frase leva a leitura até ela.
  */
 
 /** A−, A, A+ (decisão D3) */
@@ -78,10 +84,19 @@ fun SyncedText(
 ) {
     val c = HubWiseTheme.colors
     // o texto vem do arquivo: lido fora da thread principal
-    var parts by remember(bookId, chapter) { mutableStateOf<List<String>?>(null) }
+    var parts by remember(bookId, chapter) { mutableStateOf<List<com.hubwise.books.narration.Segment>?>(null) }
     LaunchedEffect(bookId, chapter) {
-        parts = withContext(Dispatchers.IO) { vm.chapterParts(bookId, chapter) }
+        parts = withContext(Dispatchers.IO) { vm.chapterSegments(bookId, chapter) }
     }
+    // parágrafos do livro: cada um sabe quais trechos tem e onde cada trecho começa no texto
+    val paras = remember(parts) { parts?.let { buildParagraphs(it) }.orEmpty() }
+    val paraOf = remember(paras) { IntArray(parts?.size ?: 0).also { a -> paras.forEachIndexed { pi, p -> p.segments.forEach { a[it] = pi } } } }
+    // medidas de cada parágrafo (para rolar até a linha da frase); refeitas ao mudar o tamanho da letra
+    val layouts = remember(paras, textSize) { HashMap<Int, androidx.compose.ui.text.TextLayoutResult>() }
+    val tap by androidx.compose.runtime.rememberUpdatedState(onTap)
+    val padTop = with(LocalDensity.current) { 6.dp.toPx() }
+    val padStart = with(LocalDensity.current) { 8.dp.toPx() }
+    val headTop = with(LocalDensity.current) { 12.dp.toPx() }
     val list = rememberLazyListState()
     val current = if (current < 0 && estimate != null && !parts.isNullOrEmpty()) {
         (estimate * parts!!.size).toInt().coerceIn(0, parts!!.lastIndex)
@@ -108,15 +123,32 @@ fun SyncedText(
     // acompanha a voz: o trecho atual fica visível, com um pouco de contexto acima.
     // Na primeira vez de cada capítulo, vai direto (sem animar desde o topo).
     var placed by remember(bookId, chapter) { mutableStateOf(false) }
-    LaunchedEffect(current, follow, parts) {
-        val p = parts
-        if (!follow || current < 0 || p.isNullOrEmpty()) return@LaunchedEffect
+    val shown = parts // o que esta composição desenhou (o efeito não lê um texto mais novo que os parágrafos)
+    LaunchedEffect(current, follow, shown, textSize) {
+        val p = shown
+        if (!follow || current < 0 || p.isNullOrEmpty() || paraOf.size != p.size) return@LaunchedEffect
         val target = current.coerceAtMost(p.lastIndex)
+        val pi = paraOf[target]
+        // a linha onde o trecho começa (parágrafos longos: a frase atual pode estar no meio)
+        fun offset(): Int {
+            val l = layouts[pi] ?: return -gap.toInt()
+            val start = paras[pi].starts[paras[pi].segments.indexOf(target)]
+            val headPad = if (paras[pi].heading) headTop else 0f
+            return (headPad + padTop + l.getLineTop(l.getLineForOffset(start.coerceAtMost(l.layoutInput.text.length))) - gap).toInt()
+        }
         if (noMotion || !placed) {
-            list.scrollToItem(target, -gap.toInt())
+            list.scrollToItem(pi, offset())
+            androidx.compose.runtime.withFrameNanos { }
+            list.scrollToItem(pi, offset()) // agora com o parágrafo medido
             placed = true
         } else {
-            list.animateScrollToItem(target, -gap.toInt())
+            val measured = layouts.containsKey(pi)
+            list.animateScrollToItem(pi, offset())
+            // parágrafo ainda não medido (fora da tela): corrige para a linha da frase
+            if (!measured) {
+                androidx.compose.runtime.withFrameNanos { }
+                list.scrollToItem(pi, offset())
+            }
         }
     }
     // altura proporcional à tela: os controles cabem sem rolar a página por cima do texto
@@ -147,28 +179,64 @@ fun SyncedText(
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 14.dp, bottom = if (!follow) 64.dp else 14.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    itemsIndexed(p) { i, s ->
-                        val isCurrent = i == current
-                        val read = current >= 0 && i < current
+                    itemsIndexed(paras) { pi, para ->
+                        val size = SIZES[textSize.coerceIn(0, 2)]
+                        val hasCurrent = current in para.segments
+                        // só muda quando a frase atual entra, anda dentro ou sai deste parágrafo
+                        val rel = when {
+                            current < 0 -> -2
+                            current < para.segments.first() -> -1
+                            current > para.segments.last() -> Int.MAX_VALUE
+                            else -> current
+                        }
+                        val annotated = remember(para, rel, c) { androidx.compose.ui.text.buildAnnotatedString {
+                            append(para.text)
+                            para.segments.forEachIndexed { k, seg ->
+                                val start = para.starts[k]
+                                val end = start + p[seg].text.length
+                                // o título mantém a cor de destaque; só ganha o fundo quando é o trecho atual
+                                val style = when {
+                                    seg == current -> androidx.compose.ui.text.SpanStyle(background = c.primarySoft)
+                                    current >= 0 && seg < current && !para.heading -> androidx.compose.ui.text.SpanStyle(color = c.text3)
+                                    else -> null
+                                }
+                                style?.let { addStyle(it, start, end) }
+                            }
+                        } }
                         Text(
-                            s,
-                            fontSize = SIZES[textSize.coerceIn(0, 2)].sp,
-                            lineHeight = (SIZES[textSize.coerceIn(0, 2)] * 1.55f).sp,
-                            color = when {
-                                isCurrent -> c.text
-                                read -> c.text3
-                                else -> c.text2
-                            },
-                            style = MaterialTheme.typography.bodyLarge,
+                            annotated,
+                            fontSize = (if (para.heading) size * 1.35f else size.toFloat()).sp,
+                            lineHeight = ((if (para.heading) size * 1.35f else size.toFloat()) * 1.55f).sp,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                // recuo de primeira linha, como no livro; o título fica centralizado
+                                textIndent = if (para.heading || para.continued) null else androidx.compose.ui.text.style.TextIndent(firstLine = (size * 1.4f).sp),
+                                textAlign = if (para.heading) TextAlign.Center else TextAlign.Start,
+                            ),
                             fontFamily = com.hubwise.books.ui.theme.Literata,
+                            fontWeight = if (para.heading) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (para.heading) c.accent else c.text,
+                            onTextLayout = { layouts[pi] = it },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (isCurrent) c.primarySoft else c.surface)
-                                // o TalkBack lê o texto e diz o que o toque faz (sem "botão, selecionado" em cada parágrafo)
-                                .clickable(enabled = enabled, onClickLabel = "Ouvir a partir daqui", onClick = { onTap(i) })
-                                .semantics { if (isCurrent) stateDescription = "Trecho atual" }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(top = if (para.heading) 12.dp else 0.dp, bottom = if (para.heading) 10.dp else 0.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                // tocar numa frase leva a leitura até ela
+                                .pointerInput(para, enabled) {
+                                    detectTapGestures { pos ->
+                                        if (!enabled) return@detectTapGestures
+                                        val l = layouts[pi] ?: return@detectTapGestures
+                                        val off = l.getOffsetForPosition(androidx.compose.ui.geometry.Offset(pos.x - padStart, pos.y - padTop))
+                                        val k = para.starts.indexOfLast { it <= off }.coerceAtLeast(0)
+                                        tap(para.segments[k])
+                                    }
+                                }
+                                // TalkBack: um parágrafo por vez, com a ação "Ouvir a partir deste parágrafo"
+                                .semantics {
+                                    if (enabled) onClick(label = "Ouvir a partir deste parágrafo") { tap(para.segments.first()); true }
+                                    if (hasCurrent) stateDescription = "Trecho atual neste parágrafo"
+                                    if (para.heading) heading()
+                                }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
                         )
                     }
                 }
@@ -203,4 +271,29 @@ fun SyncedText(
             }
         }
     }
+}
+
+/** MEL-02 · um parágrafo do livro: texto e os trechos (índices) que ele contém, com o início de cada um */
+private class Paragraph(val text: String, val heading: Boolean, val segments: List<Int>, val starts: List<Int>, val continued: Boolean = false)
+
+private fun buildParagraphs(parts: List<com.hubwise.books.narration.Segment>): List<Paragraph> {
+    val out = ArrayList<Paragraph>()
+    var i = 0
+    while (i < parts.size) {
+        val pi = parts[i].paragraph
+        val segs = ArrayList<Int>()
+        val starts = ArrayList<Int>()
+        val sb = StringBuilder()
+        // parágrafo enorme (página inteira de PDF): vira mais de um bloco na tela, sem travar o desenho
+        while (i < parts.size && parts[i].paragraph == pi && (sb.length < 1500 || segs.isEmpty())) {
+            if (sb.isNotEmpty()) sb.append(' ')
+            starts += sb.length
+            sb.append(parts[i].text)
+            segs += i
+            i++
+        }
+        val continued = out.isNotEmpty() && parts[out.last().segments.last()].paragraph == pi
+        out += Paragraph(sb.toString(), parts[segs.first()].heading, segs, starts, continued)
+    }
+    return out
 }

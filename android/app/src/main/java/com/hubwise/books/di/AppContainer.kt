@@ -54,6 +54,11 @@ class AppContainer(context: Context) {
         com.hubwise.books.ui.components.Covers.store = textStore
     }
 
+    /** BUG-02: converte as posições salvas para a divisão nova de trechos (uma vez só) */
+    fun migratePositions() {
+        appScope.launch { runCatching { com.hubwise.books.narration.PositionMigration.run(prefsRepository, bookRepository, textStore) } }
+    }
+
     val bookRepository: BookRepository by lazy { BookRepository(database.bookDao(), prefsRepository, textStore) }
 
     // ---- A3 · importação ----

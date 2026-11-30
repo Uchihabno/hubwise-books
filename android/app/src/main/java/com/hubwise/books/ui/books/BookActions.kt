@@ -1,5 +1,9 @@
 package com.hubwise.books.ui.books
 
+import com.hubwise.books.domain.ReadingStatus
+import com.hubwise.books.domain.Shelf
+import com.hubwise.books.domain.queueOf
+import com.hubwise.books.domain.readingStatus
 import androidx.compose.runtime.getValue
 
 import androidx.compose.runtime.setValue
@@ -195,6 +199,24 @@ fun BookActionsHost(
                     { then { vm.toggleFavorite(b.id) } },
                     if (b.favorite) AppIcons.HeartFilled else AppIcons.Heart,
                 )
+                // MEL-01 · Quero ler / Na fila: só para livros que ainda não começaram
+                val rs = b.readingStatus
+                if (rs == ReadingStatus.NONE || rs == ReadingStatus.WANT || rs == ReadingStatus.QUEUED) {
+                    if (rs == ReadingStatus.QUEUED) {
+                        val q = queueOf(books)
+                        val pos = q.indexOfFirst { it.id == b.id }
+                        if (pos > 0) SheetRow("Subir na fila", { then { vm.moveInQueue(b.id, -1) } }, AppIcons.ArrowUp)
+                        if (pos in 0 until q.lastIndex) SheetRow("Descer na fila", { then { vm.moveInQueue(b.id, +1) } }, AppIcons.ArrowDown)
+                        SheetRow("Tirar da fila", { then { vm.setShelf(b.id, Shelf.NONE) } }, AppIcons.ListOrdered)
+                    } else {
+                        SheetRow("Adicionar à fila", { then { vm.setShelf(b.id, Shelf.QUEUE) } }, AppIcons.ListOrdered)
+                    }
+                    if (rs == ReadingStatus.WANT) {
+                        SheetRow("Tirar de Quero ler", { then { vm.setShelf(b.id, Shelf.NONE) } }, AppIcons.Bookmark)
+                    } else {
+                        SheetRow("Quero ler", { then { vm.setShelf(b.id, Shelf.WANT) } }, AppIcons.Bookmark)
+                    }
+                }
                 SheetRow("Editar informações", { then { actions.editId = b.id } }, AppIcons.Pencil)
                 SheetRow(
                     "Trocar capa",

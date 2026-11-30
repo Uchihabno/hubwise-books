@@ -194,10 +194,14 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
                     modifier = Modifier.semantics { heading() },
                 )
                 if (b != null) {
+                    // o capítulo como o livro chama ("22", "Capítulo 3"); a contagem do arquivo fica nos Capítulos
+                    val chIdx = playerView(b, st).chapter
                     Text(
-                        "Capítulo ${playerView(b, st).chapter + 1} de ${b.chapters.size}",
+                        b.chapters.getOrNull(chIdx)?.title?.takeIf { it.isNotBlank() } ?: "Capítulo ${chIdx + 1} de ${b.chapters.size}",
                         style = MaterialTheme.typography.labelMedium,
                         color = c.text2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -232,9 +236,9 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
                 Column(Modifier.weight(1f)) {
                     Text(b.title, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        b.chapters.getOrNull(v.chapter)?.title.orEmpty(),
+                        b.author,
                         style = MaterialTheme.typography.labelSmall,
-                        color = c.accent,
+                        color = c.text2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -347,6 +351,20 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
             maxLines = 2,
             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).then(if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
         )
+
+        // MEL-01 · livro terminado: o próximo da fila fica à mão (não começa sozinho)
+        if (b.completed && v.phase != NarratorPhase.PLAYING) {
+            val all by vm.books.collectAsStateWithLifecycle()
+            val next = all?.let { com.hubwise.books.domain.nextInQueue(it) }
+            if (next != null && next.id != b.id) {
+                com.hubwise.books.ui.books.NextInQueueCard(
+                    next,
+                    com.hubwise.books.domain.queuePosition(all.orEmpty(), next.id),
+                    onStart = { vm.startNext(next.id) },
+                    Modifier.padding(bottom = 10.dp),
+                )
+            }
+        }
 
         // ---- controles ----
         val busy = v.phase == NarratorPhase.PREPARING

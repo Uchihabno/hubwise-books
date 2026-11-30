@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  */
 @Database(
     entities = [BookEntity::class, ChapterEntity::class, PronunciationEntity::class, ListeningDayEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -57,8 +57,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** MEL-01: status de leitura manual (Quero ler / Na fila) e a ordem da fila */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `books` ADD COLUMN `shelf` TEXT NOT NULL DEFAULT 'NONE'")
+                db.execSQL("ALTER TABLE `books` ADD COLUMN `queueOrder` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         /** TODAS as migrações, em ordem. Toda versão nova do banco entra aqui (o teste confere). */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "hubwise-books.db")

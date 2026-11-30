@@ -59,4 +59,7 @@ data class Book(
     val completed: Boolean,
     /** impressão digital (SHA-256) do arquivo importado; null nos livros de exemplo e do Descubra */
     val sourceHash: String? = null,
+    /** MEL-01: marca manual (Quero ler / Na fila) e a posição na fila */
+    val shelf: Shelf = Shelf.NONE,
+    val queueOrder: Long = 0,
 )

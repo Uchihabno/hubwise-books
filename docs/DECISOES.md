@@ -423,3 +423,35 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 |---|---|---|
 | BUG01-1 | `heard()` pula os trechos anteriores ao ponto de partida (nunca tocados nesta leitura) em vez de parar neles | Ao continuar do meio do capítulo, o trecho tocado não era encontrado e a tela usava a posição da esteira, um trecho à frente do alto-falante |
 | BUG01-2 | Na pausa, a posição salva é a do trecho realmente ouvido | A esteira salva o trecho seguinte antes de ele tocar; reabrir o app não pula mais um pedaço |
+
+## Produto e técnica — MEL-01 · Status de leitura (30/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| MEL01-1 | Status, um por livro: sem marca · Quero ler · Na fila · Lendo · Lido | Pedido do PO após o teste com usuários |
+| MEL01-2 | "Lendo" e "Lido" são automáticos; "Lido" só ao terminar o livro todo (sem marcação manual) | Decisão do PO; o status reflete o que aconteceu de fato |
+| MEL01-3 | "Quero ler" (lista de desejos, sem ordem) e "Na fila" (em ordem, com Subir/Descer) são manuais, pelo menu ⋮, e só para livros não começados; começar a ouvir leva a "Lendo" | Cada lista com uma função diferente |
+| MEL01-4 | Ao terminar um livro, cartão "Próximo da fila" no Player e no Início; não começa sozinho | Quem dormiu ouvindo não leva susto |
+| MEL01-5 | Cor + ícone + nome (nunca só cor): Lendo azul `#4F6BFF` · Na fila roxo `#7778F5` (com a posição) · Quero ler âmbar `#F2B544` · Lido verde `#3DBE8B`; ícone navy sobre a cor | Daltonismo, TalkBack e tema claro |
+| MEL01-6 | Filtros: Todos · Lendo · Na fila · Quero ler · Lidos · Favoritos · categorias; "Na fila" mostra a ordem da fila | Pedido do PO |
+| MEL01-7 | Banco v5: colunas `shelf` e `queueOrder` (migração 4→5, livros intactos) | Guardar as marcas manuais |
+| MEL01-8 | "Lendo" vem da voz: a posição gravada pela leitura marca o livro como começado (abrir no Player sem dar play não conta); "Recomeçar" tira a marca | Revisão: abrir e sair tirava o livro da fila para sempre |
+| MEL01-9 | Cartão "Próximo da fila" no Início só quando o livro do Player terminou; "Começar" abre e já toca | Revisão: o cartão aparecia no meio de outro livro |
+| MEL01-10 | Operações da fila uma de cada vez, sempre com a lista atual do banco | Dois toques rápidos não repetem a posição |
+| MEL01-11 | Etiqueta da capa no canto de baixo | No alto ficam autor e título das capas geradas |
+
+## Técnica — BUG-02 · MEL-02 · título grudado e texto como no livro (30/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| BUG02-1 | Os trechos nunca juntam dois parágrafos do livro; os parágrafos vêm das linhas em branco do texto importado (não precisa reimportar) | O título "22" grudava na primeira frase, na tela e na voz |
+| BUG02-2 | Título do capítulo: parágrafo curto (até 80 caracteres), sem pontuação final, entre os 3 primeiros do capítulo → trecho próprio, marcado como título | Fica separado e com pausa na voz |
+| BUG02-3 | Parágrafo sem pontuação final seguido de um que começa com minúscula é a mesma frase (virada de página do PDF): junta | PDF quebra parágrafos nas páginas |
+| BUG02-4 | Topo do Player mostra o capítulo como o livro chama ("22"), não a contagem do arquivo | "Capítulo 27 de 36" confundia quando o livro dizia 22 |
+| MEL02-1 | Modo Texto em parágrafos, com recuo de primeira linha e o título centralizado na cor de destaque; o trecho que a voz lê fica marcado dentro do parágrafo | Leitura como no livro, acompanhando a voz |
+| MEL02-2 | Tocar numa frase leva a leitura até ela; no TalkBack, cada parágrafo tem "Ouvir a partir deste parágrafo" | Mantém o toque do A6 |
+| MEL02-3 | Texto alinhado à esquerda (sem justificar) | Justificar em tela de celular abre buracos entre palavras |
+| BUG02-5 | TXT com um parágrafo por linha e PDF (título no começo da página, falas em linha nova) também viram parágrafos | Revisão: sem isso, a correção valia só para EPUB (PDFs novos; os já importados precisam reimportar) |
+| BUG02-6 | Na primeira abertura da versão nova, as posições salvas são convertidas para a divisão nova de trechos (mesmo ponto do texto) | Sem isso, quem estava no meio de um capítulo voltaria alguns trechos |
+| BUG02-7 | Título só no começo do capítulo (enquanto tudo antes também foi título); fala (travessão, aspas) nunca é título | Revisão: evitava falsos títulos |
+| MEL02-4 | Parágrafo muito longo (página de PDF) vira mais de um bloco na tela | Desenho leve em celulares mais simples |

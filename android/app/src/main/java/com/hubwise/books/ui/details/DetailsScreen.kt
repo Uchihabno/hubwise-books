@@ -1,5 +1,6 @@
 package com.hubwise.books.ui.details
 
+import com.hubwise.books.domain.readingStatus
 import androidx.compose.runtime.getValue
 
 import androidx.compose.foundation.background
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -108,7 +110,7 @@ fun DetailsScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit, onListen
             }
             return@Column
         }
-        DetailsBody(book, onListen = { ch -> actions.listen(vm, book, ch, onListened) }, onRestart = { actions.restartId = book.id })
+        DetailsBody(book, com.hubwise.books.domain.queuePosition(all, book.id), onListen = { ch -> actions.listen(vm, book, ch, onListened) }, onRestart = { actions.restartId = book.id })
     }
 
     // depois de remover, volta para a tela anterior
@@ -117,7 +119,7 @@ fun DetailsScreen(vm: AppViewModel, bookId: String, onBack: () -> Unit, onListen
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailsBody(book: Book, onListen: (Int?) -> Unit, onRestart: () -> Unit) {
+private fun DetailsBody(book: Book, queuePos: Int?, onListen: (Int?) -> Unit, onRestart: () -> Unit) {
     val c = HubWiseTheme.colors
     val ready = book.status == BookStatus.READY
     val started = book.isStarted
@@ -161,6 +163,19 @@ private fun DetailsBody(book: Book, onListen: (Int?) -> Unit, onRestart: () -> U
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(c.surface2).padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
+        }
+
+        // MEL-01 · status de leitura (cor + ícone + nome)
+        val rs = book.readingStatus
+        if (rs != com.hubwise.books.domain.ReadingStatus.NONE) {
+            val pos = queuePos
+            Spacer(Modifier.height(12.dp))
+            com.hubwise.books.ui.components.StatusBadge(
+                rs,
+                Modifier.clearAndSetSemantics { contentDescription = "Status: ${com.hubwise.books.ui.components.statusSpoken(rs, pos)}" },
+                queuePos = pos,
+                showLabel = true,
+            )
         }
 
         Spacer(Modifier.height(20.dp))
