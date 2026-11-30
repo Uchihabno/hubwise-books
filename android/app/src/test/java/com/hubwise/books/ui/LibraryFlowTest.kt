@@ -1,5 +1,8 @@
 package com.hubwise.books.ui
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.Role
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -147,9 +150,16 @@ class LibraryFlowTest {
         waitFor("4 livros · Mais recentes")
     }
 
+    private fun chip(label: String) {
+        compose.onNodeWithTag("filtros").performScrollToNode(hasText(label))
+        compose.onNode(hasText(label) and hasRole(Role.Checkbox)).click()
+    }
+
+    private fun hasRole(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
+
     @Test fun chip_favoritos_e_ordenacao_ficam_salvos() {
         openLibrary()
-        compose.onNodeWithText("Favoritos").click()
+        chip("Favoritos")
         waitFor("2 livros · Mais recentes")
         compose.onNodeWithContentDescription("Ordenar").click()
         waitFor("Ordenar por")
@@ -162,7 +172,7 @@ class LibraryFlowTest {
 
     @Test fun detalhes_pela_biblioteca_e_voltar() {
         openLibrary()
-        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. 32% ouvido").click()
+        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. Lendo. 32% ouvido").click()
         waitFor("Capítulos")
         compose.onNodeWithText("Continuar").assertExists()
         compose.onNodeWithText("Recomeçar").assertExists()
@@ -180,7 +190,7 @@ class LibraryFlowTest {
 
     @Test fun capitulo_diferente_pede_confirmacao() {
         openLibrary()
-        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. 32% ouvido").click()
+        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. Lendo. 32% ouvido").click()
         waitFor("Capítulos")
         compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("VI · Tio Cosme", substring = true))
         compose.onNodeWithContentDescription("VI · Tio Cosme", substring = true).click()
@@ -265,7 +275,7 @@ class LibraryFlowTest {
 
     @Test fun remover_pelos_detalhes_volta_para_a_lista() {
         openLibrary()
-        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. 32% ouvido").click()
+        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. Lendo. 32% ouvido").click()
         waitFor("Capítulos")
         compose.onNodeWithContentDescription("Mais ações").click()
         waitFor("Remover da biblioteca")
@@ -292,7 +302,7 @@ class LibraryFlowTest {
 
     @Test fun favoritar_pelos_detalhes() {
         openLibrary()
-        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. 32% ouvido").click()
+        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. Lendo. 32% ouvido").click()
         waitFor("Capítulos")
         compose.onNodeWithContentDescription("Favorito").assertIsOn().performClick() // toque real (fora de folha)
         waitFor("Removido dos favoritos")
@@ -317,7 +327,7 @@ class LibraryFlowTest {
 
     @Test fun recomecar_pede_confirmacao_e_zera() {
         openLibrary()
-        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. 32% ouvido").performClick()
+        compose.onNodeWithContentDescription("Dom Casmurro, Machado de Assis. Lendo. 32% ouvido").performClick()
         waitFor("Recomeçar")
         compose.onNodeWithText("Recomeçar").performClick()
         waitFor("Recomeçar o livro?")
@@ -376,5 +386,51 @@ class LibraryFlowTest {
         waitFor("Tema escuro")
         compose.onNode(hasText("Biblioteca") and hasClickAction()).performClick()
         waitFor("4 livros · Mais recentes")
+    }
+
+    // MEL-01 · Quero ler / Na fila pelo menu ⋮ e filtros por status (a ordem da fila está em ReadingStatusTest)
+    @Test fun fila_e_quero_ler_pelo_menu() {
+        val title = "Memórias Póstumas de Brás Cubas"
+        openLibrary()
+        chip("Na fila")
+        waitFor("A fila está vazia")
+        compose.onNodeWithText("Ver todos").click()
+        waitFor("4 livros · Mais recentes")
+
+        moreActions(title)
+        waitFor("Adicionar à fila")
+        compose.onNodeWithText("Adicionar à fila").click()
+        waitFor("“$title” entrou na fila")
+        settle()
+        chip("Na fila")
+        waitFor("1 livro · na ordem da fila")
+        compose.onNodeWithContentDescription("$title, Machado de Assis. Na fila, 1º", substring = true).assertExists()
+
+        // único da fila: nem sobe nem desce; Quero ler tira da fila
+        moreActions(title)
+        waitFor("Tirar da fila")
+        compose.onNodeWithText("Subir na fila").assertDoesNotExist()
+        compose.onNodeWithText("Descer na fila").assertDoesNotExist()
+        compose.onNode(hasText("Quero ler") and hasRole(Role.Button)).click() // o do menu (o chip também se chama assim)
+        settle()
+        waitFor("A fila está vazia")
+        chip("Quero ler")
+        waitFor("1 livro · Mais recentes")
+        compose.onNodeWithContentDescription("$title, Machado de Assis. Quero ler.", substring = true).assertExists()
+        // começados entram sozinhos em Lendo; terminados, em Lidos
+        chip("Lendo")
+        waitFor("2 livros · Mais recentes")
+        chip("Lidos")
+        waitFor("1 livro · Mais recentes")
+    }
+
+    @Test fun livro_comecado_nao_tem_opcoes_de_fila() {
+        openLibrary()
+        moreActions("Dom Casmurro")
+        waitFor("Editar informações")
+        compose.onNodeWithText("Adicionar à fila").assertDoesNotExist()
+        compose.onNodeWithText("Tirar de Quero ler").assertDoesNotExist()
+        compose.onNodeWithText("Tirar da fila").assertDoesNotExist()
+        compose.onNode(hasText("Quero ler") and hasRole(Role.Button)).assertDoesNotExist()
     }
 }

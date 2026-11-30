@@ -26,7 +26,8 @@ class LibraryRulesTest {
 
     @Test fun chips_so_das_categorias_presentes() {
         val chips = filterChips(books)
-        assertEquals(listOf(LibraryFilter.All, LibraryFilter.Favorites, LibraryFilter.Of(Category.LITERATURA), LibraryFilter.Of(Category.FICCAO)), chips)
+        val status = listOf(ReadingStatus.READING, ReadingStatus.QUEUED, ReadingStatus.WANT, ReadingStatus.READ).map { LibraryFilter.Status(it) }
+        assertEquals(listOf(LibraryFilter.All) + status + listOf(LibraryFilter.Favorites, LibraryFilter.Of(Category.LITERATURA), LibraryFilter.Of(Category.FICCAO)), chips)
     }
 
     @Test fun filtro_salvo_sem_chip_vale_como_todos() {
@@ -35,7 +36,7 @@ class LibraryRulesTest {
     }
 
     @Test fun filtro_vai_e_volta_das_preferencias() {
-        listOf(LibraryFilter.All, LibraryFilter.Favorites, LibraryFilter.Of(Category.FICCAO)).forEach {
+        listOf(LibraryFilter.All, LibraryFilter.Favorites, LibraryFilter.Of(Category.FICCAO), LibraryFilter.Status(ReadingStatus.QUEUED)).forEach {
             assertEquals(it, LibraryFilter.fromKey(it.key))
         }
         assertEquals(LibraryFilter.All, LibraryFilter.fromKey("lixo"))

@@ -423,3 +423,19 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 |---|---|---|
 | BUG01-1 | `heard()` pula os trechos anteriores ao ponto de partida (nunca tocados nesta leitura) em vez de parar neles | Ao continuar do meio do capítulo, o trecho tocado não era encontrado e a tela usava a posição da esteira, um trecho à frente do alto-falante |
 | BUG01-2 | Na pausa, a posição salva é a do trecho realmente ouvido | A esteira salva o trecho seguinte antes de ele tocar; reabrir o app não pula mais um pedaço |
+
+## Produto e técnica — MEL-01 · Status de leitura (30/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| MEL01-1 | Status, um por livro: sem marca · Quero ler · Na fila · Lendo · Lido | Pedido do PO após o teste com usuários |
+| MEL01-2 | "Lendo" e "Lido" são automáticos; "Lido" só ao terminar o livro todo (sem marcação manual) | Decisão do PO; o status reflete o que aconteceu de fato |
+| MEL01-3 | "Quero ler" (lista de desejos, sem ordem) e "Na fila" (em ordem, com Subir/Descer) são manuais, pelo menu ⋮, e só para livros não começados; começar a ouvir leva a "Lendo" | Cada lista com uma função diferente |
+| MEL01-4 | Ao terminar um livro, cartão "Próximo da fila" no Player e no Início; não começa sozinho | Quem dormiu ouvindo não leva susto |
+| MEL01-5 | Cor + ícone + nome (nunca só cor): Lendo azul `#4F6BFF` · Na fila roxo `#7778F5` (com a posição) · Quero ler âmbar `#F2B544` · Lido verde `#3DBE8B`; ícone navy sobre a cor | Daltonismo, TalkBack e tema claro |
+| MEL01-6 | Filtros: Todos · Lendo · Na fila · Quero ler · Lidos · Favoritos · categorias; "Na fila" mostra a ordem da fila | Pedido do PO |
+| MEL01-7 | Banco v5: colunas `shelf` e `queueOrder` (migração 4→5, livros intactos) | Guardar as marcas manuais |
+| MEL01-8 | "Lendo" vem da voz: a posição gravada pela leitura marca o livro como começado (abrir no Player sem dar play não conta); "Recomeçar" tira a marca | Revisão: abrir e sair tirava o livro da fila para sempre |
+| MEL01-9 | Cartão "Próximo da fila" no Início só quando o livro do Player terminou; "Começar" abre e já toca | Revisão: o cartão aparecia no meio de outro livro |
+| MEL01-10 | Operações da fila uma de cada vez, sempre com a lista atual do banco | Dois toques rápidos não repetem a posição |
+| MEL01-11 | Etiqueta da capa no canto de baixo | No alto ficam autor e título das capas geradas |

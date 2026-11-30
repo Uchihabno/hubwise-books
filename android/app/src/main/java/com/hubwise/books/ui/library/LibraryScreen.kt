@@ -1,5 +1,9 @@
 package com.hubwise.books.ui.library
 
+import com.hubwise.books.domain.readingStatus
+import com.hubwise.books.ui.components.StatusBadge
+import com.hubwise.books.ui.components.StatusColors
+import com.hubwise.books.ui.components.statusSpoken
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -108,7 +112,13 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
     }
     val chips = filterChips(all)
     val filter = activeFilter(p.libraryFilter, all)
-    val shown = remember(all, query, filter, p.librarySort) { sortBooks(filterBooks(all, query, filter), p.librarySort) }
+    // MEL-01: o filtro "Na fila" mostra a fila na ordem dela (a ordenação escolhida não vale ali)
+    val inQueue = filter == LibraryFilter.Status(com.hubwise.books.domain.ReadingStatus.QUEUED)
+    val shown = remember(all, query, filter, p.librarySort) {
+        val f = filterBooks(all, query, filter)
+        if (inQueue) com.hubwise.books.domain.queueOf(f) else sortBooks(f, p.librarySort)
+    }
+    val queue = remember(all) { com.hubwise.books.domain.queueOf(all).mapIndexed { i, b -> b.id to i + 1 }.toMap() }
     val grid = p.libraryView == LibraryView.GRID
 
     LazyVerticalGrid(
@@ -162,16 +172,18 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
             )
         }
         item(key = "chips", span = { GridItemSpan(maxLineSpan) }) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("filtros")) {
                 items(chips, key = { it.key }) { f ->
                     AppChip(
                         label = when (f) {
                             LibraryFilter.All -> "Todos"
                             LibraryFilter.Favorites -> "Favoritos"
                             is LibraryFilter.Of -> f.category.label
+                            is LibraryFilter.Status -> if (f.status == com.hubwise.books.domain.ReadingStatus.READ) "Lidos" else f.status.label
                         },
                         selected = f == filter,
                         onClick = { vm.setLibraryFilter(f) },
+                        dot = (f as? LibraryFilter.Status)?.let { com.hubwise.books.ui.components.StatusColors.of(it.status) },
                     )
                 }
             }
@@ -179,7 +191,7 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
         if (shown.isNotEmpty()) {
             item(key = "count", span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    "${if (shown.size == 1) "1 livro" else "${shown.size} livros"} · ${p.librarySort.label}",
+                    "${if (shown.size == 1) "1 livro" else "${shown.size} livros"} · ${if (inQueue) "na ordem da fila" else p.librarySort.label}",
                     style = MaterialTheme.typography.labelSmall,
                     color = c.text2,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -201,6 +213,17 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
                     )
                 }
             }
+            shown.isEmpty() && filter is LibraryFilter.Status && query.isEmpty() -> item(key = "none-status", span = { GridItemSpan(maxLineSpan) }) {
+                val (title, text) = when (filter.status) {
+                    com.hubwise.books.domain.ReadingStatus.QUEUED -> "A fila está vazia" to "No menu ⋮ de um livro, toque em “Adicionar à fila” para escolher o que ouvir em seguida."
+                    com.hubwise.books.domain.ReadingStatus.WANT -> "Nada em Quero ler" to "No menu ⋮ de um livro, toque em “Quero ler” para guardar para depois."
+                    com.hubwise.books.domain.ReadingStatus.READING -> "Nenhum livro em andamento" to "Os livros entram aqui sozinhos quando você começa a ouvir."
+                    else -> "Nenhum livro lido ainda" to "Os livros entram aqui sozinhos quando você termina de ouvir."
+                }
+                EmptyState(StatusColors.icon(filter.status) ?: AppIcons.Library, title, text) {
+                    AppButton("Ver todos", { vm.setLibraryFilter(LibraryFilter.All) }, kind = ButtonKind.TONAL, small = true)
+                }
+            }
             shown.isEmpty() -> item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(AppIcons.SearchX, "Nenhum livro encontrado", "Tente outro título ou autor, ou limpe os filtros.") {
                     AppButton(
@@ -216,9 +239,9 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
             }
             else -> items(shown, key = { it.id }) { b ->
                 if (grid) {
-                    BookTile(b, onOpen = { onOpenDetails(b.id) }, onMore = { actions.openMenu(b.id) })
+                    BookTile(b, queue[b.id], onOpen = { onOpenDetails(b.id) }, onMore = { actions.openMenu(b.id) })
                 } else {
-                    BookRow(b, onOpen = { onOpenDetails(b.id) }, onMore = { actions.openMenu(b.id) })
+                    BookRow(b, queue[b.id], onOpen = { onOpenDetails(b.id) }, onMore = { actions.openMenu(b.id) })
                 }
             }
         }
@@ -252,7 +275,9 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
 }
 
 @Composable
-private fun BookTile(book: Book, onOpen: () -> Unit, onMore: () -> Unit) {
+private fun BookTile(book: Book, queuePos: Int?, onOpen: () -> Unit, onMore: () -> Unit) {
+    val rs = book.readingStatus
+    val spoken = statusSpoken(rs, queuePos)?.let { "$it. " }.orEmpty()
     val c = HubWiseTheme.colors
     Row(verticalAlignment = Alignment.Top) {
         // capa, barra, título e situação formam UM botão (tocar no título também abre)
@@ -261,10 +286,12 @@ private fun BookTile(book: Book, onOpen: () -> Unit, onMore: () -> Unit) {
                 .weight(1f)
                 .clip(RoundedCornerShape(10.dp))
                 .clickable(role = Role.Button, onClick = onOpen)
-                .clearAndSetSemantics { contentDescription = "${book.title}, ${book.author}. ${book.statusLabel}" },
+                .clearAndSetSemantics { contentDescription = "${book.title}, ${book.author}. $spoken${book.statusLabel}" },
         ) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 BookCover(book.title, book.author, book.cover, bookId = book.id, width = maxWidth, decorative = true)
+                // embaixo à esquerda: no alto ficam autor e título da capa
+                StatusBadge(rs, Modifier.align(Alignment.BottomStart).padding(6.dp), queuePos = queuePos)
             }
             if (book.status == BookStatus.READY && !book.completed && book.isStarted) {
                 Spacer(Modifier.height(8.dp))
@@ -279,7 +306,7 @@ private fun BookTile(book: Book, onOpen: () -> Unit, onMore: () -> Unit) {
 }
 
 @Composable
-private fun BookRow(book: Book, onOpen: () -> Unit, onMore: () -> Unit) {
+private fun BookRow(book: Book, queuePos: Int?, onOpen: () -> Unit, onMore: () -> Unit) {
     val c = HubWiseTheme.colors
     Row(
         Modifier
@@ -303,7 +330,11 @@ private fun BookRow(book: Book, onOpen: () -> Unit, onMore: () -> Unit) {
                 Text(book.title, style = MaterialTheme.typography.labelLarge, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(book.author, style = MaterialTheme.typography.labelSmall, color = c.text2)
                 Spacer(Modifier.height(4.dp))
-                Text(book.statusLabel, style = MaterialTheme.typography.labelSmall, color = if (book.status == BookStatus.READY) c.text3 else c.warning)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusBadge(book.readingStatus, queuePos = queuePos, showLabel = true)
+                    if (book.readingStatus != com.hubwise.books.domain.ReadingStatus.NONE) Spacer(Modifier.width(8.dp))
+                    Text(book.statusLabel, style = MaterialTheme.typography.labelSmall, color = if (book.status == BookStatus.READY) c.text3 else c.warning)
+                }
             }
         }
         IconAction(AppIcons.More, "Mais ações: ${book.title}", onMore, tint = c.text2)

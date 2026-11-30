@@ -116,6 +116,11 @@ object AppIcons {
     val Gauge = lucide("gauge", "m12 14 4-4", "M3.34 19a10 10 0 1 1 17.32 0")
     val ChevronRight = lucide("chevron-right", "m9 18 6-6-6-6")
     val TextLines = lucide("text", "M17 6.1H3", "M21 12.1H3", "M15.1 18H3")
+    // MEL-01
+    val Bookmark = lucide("bookmark", "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z")
+    val ListOrdered = lucide("list-ordered", "M10 12h11", "M10 18h11", "M10 6h11", "M4 10h2", "M4 6h1v4", "M6 18H4c0-1 2-2 2-3s-1-1.5-2-1")
+    val ArrowUp = lucide("arrow-up", "m5 12 7-7 7 7", "M12 19V5")
+    val ArrowDown = lucide("arrow-down", "M12 5v14", "m19 12-7 7-7-7")
     // UX 2.0
     val Image = lucide("image", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M7 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21")
     val ChevronDown = lucide("chevron-down", "m6 9 6 6 6-6")

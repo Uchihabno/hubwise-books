@@ -47,6 +47,8 @@ fun BookWithChapters.toDomain(): Book {
         lastPlayedAt = book.lastPlayedAt,
         completed = book.completed,
         sourceHash = book.sourceHash,
+        shelf = enumOr(book.shelf, com.hubwise.books.domain.Shelf.NONE),
+        queueOrder = book.queueOrder,
     )
 }
 
@@ -72,6 +74,8 @@ fun Book.toEntity(): BookEntity = BookEntity(
     lastPlayedAt = lastPlayedAt,
     completed = completed,
     sourceHash = sourceHash,
+    shelf = shelf.name,
+    queueOrder = queueOrder,
 )
 
 fun Book.chapterEntities(): List<ChapterEntity> =

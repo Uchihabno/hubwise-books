@@ -192,6 +192,19 @@ fun HomeScreen(
             }
         }
 
+        // MEL-01 · o próximo da fila (não começa sozinho)
+        // aparece quando o livro do Player terminou
+        val playing by vm.playerBook.collectAsStateWithLifecycle()
+        val next = list?.let { com.hubwise.books.domain.nextInQueue(it) }
+        if (next != null && playing?.completed == true) {
+            Spacer(Modifier.height(12.dp))
+            com.hubwise.books.ui.books.NextInQueueCard(
+                next,
+                com.hubwise.books.domain.queuePosition(list, next.id),
+                onStart = { if (vm.startNext(next.id)) onListened() },
+            )
+        }
+
         // 2. Converter um livro novo — o banner grande só aparece enquanto não há livro importado
         // (depois disso o "+" do topo basta)
         val imported = list?.any { it.sourceHash != null }

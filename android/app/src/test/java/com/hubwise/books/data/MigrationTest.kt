@@ -78,4 +78,22 @@ class MigrationTest {
         db.execSQL("INSERT INTO listening_days(day, seconds) VALUES ('2026-11-26', 60)")
         db.query("SELECT COUNT(*) FROM pronunciations").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
     }
+
+    /** MEL-01: status manual começa "sem marca"; o resto do livro continua igual */
+    @Test fun migra_v4_para_v5() {
+        helper.createDatabase("teste5.db", 4).apply {
+            val cols = "id,title,author,category,format,fileName,fileSizeKb,pages,importedAt,coverHue,coverMotif," +
+                "status,voice,speed,favorite,chapterIndex,positionSec,lastPlayedAt,completed,sourceHash,positionSentence"
+            execSQL("INSERT INTO books ($cols) VALUES ('imp','Mistborn','B','LITERATURA','EPUB','m.epub',1,1,1,1,'ARCS','READY','FABER',1.25,1,2,90,9,0,'abc',7)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("teste5.db", 5, true, *AppDatabase.MIGRATIONS)
+        db.query("SELECT shelf, queueOrder, positionSentence, favorite FROM books").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("NONE", c.getString(0))
+            assertEquals(0, c.getLong(1))
+            assertEquals(7, c.getInt(2))
+            assertEquals(1, c.getInt(3))
+        }
+    }
 }

@@ -144,12 +144,29 @@ fun EmptyState(icon: ImageVector, title: String, description: String, modifier: 
 }
 
 @Composable
-fun AppChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AppChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** MEL-01: bolinha com a cor do status (a cor ensina o que a etiqueta da capa quer dizer) */
+    dot: androidx.compose.ui.graphics.Color? = null,
+) {
     val c = HubWiseTheme.colors
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+        leadingIcon = dot?.let { color ->
+            {
+                androidx.compose.foundation.layout.Box(
+                    Modifier
+                        .size(10.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(color),
+                )
+            }
+        },
         modifier = modifier.heightIn(min = 40.dp),
         shape = RoundedCornerShape(20.dp),
         colors = FilterChipDefaults.filterChipColors(

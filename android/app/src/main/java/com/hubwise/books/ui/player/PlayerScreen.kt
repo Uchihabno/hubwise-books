@@ -348,6 +348,20 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).then(if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
         )
 
+        // MEL-01 · livro terminado: o próximo da fila fica à mão (não começa sozinho)
+        if (b.completed && v.phase != NarratorPhase.PLAYING) {
+            val all by vm.books.collectAsStateWithLifecycle()
+            val next = all?.let { com.hubwise.books.domain.nextInQueue(it) }
+            if (next != null && next.id != b.id) {
+                com.hubwise.books.ui.books.NextInQueueCard(
+                    next,
+                    com.hubwise.books.domain.queuePosition(all.orEmpty(), next.id),
+                    onStart = { vm.startNext(next.id) },
+                    Modifier.padding(bottom = 10.dp),
+                )
+            }
+        }
+
         // ---- controles ----
         val busy = v.phase == NarratorPhase.PREPARING
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {

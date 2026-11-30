@@ -534,7 +534,14 @@ class Narrator(
     private suspend fun savePosition(bookId: String, chapter: Int, sentence: Int, total: Int, chapterSec: Int): Boolean {
         val sec = if (total > 0) (chapterSec.toLong() * sentence / total).toInt() else 0
         return books.update(bookId) {
-            it.copy(position = Position(chapter, sec, sentence), lastPlayedAt = System.currentTimeMillis(), completed = false)
+            // MEL-01: tocou de verdade → "Lendo" (e sai da fila / do Quero ler)
+            it.copy(
+                position = Position(chapter, sec, sentence),
+                lastPlayedAt = System.currentTimeMillis(),
+                completed = false,
+                shelf = com.hubwise.books.domain.Shelf.STARTED,
+                queueOrder = 0,
+            )
         } != null
     }
 
