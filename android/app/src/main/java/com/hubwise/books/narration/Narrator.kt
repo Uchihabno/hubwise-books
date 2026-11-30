@@ -210,12 +210,7 @@ class Narrator(
         val r = reading ?: return null
         val t = track ?: return null
         val head = runCatching { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL }.getOrNull() ?: return null
-        var idx = -1
-        for (i in r.startFrame.indices) {
-            val s = r.startFrame[i]
-            if (s < 0 || s > head) break
-            idx = i
-        }
+        val idx = heardIndex(r.startFrame, head)
         if (idx < 0) return null // ainda tocando o fim do capítulo anterior
         val within = if (r.frames[idx] > 0) ((head - r.startFrame[idx]).toFloat() / r.frames[idx]).coerceIn(0f, 1f) else 0f
         return Heard(r.book.id, r.chapter, idx, within)
@@ -328,6 +323,13 @@ class Narrator(
         val phase = _state.value.phase
         if (phase != NarratorPhase.PLAYING && phase != NarratorPhase.PREPARING) return
         runCatching { track?.pause() }
+        // BUG-01: a esteira grava a posição um pouco antes do alto-falante (o trecho seguinte já
+        // vai para o buffer); na pausa vale o trecho que estava sendo ouvido de verdade
+        val h = heard()
+        val r = reading
+        if (h != null && r != null && r.book.id == h.bookId && r.chapter == h.chapter) {
+            scope.launch { savePosition(h.bookId, h.chapter, h.sentence, r.parts.size, r.book.chapters.getOrNull(h.chapter)?.durationSec ?: 0) }
+        }
         val now = SystemClock.elapsedRealtime()
         _state.update {
             val heard = if (it.sentenceAt > 0) ((now - it.sentenceAt) / 1000.0).coerceIn(0.0, it.sentenceSec) else 0.0
@@ -612,6 +614,25 @@ class Narrator(
     }
 
     companion object {
+        /**
+         * Trecho que o alto-falante está tocando: o último já começado (início <= cabeça).
+         * Trechos antes do ponto de partida nunca tocaram nesta leitura (início = -1) e são
+         * pulados; depois deles, -1 é trecho que ainda não chegou. (BUG-01: antes, um -1 no
+         * começo encerrava a busca, e ao continuar do meio do capítulo nada era encontrado.)
+         */
+        internal fun heardIndex(startFrame: LongArray, head: Long): Int {
+            var idx = -1
+            for (i in startFrame.indices) {
+                val s = startFrame[i]
+                if (s < 0) {
+                    if (idx >= 0) break else continue
+                }
+                if (s > head) break
+                idx = i
+            }
+            return idx
+        }
+
         private const val TAG = "Narrator"
         const val VOICE_DIR = "piper-faber"
         /** muda quando a voz embutida no APK mudar: força copiar de novo */
