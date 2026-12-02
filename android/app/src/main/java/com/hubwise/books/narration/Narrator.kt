@@ -328,7 +328,15 @@ class Narrator(
     }
 
     /** Continua o livro de onde parou (capítulo e trecho salvos). */
-    fun play(book: Book) = start(book, book.position.chapterIndex, book.position.sentence)
+    fun play(book: Book) {
+        // MEL-03: livro nunca ouvido começa no primeiro capítulo do sumário (não na capa ou nos créditos)
+        val p = book.position
+        if (p.chapterIndex == 0 && p.sec == 0 && p.sentence == 0 && book.chapters.firstOrNull()?.front == true) {
+            start(book, com.hubwise.books.domain.firstMainChapter(book.chapters), 0)
+            return
+        }
+        start(book, p.chapterIndex, p.sentence)
+    }
 
     /** Começa um capítulo do início (botões ◀ ▶). */
     fun playChapter(book: Book, chapterIndex: Int) = start(book, chapterIndex, 0)
@@ -439,6 +447,18 @@ class Narrator(
         val now = SystemClock.elapsedRealtime()
         // o relógio do trecho continua de onde parou
         _state.update { it.copy(phase = NarratorPhase.PLAYING, message = null, sentenceAt = now - (it.heardSec * 1000).toLong()) }
+    }
+
+    /**
+     * MEL-03: os capítulos deste livro vão ser trocados (reimportação). Se ele está no narrador,
+     * para e espera terminar — inclusive o último salvamento da posição, para não gravar depois.
+     */
+    suspend fun release(bookId: String) {
+        val cleanup = withContext(Dispatchers.Main) {
+            if (_state.value.bookId != bookId && reading?.book?.id != bookId && resumePoint?.book?.id != bookId) null
+            else { stop(); job }
+        }
+        cleanup?.join()
     }
 
     fun stop() {

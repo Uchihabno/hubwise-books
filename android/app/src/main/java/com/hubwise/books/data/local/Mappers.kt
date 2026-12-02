@@ -21,7 +21,7 @@ private inline fun <reified E : Enum<E>> enumOr(name: String, fallback: E): E =
     enumValues<E>().firstOrNull { it.name == name } ?: fallback
 
 fun BookWithChapters.toDomain(): Book {
-    val chapters = chapters.sortedBy { it.number }.map { Chapter(it.id, it.title, it.durationSec) }
+    val chapters = chapters.sortedBy { it.number }.map { Chapter(it.id, it.title, it.durationSec, it.part, it.front) }
     val lastIndex = (chapters.size - 1).coerceAtLeast(0)
     return Book(
         id = book.id,
@@ -79,4 +79,4 @@ fun Book.toEntity(): BookEntity = BookEntity(
 )
 
 fun Book.chapterEntities(): List<ChapterEntity> =
-    chapters.mapIndexed { i, c -> ChapterEntity(id = c.id, bookId = id, number = i, title = c.title, durationSec = c.durationSec) }
+    chapters.mapIndexed { i, c -> ChapterEntity(id = c.id, bookId = id, number = i, title = c.title, durationSec = c.durationSec, part = c.part, front = c.front) }

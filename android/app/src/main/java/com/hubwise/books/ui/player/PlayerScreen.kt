@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -59,6 +58,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hubwise.books.domain.Book
+import com.hubwise.books.domain.Chapter
+import com.hubwise.books.domain.ChapterGroup
+import com.hubwise.books.domain.chapterGroups
+import com.hubwise.books.domain.mainChapterCount
 import com.hubwise.books.domain.formatDuration
 import com.hubwise.books.domain.formatSpeed
 import com.hubwise.books.domain.remainingAtSpeedSec
@@ -198,7 +201,7 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
                     // o capítulo como o livro chama ("22", "Capítulo 3"); a contagem do arquivo fica nos Capítulos
                     val chIdx = playerView(b, st).chapter
                     Text(
-                        b.chapters.getOrNull(chIdx)?.title?.takeIf { it.isNotBlank() } ?: "Capítulo ${chIdx + 1} de ${b.chapters.size}",
+                        b.chapters.getOrNull(chIdx)?.fullTitle?.takeIf { it.isNotBlank() } ?: "Capítulo ${chIdx + 1} de ${b.chapters.size}",
                         style = MaterialTheme.typography.labelMedium,
                         color = c.text2,
                         maxLines = 1,
@@ -312,7 +315,7 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
         // ---- barra de posição do capítulo (vai ao trecho mais próximo: decisão D2 do A5) ----
         var dragging by remember { mutableStateOf<Float?>(null) }
         val shown = dragging ?: v.fraction
-        val chapterTitle = b.chapters.getOrNull(v.chapter)?.title.orEmpty()
+        val chapterTitle = b.chapters.getOrNull(v.chapter)?.displayTitle.orEmpty()
         if (!textMode) {
             Text(
                 chapterTitle,
@@ -420,21 +423,42 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
 
     val bk = book ?: return
     when (sheet) {
-        PlayerSheet.CHAPTERS -> PlayerSheetHost("Capítulos", "${bk.chapters.size} no total", { sheet = null }) {
+        PlayerSheet.CHAPTERS -> PlayerSheetHost("Capítulos", "${mainChapterCount(bk.chapters)} no total", { sheet = null }) {
             val current = playerView(bk, st).chapter
-            val list = rememberLazyListState(initialFirstVisibleItemIndex = (current - 2).coerceAtLeast(0))
+            // MEL-03: como no sumário do livro — partes como títulos, começo do livro recolhido
+            var showFront by remember { mutableStateOf(bk.chapters.getOrNull(current)?.front == true) }
+            val rows = remember(bk.chapters, showFront) { chapterRows(bk.chapters, showFront) }
+            val list = rememberLazyListState(initialFirstVisibleItemIndex = (rows.indexOfFirst { it.index == current } - 2).coerceAtLeast(0))
             LazyColumn(Modifier.heightIn(max = 480.dp).selectableGroup(), state = list) {
-                itemsIndexed(bk.chapters) { i, ch ->
-                    SheetRow(
-                        "${i + 1}. ${ch.title}",
-                        {
-                            sheet = null
-                            vm.playChapter(bk, i)
-                        },
-                        trailing = if (i == current) AppIcons.AudioLines else null,
-                        role = Role.RadioButton,
-                        selected = i == current,
-                    )
+                items(rows.size) { r ->
+                    val row = rows[r]
+                    val group = row.group
+                    when {
+                        group != null && group.front -> SheetRow(
+                            "Início do livro (${group.indices.size})",
+                            { showFront = !showFront },
+                            trailing = if (showFront) AppIcons.ChevronUp else AppIcons.ChevronDown,
+                        )
+                        group != null -> Text(
+                            group.label.orEmpty(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = c.accent,
+                            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+                        )
+                        else -> {
+                            val i = row.index
+                            SheetRow(
+                                bk.chapters[i].displayTitle,
+                                {
+                                    sheet = null
+                                    vm.playChapter(bk, i)
+                                },
+                                trailing = if (i == current) AppIcons.AudioLines else null,
+                                role = Role.RadioButton,
+                                selected = i == current,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -650,7 +674,7 @@ fun MiniPlayer(vm: AppViewModel, onOpen: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(b.title, style = MaterialTheme.typography.labelLarge, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "Capítulo ${v.chapter + 1} · ${b.chapters.getOrNull(v.chapter)?.title.orEmpty()}",
+                    b.chapters.getOrNull(v.chapter)?.fullTitle.orEmpty(),
                     style = MaterialTheme.typography.labelSmall,
                     color = c.text2,
                     maxLines = 1,
@@ -693,5 +717,15 @@ private fun MiniProgress(vm: AppViewModel, b: Book, st: NarratorState) {
     val fraction = remember(tick, st, b) { playerView(b, st, heard = vm.heard()).fraction }
     Box(Modifier.fillMaxWidth().height(2.dp).background(c.surface3)) {
         Box(Modifier.fillMaxWidth(fraction).height(2.dp).background(c.primary))
+    }
+}
+
+/** uma linha da lista de capítulos: título de grupo (parte / começo do livro) ou capítulo */
+private class ChapterRow(val group: ChapterGroup?, val index: Int)
+
+private fun chapterRows(chapters: List<Chapter>, showFront: Boolean): List<ChapterRow> = buildList {
+    for (g in chapterGroups(chapters)) {
+        if (g.front || g.label != null) add(ChapterRow(g, -1))
+        if (!g.front || showFront) g.indices.forEach { add(ChapterRow(null, it)) }
     }
 }

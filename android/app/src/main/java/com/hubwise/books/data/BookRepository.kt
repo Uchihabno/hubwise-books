@@ -50,6 +50,12 @@ class BookRepository(
      */
     suspend fun update(id: String, change: (Book) -> Book): Book? = dao.updateWith(id, change)
 
+    /** o livro como está gravado agora (null se não existe) */
+    suspend fun get(id: String): Book? = dao.getBook(id)?.toDomain()
+
+    /** MEL-03: muda o livro e também os capítulos (ex.: reimportar com o sumário do EPUB) */
+    suspend fun replaceChapters(id: String, change: (Book) -> Book): Book? = dao.replaceChapters(id, change)
+
     /** Remove o livro; se ele estava no player, o player fica vazio. */
     suspend fun remove(bookId: String) {
         dao.deleteBook(bookId)

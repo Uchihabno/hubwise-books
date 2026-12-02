@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  */
 @Database(
     entities = [BookEntity::class, ChapterEntity::class, PronunciationEntity::class, ListeningDayEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -65,8 +65,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** MEL-03: capítulos com a parte do livro e a marca de "começo do livro" */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `chapters` ADD COLUMN `part` TEXT")
+                db.execSQL("ALTER TABLE `chapters` ADD COLUMN `front` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         /** TODAS as migrações, em ordem. Toda versão nova do banco entra aqui (o teste confere). */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "hubwise-books.db")

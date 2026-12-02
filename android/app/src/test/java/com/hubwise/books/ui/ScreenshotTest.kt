@@ -3,6 +3,10 @@ package com.hubwise.books.ui
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -64,7 +68,7 @@ class ScreenshotTest {
         compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun start(onboardingDone: Boolean, theme: ThemeMode = ThemeMode.DARK): PrefsRepository {
+    private fun start(onboardingDone: Boolean, theme: ThemeMode = ThemeMode.DARK, seed: suspend (BookRepository, PrefsRepository) -> Unit = { _, _ -> }): PrefsRepository {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -73,7 +77,9 @@ class ScreenshotTest {
             if (onboardingDone) prefs.setOnboardingDone()
             prefs.setTheme(theme)
         }
-        val vm = AppViewModel(prefs, BookRepository(db.bookDao(), prefs))
+        val repo = BookRepository(db.bookDao(), prefs)
+        runBlocking { seed(repo, prefs) }
+        val vm = AppViewModel(prefs, repo)
         // a Activity genérica do teste tem barra de título; o tema do app não tem
         compose.runOnUiThread { compose.activity.actionBar?.hide() }
         compose.mainClock.autoAdvance = false
@@ -207,5 +213,30 @@ class ScreenshotTest {
         compose.onNodeWithContentDescription("Mostrar em lista").performClick()
         Thread.sleep(1500); compose.waitForIdle(); Thread.sleep(600); compose.waitForIdle()
         shot("51-lista-status")
+    }
+
+    // MEL-03 · capítulos como no sumário do livro (partes, começo do livro recolhido)
+    @Test fun capturas_sumario() {
+        start(onboardingDone = true) { repo, prefs ->
+            val ex = com.hubwise.books.importer.EpubReader.read(com.hubwise.books.importer.sumarioEpub())
+            val b = com.hubwise.books.importer.Importer.toBook(
+                ex.copy(title = "O Livro do Sumário", author = "Autora Teste"),
+                com.hubwise.books.importer.BookFileFormat.EPUB, "s.epub", 9000, "abcdef1234567890", 5L,
+            )
+            repo.add(b.copy(position = com.hubwise.books.domain.Position(3, 10, 1), lastPlayedAt = 10L))
+            prefs.setPlayerBook(b.id)
+        }
+        passSplash()
+        waitFor("O Livro do Sumário", substring = true)
+        compose.onNode(hasText("Biblioteca") and hasClickAction()).performClick(); Thread.sleep(800); compose.waitForIdle()
+        compose.onAllNodes(hasText("O Livro do Sumário")).onFirst().performClick()
+        waitFor("Capítulo 2 · Primeira Parte"); Thread.sleep(400); compose.waitForIdle()
+        shot("60-player-topo-com-parte")
+        compose.onNodeWithContentDescription("Detalhes do livro").performClick()
+        waitFor("Primeira Parte"); Thread.sleep(400); compose.waitForIdle()
+        compose.onRoot().performTouchInput { swipeUp() }; Thread.sleep(400); compose.waitForIdle()
+        shot("61-detalhes-sumario")
+        compose.onNodeWithText("Início do livro (1)").performClick(); Thread.sleep(300); compose.waitForIdle()
+        shot("62-detalhes-inicio-aberto")
     }
 }

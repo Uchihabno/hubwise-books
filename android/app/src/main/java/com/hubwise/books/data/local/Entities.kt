@@ -59,6 +59,9 @@ data class ChapterEntity(
     val number: Int,
     val title: String,
     val durationSec: Int,
+    /** MEL-03 (banco versão 6): parte do livro e começo fora do sumário */
+    val part: String? = null,
+    @ColumnInfo(defaultValue = "0") val front: Boolean = false,
 )
 
 /** Um livro com os seus capítulos, lido numa consulta só. */

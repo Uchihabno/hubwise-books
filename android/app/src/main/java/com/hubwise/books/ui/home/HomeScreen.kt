@@ -169,7 +169,7 @@ fun HomeScreen(
                         Text(current.author, style = MaterialTheme.typography.labelSmall, color = c.text2)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            current.chapters.getOrNull(current.position.chapterIndex)?.title.orEmpty(),
+                            current.chapters.getOrNull(current.position.chapterIndex)?.fullTitle.orEmpty(),
                             style = MaterialTheme.typography.labelMedium,
                             color = c.accent,
                             maxLines = 1,

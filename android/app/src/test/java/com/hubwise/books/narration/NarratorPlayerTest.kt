@@ -92,7 +92,7 @@ class NarratorPlayerTest {
         assertFalse(player.playWhenReady)
         assertEquals(3, player.currentMediaItemIndex) // capítulo IV, onde o livro parou
         assertTrue(player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
-        assertEquals("Capítulo 4 de 10 · IV · Um dever amaríssimo", player.mediaMetadata.artist.toString())
+        assertEquals("IV · Um dever amaríssimo", player.mediaMetadata.artist.toString())
         assertTrue((player.mediaMetadata.artworkData?.size ?: 0) > 0) // capa na tela de bloqueio
     }
 

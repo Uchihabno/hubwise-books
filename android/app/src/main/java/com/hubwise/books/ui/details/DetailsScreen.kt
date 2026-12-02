@@ -2,6 +2,9 @@ package com.hubwise.books.ui.details
 
 import com.hubwise.books.domain.readingStatus
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hubwise.books.domain.Book
+import com.hubwise.books.domain.chapterGroups
 import com.hubwise.books.domain.BookStatus
 import com.hubwise.books.domain.ChapterState
 import com.hubwise.books.domain.chapterState
@@ -126,7 +130,7 @@ private fun DetailsBody(book: Book, queuePos: Int?, onListen: (Int?) -> Unit, on
     val progressText = when {
         !ready -> "Livro de exemplo, sem texto para ler. Importe um PDF, EPUB ou TXT para ouvir."
         book.completed -> "Concluído. Você ouviu o livro inteiro."
-        started -> "Capítulo ${book.position.chapterIndex + 1} de ${book.chapters.size} · ${(book.progressExact * 100).roundToInt()}% · " +
+        started -> "${book.chapters.getOrNull(book.position.chapterIndex)?.fullTitle ?: "Capítulo ${book.position.chapterIndex + 1}"} · ${(book.progressExact * 100).roundToInt()}% · " +
             "faltam ${formatDuration(book.remainingAtSpeedSec)} em ${formatSpeed(book.speed)}"
         else -> "Ainda não iniciado · ${formatDuration(book.totalSec)} no total"
     }
@@ -208,7 +212,39 @@ private fun DetailsBody(book: Book, queuePos: Int?, onListen: (Int?) -> Unit, on
             modifier = Modifier.fillMaxWidth().semantics { heading() },
         )
         Spacer(Modifier.height(8.dp))
-        book.chapters.forEachIndexed { i, ch ->
+        // MEL-03: como no sumário do livro — partes como títulos, começo do livro recolhido
+        var showFront by remember(book.id) { mutableStateOf(book.chapters.getOrNull(book.position.chapterIndex)?.front == true && book.isStarted) }
+        for (group in chapterGroups(book.chapters)) {
+            if (group.front) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button) { showFront = !showFront }
+                        .semantics(mergeDescendants = true) { stateDescription = if (showFront) "aberto" else "fechado" }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Início do livro (${group.indices.size})",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = c.text2,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(if (showFront) AppIcons.ChevronUp else AppIcons.ChevronDown, contentDescription = null, tint = c.text2, modifier = Modifier.size(18.dp))
+                }
+                if (!showFront) continue
+            } else if (group.label != null) {
+                Text(
+                    group.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = c.accent,
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+                )
+            }
+        for (i in group.indices) {
+            val ch = book.chapters[i]
             val st = book.chapterState(i)
             val stateText = when (st) {
                 ChapterState.DONE -> "ouvido"
@@ -222,7 +258,7 @@ private fun DetailsBody(book: Book, queuePos: Int?, onListen: (Int?) -> Unit, on
                     .background(if (st == ChapterState.CURRENT) c.primarySoft else c.bg)
                     .clickable(role = Role.Button) { onListen(i) }
                     .semantics(mergeDescendants = true) {
-                        contentDescription = "${ch.title}, ${formatDuration(ch.durationSec)}"
+                        contentDescription = "${ch.fullTitle}, ${formatDuration(ch.durationSec)}"
                         stateDescription = stateText
                     }
                     .heightIn(min = 56.dp)
@@ -245,18 +281,19 @@ private fun DetailsBody(book: Book, queuePos: Int?, onListen: (Int?) -> Unit, on
                     when (st) {
                         ChapterState.DONE -> Icon(AppIcons.Check, contentDescription = null, tint = c.success, modifier = Modifier.size(16.dp))
                         ChapterState.CURRENT -> Box(Modifier.size(8.dp).clip(CircleShape).background(c.onPrimary))
-                        ChapterState.TODO -> Text("${i + 1}", style = MaterialTheme.typography.labelSmall, color = c.text2)
+                        ChapterState.TODO -> Box(Modifier.size(6.dp).clip(CircleShape).background(c.text3))
                     }
                 }
                 Spacer(Modifier.width(14.dp))
                 Text(
-                    ch.title,
+                    ch.displayTitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (st == ChapterState.DONE) c.text2 else c.text,
                     modifier = Modifier.weight(1f),
                 )
                 Text(formatDuration(ch.durationSec), style = MaterialTheme.typography.labelSmall, color = c.text3)
             }
+        }
         }
         Spacer(Modifier.height(24.dp))
     }

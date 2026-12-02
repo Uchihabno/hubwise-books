@@ -75,15 +75,28 @@ object EpubReader {
 
         val toc = tocEntries(opf, files, base)
 
-        val raw = spine.flatMap { path ->
-            val html = files[path] ?: return@flatMap emptyList()
+        val tocFiles = toc.map { it.file }.toSet()
+        val pieces = spine.flatMapIndexed { fi, path ->
+            val html = files[path] ?: return@flatMapIndexed emptyList()
             val doc = Jsoup.parse(String(html, Charsets.UTF_8))
-            chaptersOf(doc, toc.filter { it.file == path })
+            val inToc = path in tocFiles
+            chaptersOf(doc, toc.filter { it.file == path }).map { Piece(fi, it, inToc && it.title != "Início") }
         }
-        // capa, créditos e sumário (quase sem texto) saem; a numeração é feita depois disso
+        val firstToc = spine.indexOfFirst { it in tocFiles }
+        // sumário que cobre pouco do livro (só as partes, por exemplo): fica a divisão por arquivo
+        val after = pieces.filter { it.file >= firstToc }
+        val loose = after.count { !it.inToc && Chapters.wordCount(it.chapter.text) >= Chapters.MIN_CHAPTER_WORDS }
+        val useToc = firstToc >= 0 && loose <= after.count { it.inToc }
+        val raw = if (useToc) structured(pieces, firstToc) else pieces.map { it.chapter }
+        // capa, créditos e páginas de parte (quase sem texto) saem; a numeração é feita depois disso
         var n = 0
         val chapters = raw.filter { Chapters.wordCount(it.text) >= Chapters.MIN_CHAPTER_WORDS }
-            .map { ch -> n++; if (ch.title.isEmpty()) ch.copy(title = "Capítulo $n") else ch }
+            .map { ch ->
+                when {
+                    ch.front -> if (ch.title.isEmpty()) ch.copy(title = "Abertura") else ch
+                    else -> { n++; if (ch.title.isEmpty()) ch.copy(title = "Capítulo $n") else ch }
+                }
+            }
         if (chapters.isEmpty()) throw ImportException(ImportErrorKind.EMPTY)
         return ExtractedBook(title, author, chapters, pages = null, cover = coverOf(file, opf, manifest, files, base))
     }
@@ -222,6 +235,66 @@ object EpubReader {
     }
 
     /** Uma entrada do sumário: arquivo, âncora (id dentro do arquivo, se houver) e título. */
+    private const val FRONT_MAX_WORDS = 400
+
+    private class Piece(val file: Int, val chapter: RawChapter, val inToc: Boolean)
+
+    private val FRONT_TITLES = Regex(
+        "^(capa|cover|folha de rosto|p[áa]gina de rosto|rosto|cr[ée]ditos|copyright|direitos|ficha|sum[áa]rio|[íi]ndice|contents|table of contents|title page)\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** capítulos que nunca pertencem a uma parte ("Prólogo", "Epílogo"…): encerram a parte anterior */
+    private val STANDALONE = Regex(
+        "^(pr[óo]logo|ep[íi]logo|post[- ]?scriptum|posf[áa]cio|pref[áa]cio|introdu[çc][ãa]o|agradecimentos|ap[êe]ndice|" +
+            "gloss[áa]rio|nota|sobre o autor|interl[úu]dio|dedicat[óo]ria)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * MEL-03 · capítulos como no sumário do livro:
+     * - o que vem antes da 1ª página do sumário (capa, créditos, dedicatória) fica marcado como "começo do livro";
+     * - página que não está no sumário, depois dele, é continuação do capítulo anterior (não vira capítulo novo);
+     * - página do sumário quase sem texto e sem número ("PRIMEIRA PARTE") é a parte dos capítulos seguintes;
+     *   "Prólogo", "Epílogo" etc. não pertencem a parte nenhuma; capa e créditos listados no sumário são começo do livro.
+     */
+    private fun structured(pieces: List<Piece>, firstToc: Int): List<RawChapter> {
+        val out = ArrayList<RawChapter>()
+        var part: String? = null
+        for (p in pieces) {
+            val ch = p.chapter
+            if (p.file < firstToc) {
+                // texto curto antes do sumário (créditos, dedicatória, epígrafe) é começo do livro;
+                // um texto longo ali (introdução fora do sumário) continua sendo capítulo
+                out += if (Chapters.wordCount(ch.text) < FRONT_MAX_WORDS) ch.copy(front = true) else ch
+                continue
+            }
+            if (!p.inToc) {
+                val last = out.lastOrNull()
+                if (last != null && !last.front) {
+                    out[out.lastIndex] = last.copy(text = last.text + "\n\n" + ch.text)
+                } else {
+                    out += ch
+                }
+                continue
+            }
+            val title = ch.title.trim()
+            if (FRONT_TITLES.containsMatchIn(title)) {
+                out += ch.copy(front = true)
+                continue
+            }
+            val standalone = STANDALONE.containsMatchIn(title)
+            if (standalone) part = null
+            val numbered = title.matches(Regex("(?i)(cap[íi]tulo\\s+)?\\d{1,4}"))
+            if (!standalone && !numbered && title.isNotEmpty() && Chapters.wordCount(ch.text) < Chapters.MIN_CHAPTER_WORDS) {
+                part = title
+                continue
+            }
+            out += ch.copy(part = if (standalone) null else part)
+        }
+        return out
+    }
+
     private data class TocEntry(val file: String, val anchor: String?, val title: String)
 
     private fun entry(base: String, href: String, title: String) =

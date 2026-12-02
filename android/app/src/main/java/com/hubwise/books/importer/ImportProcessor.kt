@@ -15,7 +15,13 @@ import java.io.File
 sealed interface ImportOutcome {
     data class Imported(val bookId: String) : ImportOutcome
     /** coverUpdated: o livro já existia sem capa real e ganhou a do arquivo (UX 2.0) */
-    data class Duplicate(val bookId: String, val coverUpdated: Boolean = false, val textRestored: Boolean = false) : ImportOutcome
+    /** restructured (MEL-03): os capítulos foram reorganizados como no sumário do livro, com o progresso mantido */
+    data class Duplicate(
+        val bookId: String,
+        val coverUpdated: Boolean = false,
+        val textRestored: Boolean = false,
+        val restructured: Boolean = false,
+    ) : ImportOutcome
     data class Failed(val kind: ImportErrorKind) : ImportOutcome
 }
 
@@ -30,6 +36,8 @@ class ImportProcessor(
     private val now: () -> Long = System::currentTimeMillis,
     /** pausa mínima por etapa, para o usuário conseguir acompanhar (0 nos testes) */
     private val minStepMs: Long = 350,
+    /** MEL-03: antes de trocar os capítulos, o narrador larga este livro (e termina de salvar) */
+    private val releaseBook: suspend (String) -> Unit = {},
 ) {
     companion object {
         val STEPS = listOf("Lendo o arquivo", "Extraindo o texto", "Separando os capítulos", "Preparando a biblioteca")
@@ -50,20 +58,45 @@ class ImportProcessor(
         val hash = Importer.sha256(file)
         repo.findBySourceHash(hash)?.let { id ->
             // A8: livro que veio do backup (celular novo) tem progresso mas não tem o texto:
-            // reimportar o mesmo arquivo devolve o texto e a capa, sem mexer no progresso
-            if (!texts.hasChapter(id, 0)) {
+            // reimportar o mesmo arquivo devolve o texto e a capa, sem mexer no progresso.
+            // MEL-03: e se a divisão de capítulos mudou (sumário do livro), ela é refeita mantendo o progresso
+            val missingText = !texts.hasChapter(id, 0)
+            val old = repo.get(id)
+            if (missingText || old?.format == com.hubwise.books.domain.BookFormat.EPUB) {
                 onStep(1)
                 val extracted = try {
                     Importer.read(fileName, file).second
                 } catch (e: ImportException) {
+                    if (!missingText) return@withLock ImportOutcome.Duplicate(id)
                     return@withLock ImportOutcome.Failed(e.kind)
                 } catch (e: OutOfMemoryError) {
+                    if (!missingText) return@withLock ImportOutcome.Duplicate(id)
                     return@withLock ImportOutcome.Failed(ImportErrorKind.TOO_LARGE)
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
+                    if (!missingText) return@withLock ImportOutcome.Duplicate(id)
                     return@withLock ImportOutcome.Failed(ImportErrorKind.CORRUPTED)
                 }
-                if (extracted.chapters.isNotEmpty()) {
+                val restructure = old != null && extracted.chapters.isNotEmpty() && Restructure.changed(old.chapters, extracted.chapters)
+                if (restructure) {
+                    return@withLock withContext(NonCancellable) {
+                        releaseBook(id)
+                        // o livro como está agora (depois de o narrador salvar a última posição)
+                        val current = repo.get(id) ?: old!!
+                        val oldText = texts.chapterText(id, current.position.chapterIndex)
+                        texts.save(id, extracted.chapters)
+                        extracted.cover?.let { texts.saveCover(id, it) }
+                        repo.replaceChapters(id) { b ->
+                            val fresh = Importer.toBook(extracted, BookFileFormat.valueOf(b.format.name), b.fileName, file.length(), hash, b.importedAt)
+                            val chapters = fresh.chapters.mapIndexed { i, c -> c.copy(id = "${b.id}-c${i + 1}") }
+                            val pos = Restructure.position(b.position, b.chapters, oldText, extracted.chapters, chapters)
+                            b.copy(chapters = chapters, position = pos)
+                        }
+                        com.hubwise.books.ui.components.Covers.changed()
+                        ImportOutcome.Duplicate(id, textRestored = missingText, restructured = true)
+                    }
+                }
+                if (missingText && extracted.chapters.isNotEmpty()) {
                     texts.save(id, extracted.chapters)
                     extracted.cover?.let { texts.saveCover(id, it) }
                     com.hubwise.books.ui.components.Covers.changed()

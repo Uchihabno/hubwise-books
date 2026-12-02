@@ -57,6 +57,20 @@ interface BookDao {
      * no A5) nunca apagam uma à outra, porque cada uma parte do que está gravado.
      * Devolve o livro como ficou (ou null se ele não existe mais).
      */
+    @Query("DELETE FROM chapters WHERE bookId = :bookId")
+    suspend fun deleteChapters(bookId: String)
+
+    /** MEL-03: troca os capítulos de um livro (reimportação com o sumário) e atualiza o livro, juntos */
+    @Transaction
+    suspend fun replaceChapters(id: String, change: (Book) -> Book): Book? {
+        val current = getBook(id)?.toDomain() ?: return null
+        val updated = change(current)
+        deleteChapters(id)
+        insertChapters(updated.chapterEntities())
+        updateBook(updated.toEntity())
+        return updated
+    }
+
     @Transaction
     suspend fun updateWith(id: String, change: (Book) -> Book): Book? {
         val current = getBook(id)?.toDomain() ?: return null

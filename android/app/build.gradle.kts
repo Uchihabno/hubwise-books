@@ -19,8 +19,8 @@ android {
         applicationId = "com.hubwise.books"
         minSdk = 26 // Android 8.0 — mesmo piso do teste das vozes (A0)
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.0.0-beta2"
+        versionCode = 16
+        versionName = "1.0.0-beta3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // a voz (sherpa-onnx) só tem bibliotecas nativas úteis em celulares arm64 (spike A0)
         ndk { abiFilters += listOf("arm64-v8a") }

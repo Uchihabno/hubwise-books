@@ -84,7 +84,7 @@ class NarratorPlayer(
                         .setMediaMetadata(
                             MediaMetadata.Builder()
                                 .setTitle(b.title)
-                                .setArtist("Capítulo ${i + 1} de ${b.chapters.size} · ${c.title}")
+                                .setArtist(c.fullTitle)
                                 .setAlbumTitle(b.title)
                                 .setAlbumArtist(b.author)
                                 .setTrackNumber(i + 1)

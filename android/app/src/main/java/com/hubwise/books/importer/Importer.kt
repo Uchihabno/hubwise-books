@@ -158,7 +158,7 @@ object Importer {
             pages = extracted.pages ?: Chapters.estimatePages(words),
             importedAt = now,
             cover = CoverArt(hue, motif),
-            chapters = extracted.chapters.mapIndexed { i, c -> Chapter("$id-c${i + 1}", c.title, Chapters.estimateSec(c.text)) },
+            chapters = extracted.chapters.mapIndexed { i, c -> Chapter("$id-c${i + 1}", c.title, Chapters.estimateSec(c.text), c.part, c.front) },
             // A4b: a voz gera na hora, então o livro importado já nasce pronto para ouvir
             status = BookStatus.READY,
             voice = voice,

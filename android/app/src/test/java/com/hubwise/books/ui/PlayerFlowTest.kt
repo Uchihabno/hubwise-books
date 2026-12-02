@@ -209,7 +209,7 @@ class PlayerFlowTest {
         // a lista de capítulos marca o atual
         compose.onNodeWithContentDescription("Capítulos").performClick()
         waitFor("10 no total")
-        compose.onNode(hasText("4. IV", substring = true) and hasClickAction()).assertIsSelected()
+        compose.onNode(hasText("IV · Um dever", substring = true) and hasClickAction()).assertIsSelected()
     }
 
     private fun shot(name: String) {

@@ -64,7 +64,7 @@ class AppContainer(context: Context) {
     // ---- A3 · importação ----
     private val workManager: WorkManager by lazy { WorkManager.getInstance(appContext) }
 
-    val importProcessor: ImportProcessor by lazy { ImportProcessor(bookRepository, textStore) }
+    val importProcessor: ImportProcessor by lazy { ImportProcessor(bookRepository, textStore, releaseBook = { narrator.release(it) }) }
 
     val importStarter: ImportStarter by lazy { ImportStarter(appContext, workManager) }
 

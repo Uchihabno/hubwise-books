@@ -124,6 +124,7 @@ object AppIcons {
     // UX 2.0
     val Image = lucide("image", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M7 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0", "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21")
     val ChevronDown = lucide("chevron-down", "m6 9 6 6 6-6")
+    val ChevronUp = lucide("chevron-up", "m18 15-6-6-6 6")
     val TextSize = lucide("a-large-small", "M21 14h-5", "M16 16v-3.5a2.5 2.5 0 0 1 5 0V16", "M4.5 13h6", "m3 16 4.5-9 4.5 9")
     val Flame = lucide(
         "flame",

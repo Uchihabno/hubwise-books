@@ -96,4 +96,27 @@ class MigrationTest {
             assertEquals(1, c.getInt(3))
         }
     }
+
+    @Test fun migra_v5_para_v6() {
+        helper.createDatabase("teste6.db", 5).apply {
+            val cols = "id,title,author,category,format,fileName,fileSizeKb,pages,importedAt,coverHue,coverMotif," +
+                "status,voice,speed,favorite,chapterIndex,positionSec,lastPlayedAt,completed,sourceHash,positionSentence,shelf,queueOrder"
+            execSQL("INSERT INTO books ($cols) VALUES ('imp','Mistborn','B','LITERATURA','EPUB','m.epub',1,1,1,1,'ARCS','READY','FABER',1.25,1,2,90,9,0,'abc',7,'QUEUE',3)")
+            execSQL("INSERT INTO chapters (id,bookId,number,title,durationSec) VALUES ('imp-c1','imp',1,'Prólogo',60)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("teste6.db", 6, true, *AppDatabase.MIGRATIONS)
+        db.query("SELECT shelf, queueOrder, positionSentence FROM books").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("QUEUE", c.getString(0))
+            assertEquals(3, c.getLong(1))
+            assertEquals(7, c.getInt(2))
+        }
+        db.query("SELECT title, part, front FROM chapters").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("Prólogo", c.getString(0))
+            assertTrue(c.isNull(1))
+            assertEquals(0, c.getInt(2))
+        }
+    }
 }

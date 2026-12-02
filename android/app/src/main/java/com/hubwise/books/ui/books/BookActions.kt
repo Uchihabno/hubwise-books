@@ -275,7 +275,7 @@ fun BookActionsHost(
         val b = find(id) ?: return@let
         ConfirmDialog(
             title = "Ouvir a partir deste capítulo?",
-            message = "“${b.title}” passa a continuar do início de “${b.chapters.getOrNull(ch)?.title.orEmpty()}”. O ponto onde você parou será substituído.",
+            message = "“${b.title}” passa a continuar do início de “${b.chapters.getOrNull(ch)?.displayTitle.orEmpty()}”. O ponto onde você parou será substituído.",
             confirmLabel = "Ouvir daqui",
             onDismiss = { actions.chapterAsk = null },
             onConfirm = {
