@@ -473,3 +473,12 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | A8-11 | Reimportação que falha ao extrair o texto mostra o erro de importação (não "capa atualizada") | Revisão |
 | A8-12 | Licenças incluem o fork exato do espeak-ng (código-fonte), recursos do PdfBox (Liberation Sans, Adobe AFM), Guava, piper-phonemize e aviso de terceiros do onnxruntime | Revisão: obrigações de atribuição |
 | A8-13 | Build de release avisa quando está sem a chave de upload | Evita enviar à loja um AAB assinado com a chave de teste |
+
+## Técnica — BUG-03 · pausa fora de sincronia e voltar sozinho após notificação (02/12/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| BUG03-1 | Pausar guarda o ponto exato e desliga o alto-falante; continuar recomeça dali num alto-falante novo, com o áudio já gerado (volta na hora) | Em alguns celulares (Xiaomi), pausar e retomar o mesmo alto-falante fazia a contagem pular e o texto ficava adiantado até o fim do capítulo |
+| BUG03-2 | Posição tocada medida pelo carimbo de tempo do Android (considera o atraso do alto-falante) | Mais precisão no destaque e na barra |
+| BUG03-3 | Ao continuar, recua ~2 s (pausa do usuário) ou ~1 s (notificação) | Pedido do PO; como Audible e Spotify |
+| BUG03-4 | Notificação, mensagem ou áudio curto: pausa e volta sozinho; ligação, outro app tocando, fone tirado, timer ou pausa do usuário: fica pausado; interrupção de mais de 5 min não volta | Pedido do PO (como no Spotify) |
