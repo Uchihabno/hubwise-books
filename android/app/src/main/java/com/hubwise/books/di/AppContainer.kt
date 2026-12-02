@@ -64,7 +64,13 @@ class AppContainer(context: Context) {
     // ---- A3 · importação ----
     private val workManager: WorkManager by lazy { WorkManager.getInstance(appContext) }
 
-    val importProcessor: ImportProcessor by lazy { ImportProcessor(bookRepository, textStore, releaseBook = { narrator.release(it) }) }
+    val importProcessor: ImportProcessor by lazy { ImportProcessor(
+            bookRepository, textStore,
+            // MEL-03: só fala com o narrador se ele já existe (não liga a voz à toa)
+            releaseBook = { if (narratorLazy.isInitialized()) narrator.release(it) },
+            unblockBook = { if (narratorLazy.isInitialized()) narrator.unblock(it) },
+        )
+    }
 
     val importStarter: ImportStarter by lazy { ImportStarter(appContext, workManager) }
 
@@ -85,7 +91,7 @@ class AppContainer(context: Context) {
         pronunciationRepository.rules.map { Pronouncer(it) }.stateIn(appScope, SharingStarted.Eagerly, Pronouncer.NONE)
     }
 
-    val narrator: Narrator by lazy {
+    private val narratorLazy: Lazy<Narrator> = lazy {
         Narrator(
             appContext, textStore, bookRepository, voiceInstaller,
             pronouncer = { pronouncer.value },
@@ -96,6 +102,8 @@ class AppContainer(context: Context) {
             appScope.launch { pronouncer.drop(1).collect { n.dictionaryChanged() } }
         }
     }
+
+    val narrator: Narrator by narratorLazy
 
     // ---- A5 · player real (serviço de mídia, timer) ----
     /** escopo do app inteiro: vive enquanto o processo vive (a tela pode fechar) */

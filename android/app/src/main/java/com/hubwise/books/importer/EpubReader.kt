@@ -239,58 +239,92 @@ object EpubReader {
 
     private class Piece(val file: Int, val chapter: RawChapter, val inToc: Boolean)
 
+    /** começo do livro listado no sumário (só vale antes do primeiro capítulo de verdade); o título inteiro tem que ser isso */
     private val FRONT_TITLES = Regex(
-        "^(capa|cover|folha de rosto|p[áa]gina de rosto|rosto|cr[ée]ditos|copyright|direitos|ficha|sum[áa]rio|[íi]ndice|contents|table of contents|title page)\\b",
+        "^(capa|cover|folha de rosto|p[áa]gina de rosto|rosto|cr[ée]ditos|copyright|direitos autorais|ficha( t[ée]cnica| catalogr[áa]fica)?|" +
+            "sum[áa]rio|[íi]ndice|contents|table of contents|title page|ep[íi]grafe|dedicat[óo]ria|mapas?|personagens|" +
+            "[áa]rvore geneal[óo]gica|outros livros d[aoe].*|do mesmo autor|tamb[ée]m de .*)[.:]?$",
         RegexOption.IGNORE_CASE,
     )
 
     /** capítulos que nunca pertencem a uma parte ("Prólogo", "Epílogo"…): encerram a parte anterior */
     private val STANDALONE = Regex(
-        "^(pr[óo]logo|ep[íi]logo|post[- ]?scriptum|posf[áa]cio|pref[áa]cio|introdu[çc][ãa]o|agradecimentos|ap[êe]ndice|" +
-            "gloss[áa]rio|nota|sobre o autor|interl[úu]dio|dedicat[óo]ria)",
+        "^(pr[óo]logo|ep[íi]logo|post[- ]?scriptum|posf[áa]cio|pref[áa]cio|introdu[çc][ãa]o|agradecimentos|ap[êe]ndices?|" +
+            "gloss[áa]rio|notas?( do autor| da autora| da tradu[çc][ãa]o)?|sobre (o|a) aut(or|ora)|interl[úu]dio|bibliografia|refer[êe]ncias)\\b",
         RegexOption.IGNORE_CASE,
     )
 
+    /** título de parte: "PRIMEIRA PARTE", "Parte II", "Livro um", "Part 1" */
+    private val PART_TITLE = Regex(
+        "^((primeira|segunda|terceira|quarta|quinta|sexta|s[ée]tima|oitava|nona|d[ée]cima|[úu]ltima)\\s+parte|" +
+            "(parte|livro|part|book|volume)\\s+([ivxlc]+|\\d{1,3}|um|uma|dois|duas|tr[êe]s|quatro|cinco|seis|sete|oito|nove|dez|one|two|three|four|five|six))\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** "1", "Capítulo 3", "IV", "Capítulo XII" */
+    private val NUMBERED = Regex("(?i)((cap[íi]tulo|chapter)\\s+)?(\\d{1,4}|[ivxlc]{1,7})[.:]?")
+
     /**
      * MEL-03 · capítulos como no sumário do livro:
-     * - o que vem antes da 1ª página do sumário (capa, créditos, dedicatória) fica marcado como "começo do livro";
+     * - o que vem antes da 1ª página do sumário e é curto (capa, créditos, dedicatória) fica marcado como "começo do livro";
      * - página que não está no sumário, depois dele, é continuação do capítulo anterior (não vira capítulo novo);
-     * - página do sumário quase sem texto e sem número ("PRIMEIRA PARTE") é a parte dos capítulos seguintes;
-     *   "Prólogo", "Epílogo" etc. não pertencem a parte nenhuma; capa e créditos listados no sumário são começo do livro.
+     *   logo depois de uma página de parte, começa a parte (vira o 1º capítulo dela);
+     * - página de parte ("PRIMEIRA PARTE", ou título curto em caixa alta sem texto) define a parte dos seguintes;
+     *   com texto (epígrafe longa), o texto fica como um trecho no começo da parte;
+     * - "Prólogo", "Epílogo" etc. não pertencem a parte nenhuma.
      */
     private fun structured(pieces: List<Piece>, firstToc: Int): List<RawChapter> {
         val out = ArrayList<RawChapter>()
         var part: String? = null
+        var afterPartPage = false
+        var mainStarted = false
         for (p in pieces) {
             val ch = p.chapter
             if (p.file < firstToc) {
                 // texto curto antes do sumário (créditos, dedicatória, epígrafe) é começo do livro;
                 // um texto longo ali (introdução fora do sumário) continua sendo capítulo
-                out += if (Chapters.wordCount(ch.text) < FRONT_MAX_WORDS) ch.copy(front = true) else ch
+                val short = Chapters.wordCount(ch.text) < FRONT_MAX_WORDS
+                out += if (short) ch.copy(front = true) else ch
+                if (!short) mainStarted = true
                 continue
             }
             if (!p.inToc) {
                 val last = out.lastOrNull()
-                if (last != null && !last.front) {
+                if (!afterPartPage && last != null && !last.front) {
                     out[out.lastIndex] = last.copy(text = last.text + "\n\n" + ch.text)
                 } else {
-                    out += ch
+                    out += ch.copy(part = part, front = !mainStarted && Chapters.wordCount(ch.text) < FRONT_MAX_WORDS && part == null)
+                    if (!out.last().front) mainStarted = true
+                    afterPartPage = false
                 }
                 continue
             }
             val title = ch.title.trim()
-            if (FRONT_TITLES.containsMatchIn(title)) {
+            if (!mainStarted && FRONT_TITLES.matches(title)) {
                 out += ch.copy(front = true)
                 continue
             }
+            val words = Chapters.wordCount(ch.text)
             val standalone = STANDALONE.containsMatchIn(title)
-            if (standalone) part = null
-            val numbered = title.matches(Regex("(?i)(cap[íi]tulo\\s+)?\\d{1,4}"))
-            if (!standalone && !numbered && title.isNotEmpty() && Chapters.wordCount(ch.text) < Chapters.MIN_CHAPTER_WORDS) {
+            val numbered = NUMBERED.matches(title)
+            val caps = title.length in 3..60 && title.any { it.isLetter() } && title.none { it.isLowerCase() }
+            val isPart = !standalone && !numbered && title.isNotEmpty() &&
+                (PART_TITLE.containsMatchIn(title) || (caps && words < Chapters.MIN_CHAPTER_WORDS))
+            if (isPart) {
                 part = title
+                afterPartPage = true
+                // página de parte com texto (epígrafe, introdução da parte): fica como trecho da parte
+                if (words >= Chapters.MIN_CHAPTER_WORDS) {
+                    out += ch.copy(part = title)
+                    mainStarted = true
+                    afterPartPage = false
+                }
                 continue
             }
-            out += ch.copy(part = if (standalone) null else part)
+            if (standalone) part = null
+            out += ch.copy(part = part)
+            mainStarted = true
+            afterPartPage = false
         }
         return out
     }

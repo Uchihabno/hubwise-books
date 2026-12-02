@@ -482,3 +482,16 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | BUG03-2 | Posição tocada medida pelo carimbo de tempo do Android (considera o atraso do alto-falante) | Mais precisão no destaque e na barra |
 | BUG03-3 | Ao continuar, recua ~2 s (pausa do usuário) ou ~1 s (notificação) | Pedido do PO; como Audible e Spotify |
 | BUG03-4 | Notificação, mensagem ou áudio curto: pausa e volta sozinho; ligação, outro app tocando, fone tirado, timer ou pausa do usuário: fica pausado; interrupção de mais de 5 min não volta | Pedido do PO (como no Spotify) |
+
+## Produto e técnica — MEL-03 · capítulos como no sumário do livro (02/12/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| MEL03-1 | No EPUB, a lista de capítulos segue o sumário do próprio livro: página que não está no sumário continua o capítulo anterior (não vira capítulo novo) | Pedido do PO: o app mostrava 42 itens ("7. 1", "Vinte e oito anos depois" separado) onde o livro tem Prólogo, partes e capítulos 1–31 |
+| MEL03-2 | Partes ("Primeira Parte", "Parte II", título curto em caixa alta sem texto) viram títulos de grupo; Prólogo, Epílogo, Post-Scriptum etc. ficam fora das partes | Mesma organização do sumário |
+| MEL03-3 | Capa, créditos, dedicatória e epígrafe antes do 1º capítulo ficam em "Início do livro", recolhido; não contam no total de capítulos; livro nunca ouvido começa no 1º capítulo de verdade | Ninguém quer ouvir a ficha catalográfica |
+| MEL03-4 | Título que é só número aparece como "Capítulo 1"; o topo do Player e a notificação mostram "Capítulo 1 · Primeira Parte"; a lista não numera mais por arquivo | Fim do "7. 1" |
+| MEL03-5 | Sumário que cobre pouco do livro (ou não existe) mantém a divisão por arquivo de antes | Evita juntar o livro inteiro num capítulo só |
+| MEL03-6 | Livros já importados se reorganizam ao importar o mesmo arquivo de novo; o ponto onde parou é levado para o mesmo lugar do texto (sem o texto antigo, pela proporção do livro) | Não perder progresso; o app não guarda o EPUB original |
+| MEL03-7 | Durante a troca, o narrador larga o livro e não grava posição nele; o texto novo é preparado ao lado e só entra depois de o banco aceitar a divisão nova | Revisão: evitava gravar a posição antiga por cima da nova e texto desencontrado dos capítulos |
+| MEL03-8 | Banco versão 6 (capítulo ganha parte e "início do livro") | Migração sem perda |

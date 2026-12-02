@@ -322,7 +322,7 @@ class Narrator(
             scope.launch {
                 val chSec = book.chapters[ch].durationSec
                 // total de trechos de outro capítulo não é conhecido aqui: a posição em segundos é estimada no próximo "Ouvir"
-                savePosition(book.id, ch, t, if (ch == chapter) total else 0, chSec)
+                savePosition(book, ch, t, if (ch == chapter) total else 0, chSec)
             }
         }
     }
@@ -331,7 +331,7 @@ class Narrator(
     fun play(book: Book) {
         // MEL-03: livro nunca ouvido começa no primeiro capítulo do sumário (não na capa ou nos créditos)
         val p = book.position
-        if (p.chapterIndex == 0 && p.sec == 0 && p.sentence == 0 && book.chapters.firstOrNull()?.front == true) {
+        if (book.lastPlayedAt == null && p.chapterIndex == 0 && p.sec == 0 && p.sentence == 0 && book.chapters.firstOrNull()?.front == true) {
             start(book, com.hubwise.books.domain.firstMainChapter(book.chapters), 0)
             return
         }
@@ -342,6 +342,10 @@ class Narrator(
     fun playChapter(book: Book, chapterIndex: Int) = start(book, chapterIndex, 0)
 
     private fun start(book: Book, chapterIndex: Int, sentence: Int, offset: Int = 0, cached: Map<Int, FloatArray> = emptyMap()) {
+        if (book.id in blocked) {
+            _state.update { it.copy(message = "Organizando os capítulos deste livro. Tente de novo em instantes.") }
+            return
+        }
         stopPreview()
         resumePoint = null
         resumeOnFocus = false
@@ -377,7 +381,7 @@ class Narrator(
         val h = heard()
         val r = reading
         if (h != null && r != null && r.book.id == h.bookId && r.chapter == h.chapter) {
-            scope.launch { savePosition(h.bookId, h.chapter, h.sentence, r.parts.size, r.book.chapters.getOrNull(h.chapter)?.durationSec ?: 0) }
+            scope.launch { savePosition(r.book, h.chapter, h.sentence, r.parts.size, r.book.chapters.getOrNull(h.chapter)?.durationSec ?: 0) }
         }
         val now = SystemClock.elapsedRealtime()
         _state.update {
@@ -419,7 +423,7 @@ class Narrator(
         job = scope.launch {
             withContext(kotlinx.coroutines.NonCancellable) {
                 previous?.join()
-                savePosition(r.book.id, r.chapter, idx, r.parts.size, r.book.chapters.getOrNull(r.chapter)?.durationSec ?: 0)
+                savePosition(r.book, r.chapter, idx, r.parts.size, r.book.chapters.getOrNull(r.chapter)?.durationSec ?: 0)
             }
         }
         onIdle()
@@ -454,12 +458,21 @@ class Narrator(
      * para e espera terminar — inclusive o último salvamento da posição, para não gravar depois.
      */
     suspend fun release(bookId: String) {
+        blocked += bookId
         val cleanup = withContext(Dispatchers.Main) {
             if (_state.value.bookId != bookId && reading?.book?.id != bookId && resumePoint?.book?.id != bookId) null
             else { stop(); job }
         }
         cleanup?.join()
     }
+
+    /** MEL-03: capítulos trocados; o livro pode tocar de novo (com a divisão nova) */
+    fun unblock(bookId: String) {
+        blocked -= bookId
+    }
+
+    /** livros com os capítulos sendo trocados agora: não tocam nem gravam posição */
+    private val blocked: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     fun stop() {
         resumePoint = null
@@ -584,7 +597,7 @@ class Narrator(
                             ensureActive()
                         }
                         // salva ANTES de tocar: ao voltar, o trecho interrompido é repetido do começo
-                        val saved = savePosition(book.id, ch, idx, parts.size, chapterSec)
+                        val saved = savePosition(book, ch, idx, parts.size, chapterSec)
                         if (!saved) {
                             // o livro foi removido enquanto tocava: para sem erro
                             _state.value = NarratorState()
@@ -630,7 +643,7 @@ class Narrator(
                 // A5 · timer "fim do capítulo": deixa o fim tocar, guarda o começo do próximo e para
                 pauseAtChapterEnd = false
                 drain(out, framesWritten)
-                savePosition(book.id, ch + 1, 0, 0, book.chapters[ch + 1].durationSec)
+                savePosition(book, ch + 1, 0, 0, book.chapters[ch + 1].durationSec)
                 abandonFocus()
                 _state.value = NarratorState(book.id, ch + 1, NarratorPhase.IDLE, message = "Timer: pausado no fim do capítulo.")
                 onIdle()
@@ -678,9 +691,13 @@ class Narrator(
     }
 
     /** grava capítulo + trecho (e os segundos estimados, para a barra de progresso); false = livro não existe mais */
-    private suspend fun savePosition(bookId: String, chapter: Int, sentence: Int, total: Int, chapterSec: Int): Boolean {
+    private suspend fun savePosition(book: Book, chapter: Int, sentence: Int, total: Int, chapterSec: Int): Boolean {
         val sec = if (total > 0) (chapterSec.toLong() * sentence / total).toInt() else 0
-        return books.update(bookId) {
+        val expect = book.chapters.getOrNull(chapter)
+        return books.update(book.id) {
+            // MEL-03: os capítulos foram trocados (reimportação) depois que este livro começou a tocar:
+            // a posição antiga não vale para a divisão nova, então não grava por cima da posição convertida
+            if (book.id in blocked || it.chapters.getOrNull(chapter) != expect) return@update it
             // MEL-01: tocou de verdade → "Lendo" (e sai da fila / do Quero ler)
             it.copy(
                 position = Position(chapter, sec, sentence),

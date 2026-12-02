@@ -21,6 +21,43 @@ class TextStore(private val root: File) {
         chapters.forEachIndexed { i, c -> File(d, "$i.txt").writeText(c.text, Charsets.UTF_8) }
     }
 
+    private fun staged(bookId: String) = File(dir(bookId).parentFile, dir(bookId).name + ".novo")
+
+    /**
+     * MEL-03: escreve os capítulos novos ao lado dos atuais, sem mexer neles.
+     * Só depois de o banco aceitar a divisão nova, [commitStaged] troca as pastas
+     * (duas renomeações): texto e capítulos do banco nunca ficam desencontrados por muito tempo.
+     */
+    fun stage(bookId: String, chapters: List<RawChapter>) {
+        val d = staged(bookId)
+        d.deleteRecursively()
+        d.mkdirs()
+        chapters.forEachIndexed { i, c -> File(d, "$i.txt").writeText(c.text, Charsets.UTF_8) }
+    }
+
+    /** troca a pasta atual pela preparada em [stage]; a capa atual continua se não veio outra */
+    fun commitStaged(bookId: String) {
+        val d = dir(bookId)
+        val s = staged(bookId)
+        if (!s.isDirectory) return
+        val cover = File(d, "cover.jpg")
+        if (cover.isFile && !File(s, "cover.jpg").exists()) cover.renameTo(File(s, "cover.jpg"))
+        val old = File(d.parentFile, d.name + ".velho")
+        old.deleteRecursively()
+        if (d.exists() && !d.renameTo(old)) d.deleteRecursively()
+        if (!s.renameTo(d)) {
+            // não deu para renomear (raro): copia e apaga a preparada
+            s.copyRecursively(d, overwrite = true)
+            s.deleteRecursively()
+        }
+        old.deleteRecursively()
+    }
+
+    /** descarta a pasta preparada (a troca no banco não aconteceu) */
+    fun discardStaged(bookId: String) {
+        staged(bookId).deleteRecursively()
+    }
+
     fun hasChapter(bookId: String, index: Int): Boolean = File(dir(bookId), "$index.txt").isFile
 
     fun chapterText(bookId: String, index: Int): String? = File(dir(bookId), "$index.txt").takeIf { it.exists() }?.readText(Charsets.UTF_8)
@@ -63,5 +100,6 @@ class TextStore(private val root: File) {
 
     fun delete(bookId: String) {
         dir(bookId).deleteRecursively()
+        staged(bookId).deleteRecursively()
     }
 }

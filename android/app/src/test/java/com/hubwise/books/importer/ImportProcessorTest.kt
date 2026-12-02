@@ -96,6 +96,7 @@ class ImportProcessorTest {
                 position = com.hubwise.books.domain.Position(2, 5, 1),
             )
         }
+        assertTrue(texts.saveCover(id, Samples.jpeg())) // capa que o livro já tinha
         val released = mutableListOf<String>()
         val p2 = ImportProcessor(repo, texts, now = { 9L }, minStepMs = 0, releaseBook = { released += it })
         val out = p2.process(file("s2.epub", bytes), "s.epub") {}
@@ -108,6 +109,8 @@ class ImportProcessorTest {
         val parts = com.hubwise.books.narration.Sentences.split(texts.chapterText(id, 1)!!)
         assertTrue(parts[book.position.sentence].startsWith("depois"))
         assertEquals(7L, book.importedAt) // o resto do livro fica igual
+        assertTrue(texts.hasCover(id)) // a troca de pastas não perde a capa
+        assertEquals(6, (0..10).count { texts.hasChapter(id, it) }) // só os textos da divisão nova
         // de novo: nada muda
         assertEquals(ImportOutcome.Duplicate(id), p2.process(file("s3.epub", bytes), "s.epub") {})
     }

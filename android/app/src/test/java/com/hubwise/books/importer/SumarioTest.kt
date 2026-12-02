@@ -125,19 +125,68 @@ class SumarioTest {
         assertEquals(Sentences.split(extra)[oldSentence], parts[pos.sentence])
     }
 
-    @Test fun sem_texto_antigo_usa_o_titulo_e_quem_nao_comecou_continua_no_inicio() {
-        val oldChapters = listOf(Chapter("a", "Capa", 1), Chapter("b", "3", 1))
-        val newRaw = listOf(RawChapter("Abertura", "x", front = true), RawChapter("3", "Um. Dois. Tres.", part = "P"))
-        val newChapters = newRaw.mapIndexed { i, c -> Chapter("n$i", c.title, 60, c.part, c.front) }
-        assertEquals(1, Restructure.position(Position(1, 5, 0), oldChapters, null, newRaw, newChapters).chapterIndex)
+    @Test fun sem_texto_antigo_usa_a_proporcao_do_livro() {
+        // antes: 4 capítulos de 100 s, parado no fim do 3º (300 s de 400 = 75%)
+        val oldChapters = List(4) { Chapter("o$it", "Capítulo ${it + 1}", 100) }
+        val newRaw = listOf(
+            RawChapter("Abertura", "x", front = true),
+            RawChapter("1", "Um um.\n\nDois dois.\n\nTres tres.\n\nQuatro quatro."),
+            RawChapter("2", "Cinco cinco.\n\nSeis seis.\n\nSete sete.\n\nOito oito."),
+        )
+        val newChapters = listOf(Chapter("a", "Abertura", 0, front = true), Chapter("b", "1", 200), Chapter("c", "2", 200))
+        val pos = Restructure.position(Position(2, 100, 3), oldChapters, null, newRaw, newChapters)
+        assertEquals(2, pos.chapterIndex) // 75% de 400 s = 300 s → 2º capítulo novo, na metade
+        assertTrue(Sentences.split(newRaw[2].text)[pos.sentence].startsWith("Seis"))
+        // quem não começou continua no início
         assertEquals(Position(0, 0), Restructure.position(Position(0, 0, 0), oldChapters, null, newRaw, newChapters))
-        // capítulo antigo sumiu e não há texto: vai para o primeiro capítulo de verdade
-        assertEquals(Position(1, 0, 0), Restructure.position(Position(1, 5, 2), listOf(Chapter("a", "x", 1), Chapter("b", "y", 1)), null, newRaw, newChapters))
+    }
+
+    @Test fun posicao_antiga_so_em_segundos_vira_trecho() {
+        val text = "Um um um.\n\nDois dois dois.\n\nTres tres tres.\n\nQuatro quatro quatro."
+        val oldChapters = listOf(Chapter("o0", "Cap", 100))
+        val newRaw = listOf(RawChapter("Prólogo", "abertura nova da obra aqui antes.\n\n$text"))
+        val newChapters = listOf(Chapter("n0", "Prólogo", 120))
+        // 50 s de 100 s, sem trecho salvo: metade dos 4 trechos = 3º trecho ("Tres")
+        val pos = Restructure.position(Position(0, 50, 0), oldChapters, text, newRaw, newChapters)
+        assertTrue(Sentences.split(newRaw[0].text)[pos.sentence].startsWith("Tres"))
     }
 
     @Test fun parte_em_caixa_alta_vira_titulo() {
         assertEquals("Primeira Parte", com.hubwise.books.domain.partLabel("PRIMEIRA PARTE"))
         assertEquals("Livro um", com.hubwise.books.domain.partLabel("Livro um"))
         assertNull(Chapter("x", "1", 1).part)
+    }
+
+    private fun epubOf(files: List<Pair<String, String>>, toc: List<Pair<String, String>>): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            fun put(name: String, data: String) { z.putNextEntry(ZipEntry(name)); z.write(data.toByteArray()); z.closeEntry() }
+            put("mimetype", "application/epub+zip")
+            put("META-INF/container.xml", """<container><rootfiles><rootfile full-path="OPS/c.opf"/></rootfiles></container>""")
+            val manifest = files.joinToString("") { """<item id="${it.first}" href="${it.first}.xhtml" media-type="application/xhtml+xml"/>""" } +
+                """<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>"""
+            val spine = files.joinToString("") { """<itemref idref="${it.first}"/>""" }
+            put("OPS/c.opf", """<package><metadata><dc:title>T</dc:title></metadata><manifest>$manifest</manifest><spine>$spine</spine></package>""")
+            put("OPS/nav.xhtml", """<html><body><nav epub:type="toc"><ol>${toc.joinToString("") { (f, t) -> """<li><a href="$f.xhtml">$t</a></li>""" }}</ol></nav></body></html>""")
+            files.forEach { (n, c) -> put("OPS/$n.xhtml", c) }
+        }
+        return out.toByteArray()
+    }
+
+    @Test fun epigrafe_parte_com_texto_romanos_e_creditos_no_fim() {
+        val files = listOf(
+            "epi" to page(null, words(10, "verso")),
+            "p1" to page("Parte I", words(40, "epigrafe")),
+            "c1" to page("I", words(40, "um")),
+            "p2" to page("O SEGUNDO ATO", ""),
+            "c2" to page("II", words(40, "dois")),
+            "cred" to page("Créditos", words(40, "editora")),
+        )
+        val toc = listOf("epi" to "Epígrafe", "p1" to "Parte I", "c1" to "I", "p2" to "O SEGUNDO ATO", "c2" to "II", "cred" to "Créditos")
+        val ch = EpubReader.read(epubOf(files, toc)).chapters
+        // a epígrafe curta some; a página da parte com texto fica como trecho da própria parte
+        assertEquals(listOf("Parte I", "I", "II", "Créditos"), ch.map { it.title })
+        assertEquals(listOf("Parte I", "Parte I", "O SEGUNDO ATO", "O SEGUNDO ATO"), ch.map { it.part })
+        assertTrue(ch.none { it.front }) // créditos no fim não viram "Início do livro"
     }
 }

@@ -171,7 +171,7 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onStarted: (UUID) -> Unit
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(b.title, style = MaterialTheme.typography.labelLarge, color = c.text)
-                            Text("${b.format.name} · ${b.chapters.size} capítulos", style = MaterialTheme.typography.labelSmall, color = c.text2)
+                            Text("${b.format.name} · ${com.hubwise.books.domain.mainChapterCount(b.chapters)} capítulos", style = MaterialTheme.typography.labelSmall, color = c.text2)
                         }
                     }
                 }
@@ -334,7 +334,7 @@ fun ProcessingScreen(
                         Text(book.author, style = MaterialTheme.typography.bodyLarge, color = c.text2)
                         Spacer(Modifier.height(16.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            Stat("Capítulos", "${book.chapters.size}")
+                            Stat("Capítulos", "${com.hubwise.books.domain.mainChapterCount(book.chapters)}")
                             Stat("Páginas", "${book.pages}")
                             Stat("Duração estimada", formatDuration(book.totalSec))
                         }

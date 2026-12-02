@@ -26,10 +26,17 @@ object Restructure {
      */
     fun position(old: Position, oldChapters: List<Chapter>, oldText: String?, newRaw: List<RawChapter>, newChapters: List<Chapter>): Position {
         if (newChapters.isEmpty()) return Position(0, 0)
-        if (old.chapterIndex == 0 && old.sentence == 0 && old.sec == 0) return Position(0, 0)
+        if (old.chapterIndex == 0 && old.sec == 0 && old.sentence == 0) return Position(0, 0)
         if (oldText != null) {
-            val oldNorm = norm(oldText)
-            val probe = oldNorm.take(PROBE)
+            val oldParts = Sentences.split(oldText)
+            // posição antiga só em segundos (antes do A4b): o trecho é estimado como o narrador faz
+            val oldSentence = if (old.sentence == 0 && old.sec > 0) {
+                val chSec = oldChapters.getOrNull(old.chapterIndex)?.durationSec ?: 0
+                if (chSec > 0) (old.sec.toLong() * oldParts.size / chSec).toInt().coerceIn(0, (oldParts.size - 1).coerceAtLeast(0)) else 0
+            } else {
+                old.sentence
+            }
+            val probe = norm(oldText).take(PROBE)
             if (probe.length >= 20) {
                 val newNorms = newRaw.map { norm(it.text) }
                 // começa procurando pelo mesmo índice e vizinhos (mais provável), depois em todos
@@ -37,18 +44,35 @@ object Restructure {
                 for (i in order) {
                     val at = newNorms[i].indexOf(probe)
                     if (at < 0) continue
-                    val target = at + Sentences.lettersBefore(Sentences.split(oldText), old.sentence)
+                    val target = at + Sentences.lettersBefore(oldParts, oldSentence)
                     return at(i, target, newRaw[i].text, newChapters[i])
                 }
             }
         }
-        // sem o texto antigo: mesmo título, mesmo trecho
-        val title = oldChapters.getOrNull(old.chapterIndex)?.title
-        val same = newChapters.indexOfFirst { it.title == title }
-        if (same >= 0) {
-            val parts = Sentences.split(newRaw[same].text)
-            val s = old.sentence.coerceIn(0, (parts.size - 1).coerceAtLeast(0))
-            return Position(same, secOf(parts, s, newChapters[same]), s)
+        return proportional(old, oldChapters, newRaw, newChapters)
+    }
+
+    /**
+     * Sem o texto antigo (livro que veio do backup): o mesmo ponto do livro em proporção —
+     * a fração já ouvida na divisão antiga vira o capítulo e o trecho da divisão nova.
+     */
+    private fun proportional(old: Position, oldChapters: List<Chapter>, newRaw: List<RawChapter>, newChapters: List<Chapter>): Position {
+        val oldTotal = oldChapters.sumOf { it.durationSec }
+        val newTotal = newChapters.sumOf { it.durationSec }
+        if (oldTotal <= 0 || newTotal <= 0) return Position(firstMainChapter(newChapters), 0, 0)
+        val ch = old.chapterIndex.coerceIn(0, (oldChapters.size - 1).coerceAtLeast(0))
+        val within = old.sec.coerceIn(0, oldChapters.getOrNull(ch)?.durationSec ?: 0)
+        val heard = oldChapters.take(ch).sumOf { it.durationSec } + within
+        var target = heard.toDouble() / oldTotal * newTotal
+        for (i in newChapters.indices) {
+            val d = newChapters[i].durationSec
+            if (target < d || i == newChapters.lastIndex) {
+                val parts = Sentences.split(newRaw[i].text)
+                val frac = if (d > 0) (target / d).coerceIn(0.0, 1.0) else 0.0
+                val letters = (parts.sumOf { it.count(Char::isLetterOrDigit) } * frac).toInt()
+                return at(i, letters, newRaw[i].text, newChapters[i])
+            }
+            target -= d
         }
         return Position(firstMainChapter(newChapters), 0, 0)
     }

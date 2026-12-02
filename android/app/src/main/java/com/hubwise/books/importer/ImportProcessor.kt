@@ -38,6 +38,7 @@ class ImportProcessor(
     private val minStepMs: Long = 350,
     /** MEL-03: antes de trocar os capítulos, o narrador larga este livro (e termina de salvar) */
     private val releaseBook: suspend (String) -> Unit = {},
+    private val unblockBook: (String) -> Unit = {},
 ) {
     companion object {
         val STEPS = listOf("Lendo o arquivo", "Extraindo o texto", "Separando os capítulos", "Preparando a biblioteca")
@@ -67,36 +68,23 @@ class ImportProcessor(
                 val extracted = try {
                     Importer.read(fileName, file).second
                 } catch (e: ImportException) {
-                    if (!missingText) return@withLock ImportOutcome.Duplicate(id)
-                    return@withLock ImportOutcome.Failed(e.kind)
+                    if (missingText) return@withLock ImportOutcome.Failed(e.kind)
+                    null // o livro já tem texto: segue como antes (só a capa, se faltar)
                 } catch (e: OutOfMemoryError) {
-                    if (!missingText) return@withLock ImportOutcome.Duplicate(id)
-                    return@withLock ImportOutcome.Failed(ImportErrorKind.TOO_LARGE)
+                    if (missingText) return@withLock ImportOutcome.Failed(ImportErrorKind.TOO_LARGE)
+                    null
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
-                    if (!missingText) return@withLock ImportOutcome.Duplicate(id)
-                    return@withLock ImportOutcome.Failed(ImportErrorKind.CORRUPTED)
+                    if (missingText) return@withLock ImportOutcome.Failed(ImportErrorKind.CORRUPTED)
+                    null
                 }
-                val restructure = old != null && extracted.chapters.isNotEmpty() && Restructure.changed(old.chapters, extracted.chapters)
+                val restructure = extracted != null && old != null && extracted.chapters.isNotEmpty() &&
+                    Restructure.changed(old.chapters, extracted.chapters)
                 if (restructure) {
-                    return@withLock withContext(NonCancellable) {
-                        releaseBook(id)
-                        // o livro como está agora (depois de o narrador salvar a última posição)
-                        val current = repo.get(id) ?: old!!
-                        val oldText = texts.chapterText(id, current.position.chapterIndex)
-                        texts.save(id, extracted.chapters)
-                        extracted.cover?.let { texts.saveCover(id, it) }
-                        repo.replaceChapters(id) { b ->
-                            val fresh = Importer.toBook(extracted, BookFileFormat.valueOf(b.format.name), b.fileName, file.length(), hash, b.importedAt)
-                            val chapters = fresh.chapters.mapIndexed { i, c -> c.copy(id = "${b.id}-c${i + 1}") }
-                            val pos = Restructure.position(b.position, b.chapters, oldText, extracted.chapters, chapters)
-                            b.copy(chapters = chapters, position = pos)
-                        }
-                        com.hubwise.books.ui.components.Covers.changed()
-                        ImportOutcome.Duplicate(id, textRestored = missingText, restructured = true)
-                    }
+                    val done = withContext(NonCancellable) { restructure(id, extracted!!, file, hash, missingText) }
+                    if (done != null) return@withLock done
                 }
-                if (missingText && extracted.chapters.isNotEmpty()) {
+                if (missingText && extracted != null && extracted.chapters.isNotEmpty()) {
                     texts.save(id, extracted.chapters)
                     extracted.cover?.let { texts.saveCover(id, it) }
                     com.hubwise.books.ui.components.Covers.changed()
@@ -151,6 +139,37 @@ class ImportProcessor(
                 // o mesmo id já existe: a pasta de texto é dele, então não apagamos
                 ImportOutcome.Duplicate(book.id)
             }
+        }
+    }
+
+    /**
+     * MEL-03: troca os capítulos pelos do sumário mantendo o ponto onde o usuário parou.
+     * O narrador larga o livro antes (e não grava mais posição nele) até a troca terminar;
+     * o texto novo é preparado ao lado e só entra no lugar depois de o banco aceitar.
+     */
+    private suspend fun restructure(id: String, extracted: ExtractedBook, file: File, hash: String, missingText: Boolean): ImportOutcome? {
+        releaseBook(id)
+        try {
+            val current = repo.get(id) ?: return null
+            // texto do capítulo onde parou, na divisão antiga (null se veio do backup sem texto)
+            val oldText = if (missingText) null else texts.chapterText(id, current.position.chapterIndex)
+            texts.stage(id, extracted.chapters)
+            val updated = repo.replaceChapters(id) { b ->
+                val fresh = Importer.toBook(extracted, BookFileFormat.valueOf(b.format.name), b.fileName, file.length(), hash, b.importedAt)
+                val chapters = fresh.chapters.mapIndexed { i, c -> c.copy(id = "${b.id}-c${i + 1}") }
+                val pos = Restructure.position(b.position, b.chapters, oldText, extracted.chapters, chapters)
+                b.copy(chapters = chapters, position = pos)
+            }
+            if (updated == null) {
+                texts.discardStaged(id)
+                return null
+            }
+            texts.commitStaged(id)
+            extracted.cover?.let { texts.saveCover(id, it) }
+            com.hubwise.books.ui.components.Covers.changed()
+            return ImportOutcome.Duplicate(id, textRestored = missingText, restructured = true)
+        } finally {
+            unblockBook(id)
         }
     }
 

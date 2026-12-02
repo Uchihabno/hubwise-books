@@ -51,12 +51,6 @@ interface BookDao {
     @Query("DELETE FROM books WHERE id = :id")
     suspend fun deleteBook(id: String)
 
-    /**
-     * Lê o livro ATUAL do banco, aplica a mudança e grava — tudo numa transação.
-     * Duas mudanças seguidas (favoritar e editar, ou o player salvando a posição
-     * no A5) nunca apagam uma à outra, porque cada uma parte do que está gravado.
-     * Devolve o livro como ficou (ou null se ele não existe mais).
-     */
     @Query("DELETE FROM chapters WHERE bookId = :bookId")
     suspend fun deleteChapters(bookId: String)
 
@@ -71,6 +65,12 @@ interface BookDao {
         return updated
     }
 
+    /**
+     * Lê o livro ATUAL do banco, aplica a mudança e grava — tudo numa transação.
+     * Duas mudanças seguidas (favoritar e editar, ou o player salvando a posição
+     * no A5) nunca apagam uma à outra, porque cada uma parte do que está gravado.
+     * Devolve o livro como ficou (ou null se ele não existe mais).
+     */
     @Transaction
     suspend fun updateWith(id: String, change: (Book) -> Book): Book? {
         val current = getBook(id)?.toDomain() ?: return null
