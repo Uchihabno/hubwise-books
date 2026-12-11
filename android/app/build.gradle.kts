@@ -13,12 +13,12 @@ plugins {
 
 android {
     namespace = "com.hubwise.books"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.hubwise.books"
         minSdk = 26 // Android 8.0 — mesmo piso do teste das vozes (A0)
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 17
         versionName = "1.0.0-beta4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
