@@ -181,7 +181,10 @@ fun MainScaffold(vm: AppViewModel) {
                 composable("profile/pronuncia") { com.hubwise.books.ui.profile.PronunciationScreen(vm, onBack = { nav.popBackStack() }) }
                 composable("profile/narracao") { com.hubwise.books.ui.profile.DefaultNarrationScreen(vm, onBack = { nav.popBackStack() }) }
                 composable("profile/sobre") {
-                    com.hubwise.books.ui.profile.AboutScreen(onBack = { nav.popBackStack() }, onOpenLicense = { nav.navigate("profile/licenca/$it") })
+                    com.hubwise.books.ui.profile.AboutScreen(onBack = { nav.popBackStack() }, onOpenLicenses = { nav.navigate("profile/licencas") })
+                }
+                composable("profile/licencas") {
+                    com.hubwise.books.ui.profile.LicensesScreen(onBack = { nav.popBackStack() }, onOpenLicense = { nav.navigate("profile/licenca/$it") })
                 }
                 composable("profile/licenca/{i}", arguments = listOf(navArgument("i") { type = NavType.IntType })) { e ->
                     com.hubwise.books.ui.profile.LicenseScreen(e.arguments?.getInt("i") ?: 0, onBack = { nav.popBackStack() })

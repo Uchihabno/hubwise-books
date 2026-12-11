@@ -505,3 +505,12 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | MEL06-1 | Nome opcional na primeira abertura ("Como podemos te chamar?"), editável no Perfil; saudação "Olá, nome!" ou só "Olá!" | O "Olá, Bruno!" era fixo para todos os testadores |
 | MEL06-2 | Nome só no celular; cadastro com conta fica para quando houver plano premium | Conta exige servidor e muda a política de privacidade |
 | MEL04-0 | Descubra escondido até ter catálogo com texto em ortografia atual; o app de verdade não cria mais livros de exemplo | As edições gratuitas estão na ortografia de 1899 (a voz pronunciaria errado) e os exemplos não tinham texto e mostravam progresso falso |
+
+## Produto e técnica — Android 16 e nova tela Sobre (11/12/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| PUB-1 | compileSdk/targetSdk 36 (Android 16); testes Robolectric seguem na API 35 | A Play exige API 36 para apps novos desde 31/08/2026 |
+| PUB-2 | O AAB da loja é gerado e assinado no PC do PO, com a chave dele (nunca sai de lá) | Chave de envio da Play App Signing |
+| SOBRE-1 | "Sobre e licenças" virou "Sobre": cartão do app, "Como tudo começou", privacidade em 3 linhas, links para política, suporte e licenças | Pedido do PO: a tela era técnica e poluída |
+| SOBRE-2 | Lista de licenças em tela própria (obrigatória, fora do caminho principal) | Cumprir as licenças sem pesar na tela Sobre |

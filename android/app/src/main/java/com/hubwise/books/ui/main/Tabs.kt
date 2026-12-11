@@ -138,7 +138,7 @@ fun ProfileTab(
             )
         }
         Spacer(Modifier.height(8.dp))
-        com.hubwise.books.ui.profile.ProfileLink("Sobre e licenças", "Versão, privacidade e créditos", onOpenAbout)
+        com.hubwise.books.ui.profile.ProfileLink("Sobre o app", "Versão, privacidade, contato e licenças", onOpenAbout)
     }
 }
 

@@ -152,11 +152,13 @@ class ScreenshotTest {
         passSplash()
         waitFor("Dom Casmurro")
         compose.onNode(hasText("Perfil") and hasClickAction()).performClick(); waitFor("Voz e velocidade padrão")
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Sobre e licenças")); shot("24-perfil-grupos")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Sobre o app")); shot("24-perfil-grupos")
         compose.onNodeWithText("Voz e velocidade padrão").performClick(); waitFor("Velocidade padrão"); shot("25-voz-padrao")
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        waitFor("Sobre e licenças")
-        compose.onNodeWithText("Sobre e licenças").performClick(); waitFor("Licenças de terceiros"); shot("26-sobre")
+        waitFor("Sobre o app")
+        compose.onNodeWithText("Sobre o app").performClick(); waitFor("Sua privacidade"); Thread.sleep(300); compose.waitForIdle(); shot("26-sobre")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Licenças de código aberto")); Thread.sleep(300); compose.waitForIdle(); shot("26a-sobre-fim")
+        compose.onNodeWithText("Licenças de código aberto").performClick(); waitFor("espeak-ng (pronúncia)"); shot("26b-licencas")
         compose.onNodeWithText("espeak-ng (pronúncia)").performClick(); waitFor("GNU GENERAL PUBLIC LICENSE", substring = true); shot("27-licenca")
     }
 
