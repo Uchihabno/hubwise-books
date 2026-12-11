@@ -77,6 +77,7 @@ fun HomeScreen(
 ) {
     val c = HubWiseTheme.colors
     val books by vm.books.collectAsStateWithLifecycle()
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
     val resume by vm.continueListening.collectAsStateWithLifecycle()
     var discoverId by rememberSaveable { mutableStateOf<String?>(null) }
     val list = books
@@ -93,7 +94,8 @@ fun HomeScreen(
         val stats by vm.stats.collectAsStateWithLifecycle()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Olá, Bruno!", style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
+                val name = prefs?.userName.orEmpty()
+                Text(if (name.isEmpty()) "Olá!" else "Olá, $name!", style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
                 val st = stats
                 val today = st?.todaySec ?: 0
                 Row(
@@ -133,13 +135,15 @@ fun HomeScreen(
         }
         Spacer(Modifier.height(16.dp))
 
-        // 1. Continue ouvindo
-        SectionHeader("Continue ouvindo")
+        // 1. Continue ouvindo (some com a biblioteca vazia)
+        if (list?.isEmpty() != true) SectionHeader("Continue ouvindo")
         val current = resume?.firstOrNull()
         when {
             list == null || resume == null -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = c.primary)
             }
+            // primeira abertura (sem livros de exemplo): o convite "Transforme seu livro" logo abaixo já leva a importar
+            list.isEmpty() -> Unit
             current == null -> Box(Modifier.clip(RoundedCornerShape(20.dp)).background(c.surface)) {
                 EmptyState(
                     AppIcons.Headphones,
@@ -169,7 +173,7 @@ fun HomeScreen(
                         Text(current.author, style = MaterialTheme.typography.labelSmall, color = c.text2)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            current.chapters.getOrNull(current.position.chapterIndex)?.title.orEmpty(),
+                            current.chapters.getOrNull(current.position.chapterIndex)?.fullTitle.orEmpty(),
                             style = MaterialTheme.typography.labelMedium,
                             color = c.accent,
                             maxLines = 1,
@@ -239,11 +243,10 @@ fun HomeScreen(
 
         // 3. Minha biblioteca
         Spacer(Modifier.height(12.dp))
-        SectionHeader("Minha biblioteca", actionLabel = "Ver tudo", onAction = onOpenLibrary)
         val shelf = list.orEmpty().take(8)
-        if (shelf.isEmpty()) {
-            Text("Sua biblioteca está vazia. Adicione uma obra do Descubra abaixo.", style = MaterialTheme.typography.bodyLarge, color = c.text2)
-        } else {
+        // biblioteca vazia: o convite de cima já leva a importar (sem repetir aqui)
+        if (shelf.isNotEmpty()) {
+            SectionHeader("Minha biblioteca", actionLabel = "Ver tudo", onAction = onOpenLibrary)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                 items(shelf, key = { it.id }) { b ->
                     Column(
@@ -262,7 +265,8 @@ fun HomeScreen(
             }
         }
 
-        // 4. Descubra
+        // 4. Descubra: fora até ter o catálogo com o texto das obras (MEL-04, depois do lançamento)
+        if (SHOW_DISCOVER) {
         Spacer(Modifier.height(12.dp))
         SectionHeader("Descubra")
         Text("Clássicos em domínio público, livres para ouvir.", style = MaterialTheme.typography.labelSmall, color = c.text2)
@@ -292,6 +296,7 @@ fun HomeScreen(
                     Icon(AppIcons.Plus, contentDescription = null, tint = c.accent)
                 }
             }
+        }
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -330,3 +335,9 @@ fun HomeScreen(
         }
     }
 }
+
+/**
+ * Descubra fica escondido: as edições digitais gratuitas dos clássicos estão na ortografia
+ * antiga e a voz pronunciaria errado. Volta com o catálogo bom (MEL-04).
+ */
+private const val SHOW_DISCOVER = false

@@ -201,7 +201,7 @@ fun BookActionsHost(
                 )
                 // MEL-01 · Quero ler / Na fila: só para livros que ainda não começaram
                 val rs = b.readingStatus
-                if (rs == ReadingStatus.NONE || rs == ReadingStatus.WANT || rs == ReadingStatus.QUEUED) {
+                if (rs == ReadingStatus.NONE || rs == ReadingStatus.QUEUED) {
                     if (rs == ReadingStatus.QUEUED) {
                         val q = queueOf(books)
                         val pos = q.indexOfFirst { it.id == b.id }
@@ -210,11 +210,6 @@ fun BookActionsHost(
                         SheetRow("Tirar da fila", { then { vm.setShelf(b.id, Shelf.NONE) } }, AppIcons.ListOrdered)
                     } else {
                         SheetRow("Adicionar à fila", { then { vm.setShelf(b.id, Shelf.QUEUE) } }, AppIcons.ListOrdered)
-                    }
-                    if (rs == ReadingStatus.WANT) {
-                        SheetRow("Tirar de Quero ler", { then { vm.setShelf(b.id, Shelf.NONE) } }, AppIcons.Bookmark)
-                    } else {
-                        SheetRow("Quero ler", { then { vm.setShelf(b.id, Shelf.WANT) } }, AppIcons.Bookmark)
                     }
                 }
                 SheetRow("Editar informações", { then { actions.editId = b.id } }, AppIcons.Pencil)
@@ -275,7 +270,7 @@ fun BookActionsHost(
         val b = find(id) ?: return@let
         ConfirmDialog(
             title = "Ouvir a partir deste capítulo?",
-            message = "“${b.title}” passa a continuar do início de “${b.chapters.getOrNull(ch)?.title.orEmpty()}”. O ponto onde você parou será substituído.",
+            message = "“${b.title}” passa a continuar do início de “${b.chapters.getOrNull(ch)?.displayTitle.orEmpty()}”. O ponto onde você parou será substituído.",
             confirmLabel = "Ouvir daqui",
             onDismiss = { actions.chapterAsk = null },
             onConfirm = {

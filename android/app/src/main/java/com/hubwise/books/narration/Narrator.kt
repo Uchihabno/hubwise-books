@@ -197,7 +197,21 @@ class Narrator(
         /** onde cada trecho começa no alto-falante (em amostras desde o início da leitura) e quantas amostras tem */
         val startFrame = LongArray(parts.size) { -1L }
         val frames = IntArray(parts.size)
+        /** BUG-03: o áudio dos últimos trechos enviados ao alto-falante (para continuar na hora, sem gerar de novo) */
+        val recent = LinkedHashMap<Int, FloatArray>()
+        var rate = 22050
+        /** continuando do meio de um trecho: o alto-falante novo começa "adiantado" por estas amostras */
+        @Volatile var headShift = 0L
+        /** até onde já foi escrito (o carimbo de tempo não passa daqui) */
+        @Volatile var writtenEnd = 0L
     }
+
+    /**
+     * BUG-03 · ponto exato onde a pausa parou: trecho e amostra dentro dele (já com o recuo de ~2 s),
+     * mais o áudio já gerado daquele trecho. O "Continuar" recomeça daqui num alto-falante novo.
+     */
+    private class ResumePoint(val book: Book, val chapter: Int, val sentence: Int, val offset: Int, val cached: Map<Int, FloatArray>)
+    @Volatile private var resumePoint: ResumePoint? = null
 
     /** O que o alto-falante já tocou de verdade: trecho (a partir de 0) e quanto dele (0 a 1). */
     data class Heard(val bookId: String, val chapter: Int, val sentence: Int, val within: Float)
@@ -209,13 +223,28 @@ class Narrator(
     fun heard(): Heard? {
         val r = reading ?: return null
         val t = track ?: return null
-        val head = runCatching { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL }.getOrNull() ?: return null
+        val head = (playedFrames(t) ?: return null).coerceAtMost(r.writtenEnd) + r.headShift
         val idx = heardIndex(r.startFrame, head)
         if (idx < 0) return null // ainda tocando o fim do capítulo anterior
         val within = if (r.frames[idx] > 0) ((head - r.startFrame[idx]).toFloat() / r.frames[idx]).coerceIn(0f, 1f) else 0f
         return Heard(r.book.id, r.chapter, idx, within)
     }
     @Volatile private var reading: Reading? = null
+
+    /**
+     * Quantas amostras já saíram pelo alto-falante. Tocando, usa o carimbo de tempo do Android
+     * (considera o atraso do próprio alto-falante); sem ele, a contagem simples.
+     */
+    private fun playedFrames(t: AudioTrack): Long? = runCatching {
+        if (t.playState == AudioTrack.PLAYSTATE_PLAYING) {
+            val ts = android.media.AudioTimestamp()
+            if (t.getTimestamp(ts)) {
+                val elapsed = System.nanoTime() - ts.nanoTime
+                return@runCatching ts.framePosition + (elapsed * t.sampleRate / 1_000_000_000L).coerceAtLeast(0)
+            }
+        }
+        t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+    }.getOrNull()
 
     /** A5 · timer "fim do capítulo": ao terminar o capítulo atual, para e guarda o começo do próximo */
     @Volatile var pauseAtChapterEnd: Boolean = false
@@ -270,7 +299,9 @@ class Narrator(
             val text = withContext(Dispatchers.IO) { textStore.chapterText(book.id, ch) } ?: return@launch
             val parts = Sentences.split(text)
             if (parts.isEmpty()) return@launch
-            val current = if (ch == book.position.chapterIndex) book.position.sentence else 0
+            // pausado (BUG-03): o trecho de agora é o da pausa, não o salvo pela esteira
+            val rp = resumePoint?.takeIf { it.book.id == book.id && it.chapter == ch }
+            val current = rp?.sentence ?: if (ch == book.position.chapterIndex) book.position.sentence else 0
             val (c, t) = plan(parts, DoubleArray(parts.size) { -1.0 }, ch, current)
             jump(book, c, t, parts.size, active)
         }
@@ -291,19 +322,33 @@ class Narrator(
             scope.launch {
                 val chSec = book.chapters[ch].durationSec
                 // total de trechos de outro capítulo não é conhecido aqui: a posição em segundos é estimada no próximo "Ouvir"
-                savePosition(book.id, ch, t, if (ch == chapter) total else 0, chSec)
+                savePosition(book, ch, t, if (ch == chapter) total else 0, chSec)
             }
         }
     }
 
     /** Continua o livro de onde parou (capítulo e trecho salvos). */
-    fun play(book: Book) = start(book, book.position.chapterIndex, book.position.sentence)
+    fun play(book: Book) {
+        // MEL-03: livro nunca ouvido começa no primeiro capítulo do sumário (não na capa ou nos créditos)
+        val p = book.position
+        if (book.lastPlayedAt == null && p.chapterIndex == 0 && p.sec == 0 && p.sentence == 0 && book.chapters.firstOrNull()?.front == true) {
+            start(book, com.hubwise.books.domain.firstMainChapter(book.chapters), 0)
+            return
+        }
+        start(book, p.chapterIndex, p.sentence)
+    }
 
     /** Começa um capítulo do início (botões ◀ ▶). */
     fun playChapter(book: Book, chapterIndex: Int) = start(book, chapterIndex, 0)
 
-    private fun start(book: Book, chapterIndex: Int, sentence: Int) {
+    private fun start(book: Book, chapterIndex: Int, sentence: Int, offset: Int = 0, cached: Map<Int, FloatArray> = emptyMap()) {
+        if (book.id in blocked) {
+            _state.update { it.copy(message = "Organizando os capítulos deste livro. Tente de novo em instantes.") }
+            return
+        }
         stopPreview()
+        resumePoint = null
+        resumeOnFocus = false
         val previous = job
         previous?.cancel() // antes de destravar: o trecho seguinte não chega a ser salvo nem tocado
         unblockTrack()
@@ -313,21 +358,30 @@ class Narrator(
         _state.value = NarratorState(book.id, chapterIndex.coerceAtLeast(0), NarratorPhase.PREPARING, sentence = sentence.coerceAtLeast(0) + 1, message = "Preparando a voz…")
         job = scope.launch {
             previous?.cancelAndJoin()
-            runBook(book, chapterIndex.coerceIn(0, (book.chapters.size - 1).coerceAtLeast(0)), sentence.coerceAtLeast(0))
+            runBook(book, chapterIndex.coerceIn(0, (book.chapters.size - 1).coerceAtLeast(0)), sentence.coerceAtLeast(0), offset, cached)
         }
     }
 
-    /** Pausa; durante o preparo, guarda a intenção (o áudio já nasce pausado). */
-    fun pause() {
+    /**
+     * Pausa; durante o preparo, guarda a intenção (o áudio já nasce pausado).
+     * [byFocus]: pausa pedida pelo sistema (notificação, outro app); a do usuário nunca volta sozinha.
+     */
+    fun pause(byFocus: Boolean = false) {
+        if (!byFocus) resumeOnFocus = false
         val phase = _state.value.phase
         if (phase != NarratorPhase.PLAYING && phase != NarratorPhase.PREPARING) return
+        // BUG-03: tocando de verdade, a pausa guarda o ponto exato e desliga o alto-falante.
+        // (Pausar e retomar o mesmo alto-falante fazia a contagem pular para a frente em alguns
+        // celulares, e o texto ficava adiantado até o fim do capítulo.)
+        byFocusPause = byFocus
+        if (phase == NarratorPhase.PLAYING && hardPause()) return
         runCatching { track?.pause() }
         // BUG-01: a esteira grava a posição um pouco antes do alto-falante (o trecho seguinte já
         // vai para o buffer); na pausa vale o trecho que estava sendo ouvido de verdade
         val h = heard()
         val r = reading
         if (h != null && r != null && r.book.id == h.bookId && r.chapter == h.chapter) {
-            scope.launch { savePosition(h.bookId, h.chapter, h.sentence, r.parts.size, r.book.chapters.getOrNull(h.chapter)?.durationSec ?: 0) }
+            scope.launch { savePosition(r.book, h.chapter, h.sentence, r.parts.size, r.book.chapters.getOrNull(h.chapter)?.durationSec ?: 0) }
         }
         val now = SystemClock.elapsedRealtime()
         _state.update {
@@ -337,8 +391,58 @@ class Narrator(
         onIdle()
     }
 
+    @Volatile private var byFocusPause = false
+
+    private fun hardPause(): Boolean {
+        val r = reading ?: return false
+        val t = track ?: return false
+        val h = heard() ?: return false
+        if (h.bookId != r.book.id || h.chapter != r.chapter) return false
+        val idx = h.sentence
+        val cached = HashMap<Int, FloatArray>()
+        val samples = synchronized(r.recent) {
+            r.recent.forEach { (k, v) -> if (k >= idx) cached[k] = v }
+            r.recent[idx]
+        } ?: return false
+        // recuo ao continuar (como nos apps de audiobook), sem voltar para o trecho anterior;
+        // interrupção do sistema (notificação) recua menos: ela é curta e acontece toda hora
+        val rewind = if (byFocusPause) REWIND_FOCUS_SEC else REWIND_SEC
+        val offset = ((h.within * samples.size).toInt() - (rewind * r.rate).toInt()).coerceIn(0, (samples.size - 1).coerceAtLeast(0))
+        resumePoint = ResumePoint(r.book, r.chapter, idx, offset, cached)
+        runCatching { t.pause() }
+        val previous = job
+        previous?.cancel()
+        unblockTrack()
+        reading = null
+        val secIn = offset.toDouble() / r.rate
+        _state.update {
+            it.copy(phase = NarratorPhase.PAUSED, sentence = idx + 1, heardSec = secIn, sentenceSec = samples.size.toDouble() / r.rate, message = null)
+        }
+        // a posição salva é a que vai ser retomada (reabrir o app continua do mesmo trecho)
+        // não cancelável: um "continuar" logo em seguida espera a leitura antiga acabar e a posição ser salva
+        job = scope.launch {
+            withContext(kotlinx.coroutines.NonCancellable) {
+                previous?.join()
+                savePosition(r.book, r.chapter, idx, r.parts.size, r.book.chapters.getOrNull(r.chapter)?.durationSec ?: 0)
+            }
+        }
+        onIdle()
+        return true
+    }
+
     fun resume() {
         if (_state.value.phase != NarratorPhase.PAUSED) return
+        resumeOnFocus = false
+        val rp = resumePoint
+        if (rp != null && rp.book.id == _state.value.bookId) {
+            // BUG-03: alto-falante novo, a partir do ponto guardado (o áudio do trecho já está pronto)
+            if (!requestFocus()) {
+                _state.update { it.copy(message = "Outro app está usando o áudio. Tente de novo.") }
+                return
+            }
+            start(rp.book, rp.chapter, rp.sentence, rp.offset, rp.cached)
+            return
+        }
         if (!requestFocus()) {
             _state.update { it.copy(message = "Outro app está usando o áudio. Tente de novo.") }
             return
@@ -349,7 +453,30 @@ class Narrator(
         _state.update { it.copy(phase = NarratorPhase.PLAYING, message = null, sentenceAt = now - (it.heardSec * 1000).toLong()) }
     }
 
+    /**
+     * MEL-03: os capítulos deste livro vão ser trocados (reimportação). Se ele está no narrador,
+     * para e espera terminar — inclusive o último salvamento da posição, para não gravar depois.
+     */
+    suspend fun release(bookId: String) {
+        blocked += bookId
+        val cleanup = withContext(Dispatchers.Main) {
+            if (_state.value.bookId != bookId && reading?.book?.id != bookId && resumePoint?.book?.id != bookId) null
+            else { stop(); job }
+        }
+        cleanup?.join()
+    }
+
+    /** MEL-03: capítulos trocados; o livro pode tocar de novo (com a divisão nova) */
+    fun unblock(bookId: String) {
+        blocked -= bookId
+    }
+
+    /** livros com os capítulos sendo trocados agora: não tocam nem gravam posição */
+    private val blocked: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     fun stop() {
+        resumePoint = null
+        resumeOnFocus = false
         val previous = job
         previous?.cancel()
         unblockTrack()
@@ -363,10 +490,10 @@ class Narrator(
         }
     }
 
-    private suspend fun runBook(book: Book, startChapter: Int, startSentence: Int) {
+    private suspend fun runBook(book: Book, startChapter: Int, startSentence: Int, startOffset: Int = 0, cached: Map<Int, FloatArray> = emptyMap()) {
         var out: AudioTrack? = null
         try {
-            out = readBook(book, startChapter, startSentence) { out = it }
+            out = readBook(book, startChapter, startSentence, startOffset, cached) { out = it }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -380,13 +507,27 @@ class Narrator(
         }
     }
 
-    private suspend fun readBook(book: Book, startChapter: Int, startSentence: Int, created: (AudioTrack) -> Unit): AudioTrack? {
+    private suspend fun readBook(
+        book: Book,
+        startChapter: Int,
+        startSentence: Int,
+        startOffset: Int,
+        cached: Map<Int, FloatArray>,
+        created: (AudioTrack) -> Unit,
+    ): AudioTrack? {
+        var offset = startOffset
+        var reuse = cached
         var chapter = startChapter
         var skip = startSentence
         // livro ouvido antes do A4b (ou migrado): só tem os segundos, não o trecho
         var estimateFromSec = startSentence == 0 && startChapter == book.position.chapterIndex && book.position.sentence == 0 && book.position.sec > 0
         var framesWritten = 0L
         var played = 0
+        // A8: livro restaurado do backup sem o texto: não toca nem marca como terminado
+        if (!textStore.hasChapter(book.id, 0)) {
+            _state.value = NarratorState(book.id, startChapter, NarratorPhase.ERROR, message = "O texto deste livro não está neste celular. Importe o mesmo arquivo de novo.")
+            return null
+        }
         _state.update {
             // pausado durante o preparo (fone tirado, timer, ligação): continua pausado
             val paused = it.bookId == book.id && it.phase == NarratorPhase.PAUSED
@@ -427,8 +568,11 @@ class Narrator(
                 NarratorState(book.id, ch, if (old.phase == NarratorPhase.PAUSED) NarratorPhase.PAUSED else NarratorPhase.PLAYING, first + 1, parts.size)
             }
             val durations = DoubleArray(parts.size) { -1.0 }
-            reading = Reading(book, ch, parts, durations)
+            reading = Reading(book, ch, parts, durations).also { it.rate = engine.sampleRate() }
             val rate = engine.sampleRate().toDouble()
+            // áudio já gerado vale só para o capítulo em que foi guardado
+            val ready = if (ch == startChapter) reuse else emptyMap()
+            reuse = emptyMap()
 
             val queue = Channel<FloatArray>(capacity = 3)
             coroutineScope {
@@ -436,8 +580,9 @@ class Narrator(
                     for (k in first until parts.size) {
                         if (!isActive) break
                         // A7: as palavras do dicionário saem como devem soar (o texto da tela não muda)
-                        val audio = engine.generate(text = pronouncer().apply(parts[k]), sid = 0, speed = book.speed)
-                        queue.send(audio.samples)
+                        // BUG-03: trecho já gerado antes da pausa sai na hora
+                        val samples = ready[k] ?: engine.generate(text = pronouncer().apply(parts[k]), sid = 0, speed = book.speed).samples
+                        queue.send(samples)
                     }
                     queue.close()
                 }
@@ -452,7 +597,7 @@ class Narrator(
                             ensureActive()
                         }
                         // salva ANTES de tocar: ao voltar, o trecho interrompido é repetido do começo
-                        val saved = savePosition(book.id, ch, idx, parts.size, chapterSec)
+                        val saved = savePosition(book, ch, idx, parts.size, chapterSec)
                         if (!saved) {
                             // o livro foi removido enquanto tocava: para sem erro
                             _state.value = NarratorState()
@@ -461,15 +606,31 @@ class Narrator(
                         }
                         val n = idx + 1
                         durations[idx] = samples.size / rate
-                        reading?.let { r -> if (r.chapter == ch) { r.startFrame[idx] = framesWritten; r.frames[idx] = samples.size } }
-                        val at = SystemClock.elapsedRealtime()
+                        // continuando de uma pausa: o primeiro trecho começa do ponto guardado
+                        val from = if (offset in 1 until samples.size) offset else 0
+                        offset = 0
+                        reading?.let { r ->
+                            if (r.chapter == ch) {
+                                if (from > 0) r.headShift = from.toLong()
+                                r.startFrame[idx] = framesWritten + r.headShift - from
+                                r.frames[idx] = samples.size
+                                synchronized(r.recent) {
+                                    r.recent[idx] = samples
+                                    // guarda só os últimos trechos (memória)
+                                    while (r.recent.size > 4) r.recent.remove(r.recent.keys.first())
+                                }
+                            }
+                        }
+                        // relógio do trecho: continuando do meio, ele já "começou" alguns segundos antes
+                        val at = SystemClock.elapsedRealtime() - (from / rate * 1000).toLong()
                         _state.update { it.copy(sentence = n, sentenceSec = durations[idx], sentenceAt = at, heardSec = 0.0) }
                         // bloqueia enquanto o áudio toca (ou enquanto está pausado): é o "relógio" da leitura
-                        val written = withContext(Dispatchers.IO) { out.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING) }
+                        val written = withContext(Dispatchers.IO) { out.write(samples, from, samples.size - from, AudioTrack.WRITE_BLOCKING) }
                         ensureActive() // parado/trocado durante o trecho: não segue para o próximo
                         if (written < 0) throw IllegalStateException("o alto-falante parou (código $written)")
-                        framesWritten += samples.size
-                        onListened(samples.size / rate)
+                        framesWritten += samples.size - from
+                        reading?.let { r -> if (r.chapter == ch) r.writtenEnd = framesWritten }
+                        onListened((samples.size - from) / rate)
                         played++
                         idx++
                     }
@@ -482,7 +643,7 @@ class Narrator(
                 // A5 · timer "fim do capítulo": deixa o fim tocar, guarda o começo do próximo e para
                 pauseAtChapterEnd = false
                 drain(out, framesWritten)
-                savePosition(book.id, ch + 1, 0, 0, book.chapters[ch + 1].durationSec)
+                savePosition(book, ch + 1, 0, 0, book.chapters[ch + 1].durationSec)
                 abandonFocus()
                 _state.value = NarratorState(book.id, ch + 1, NarratorPhase.IDLE, message = "Timer: pausado no fim do capítulo.")
                 onIdle()
@@ -530,9 +691,13 @@ class Narrator(
     }
 
     /** grava capítulo + trecho (e os segundos estimados, para a barra de progresso); false = livro não existe mais */
-    private suspend fun savePosition(bookId: String, chapter: Int, sentence: Int, total: Int, chapterSec: Int): Boolean {
+    private suspend fun savePosition(book: Book, chapter: Int, sentence: Int, total: Int, chapterSec: Int): Boolean {
         val sec = if (total > 0) (chapterSec.toLong() * sentence / total).toInt() else 0
-        return books.update(bookId) {
+        val expect = book.chapters.getOrNull(chapter)
+        return books.update(book.id) {
+            // MEL-03: os capítulos foram trocados (reimportação) depois que este livro começou a tocar:
+            // a posição antiga não vale para a divisão nova, então não grava por cima da posição convertida
+            if (book.id in blocked || it.chapters.getOrNull(chapter) != expect) return@update it
             // MEL-01: tocou de verdade → "Lendo" (e sai da fila / do Quero ler)
             it.copy(
                 position = Position(chapter, sec, sentence),
@@ -598,18 +763,55 @@ class Narrator(
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
+    /**
+     * BUG-03 · como no Spotify: notificação, mensagem ou áudio curto pausam e a leitura volta
+     * sozinha quando o som acaba; ligação, outro app tocando ou pausa do usuário ficam pausados.
+     */
+    @Volatile private var resumeOnFocus = false
+    @Volatile private var callWatch: Job? = null
+    @Volatile private var focusLostAt = 0L
+
+    private fun inCall(): Boolean = when (audioManager.mode) {
+        AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION, AudioManager.MODE_RINGTONE -> true
+        else -> false
+    }
+
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             // voz falada não fica boa "abaixada" por baixo de outro som: pausa em todos os casos
-            AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> pause()
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                val wasPlaying = _state.value.phase == NarratorPhase.PLAYING || _state.value.phase == NarratorPhase.PREPARING
+                pause(byFocus = true)
+                resumeOnFocus = wasPlaying && FocusRules.mayResume(inCall())
+                focusLostAt = SystemClock.elapsedRealtime()
+                // se virar ligação enquanto espera (ex.: chamada de app que toca em modo normal), não volta mais
+                callWatch?.cancel()
+                if (resumeOnFocus) {
+                    callWatch = scope.launch {
+                        while (resumeOnFocus && SystemClock.elapsedRealtime() - focusLostAt <= FocusRules.MAX_WAIT_MS) {
+                            if (inCall()) resumeOnFocus = false
+                            delay(500)
+                        }
+                    }
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                // outro app assumiu o áudio de vez (música, vídeo): fica pausado
+                pause()
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                val back = FocusRules.shouldResume(resumeOnFocus, inCall(), SystemClock.elapsedRealtime() - focusLostAt)
+                resumeOnFocus = false
+                callWatch?.cancel()
+                if (back && _state.value.phase == NarratorPhase.PAUSED) resume()
+            }
         }
     }
 
     private fun requestFocus(): Boolean {
         val req = focusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(attributes)
-            .setOnAudioFocusChangeListener(focusListener)
+            .setOnAudioFocusChangeListener(focusListener, android.os.Handler(android.os.Looper.getMainLooper()))
             .build()
             .also { focusRequest = it }
         return audioManager.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
@@ -620,6 +822,11 @@ class Narrator(
     }
 
     companion object {
+        /** BUG-03: ao continuar, repete os últimos ~2 s */
+        const val REWIND_SEC = 2.0
+        /** depois de notificação/mensagem: recuo menor */
+        const val REWIND_FOCUS_SEC = 1.0
+
         /**
          * Trecho que o alto-falante está tocando: o último já começado (início <= cabeça).
          * Trechos antes do ponto de partida nunca tocaram nesta leitura (início = -1) e são
@@ -648,6 +855,17 @@ class Narrator(
         /** 2 threads: o melhor resultado no POCO X6 Pro (spike A0) */
         const val THREADS = 2
     }
+}
+
+/** BUG-03 · regras do "voltar sozinho" depois de uma interrupção do sistema */
+object FocusRules {
+    /** interrupção longa demais (ex.: gravação de voz): não volta de surpresa */
+    const val MAX_WAIT_MS = 5 * 60 * 1000L
+
+    fun mayResume(inCall: Boolean): Boolean = !inCall
+
+    fun shouldResume(pending: Boolean, inCall: Boolean, waitedMs: Long): Boolean =
+        pending && !inCall && waitedMs <= MAX_WAIT_MS
 }
 
 /** BUG-02 / MEL-02 · trecho lido pela voz, com o parágrafo do livro a que pertence */

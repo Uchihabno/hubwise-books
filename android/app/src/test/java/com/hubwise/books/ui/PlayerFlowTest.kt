@@ -111,7 +111,7 @@ class PlayerFlowTest {
         }
         compose.onNodeWithContentDescription("HubWise Books. Toque para continuar").click()
         compose.mainClock.autoAdvance = true
-        waitFor("Olá, Bruno!")
+        waitFor("Olá!")
     }
 
     @After fun tearDown() {
@@ -165,7 +165,7 @@ class PlayerFlowTest {
     @Test fun minimizar_volta_para_onde_estava() {
         openPlayer()
         compose.onNodeWithContentDescription("Minimizar o player").performSemanticsAction(SemanticsActions.OnClick)
-        waitFor("Olá, Bruno!")
+        waitFor("Olá!")
         waitForDesc("Abrir player: Dom Casmurro")
     }
 
@@ -209,7 +209,7 @@ class PlayerFlowTest {
         // a lista de capítulos marca o atual
         compose.onNodeWithContentDescription("Capítulos").performClick()
         waitFor("10 no total")
-        compose.onNode(hasText("4. IV", substring = true) and hasClickAction()).assertIsSelected()
+        compose.onNode(hasText("IV · Um dever", substring = true) and hasClickAction()).assertIsSelected()
     }
 
     private fun shot(name: String) {
@@ -241,7 +241,7 @@ class PlayerFlowTest {
         if (compose.onAllNodes(hasContentDescription("Minimizar o player")).fetchSemanticsNodes().isNotEmpty()) {
             compose.onNodeWithContentDescription("Minimizar o player").performSemanticsAction(SemanticsActions.OnClick)
         }
-        waitFor("Olá, Bruno!")
+        waitFor("Olá!")
         compose.onNodeWithText("Biblioteca").click()
         waitForDesc("Abrir player: Dom Casmurro")
         shot("33-mini-player")
@@ -317,7 +317,7 @@ class PlayerFlowTest {
     @Test fun mini_player_aparece_fora_do_player_e_abre_o_player() {
         openPlayer()
         compose.onNodeWithContentDescription("Minimizar o player").performSemanticsAction(SemanticsActions.OnClick)
-        waitFor("Olá, Bruno!")
+        waitFor("Olá!")
         compose.onNodeWithText("Biblioteca").click()
         waitForDesc("Abrir player: Dom Casmurro")
         compose.onNodeWithContentDescription("Tocar").assertExists()

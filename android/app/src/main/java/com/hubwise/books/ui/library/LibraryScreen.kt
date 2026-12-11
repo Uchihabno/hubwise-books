@@ -203,7 +203,7 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
                 EmptyState(
                     AppIcons.Sparkles,
                     "Sua biblioteca está vazia",
-                    "Importe um PDF, EPUB ou TXT, ou adicione um clássico pelo Descubra, na tela Início.",
+                    "Importe um PDF, EPUB ou TXT do seu celular para transformar em audiobook.",
                 ) {
                     AppButton(
                         "Importar livro",
@@ -216,7 +216,6 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
             shown.isEmpty() && filter is LibraryFilter.Status && query.isEmpty() -> item(key = "none-status", span = { GridItemSpan(maxLineSpan) }) {
                 val (title, text) = when (filter.status) {
                     com.hubwise.books.domain.ReadingStatus.QUEUED -> "A fila está vazia" to "No menu ⋮ de um livro, toque em “Adicionar à fila” para escolher o que ouvir em seguida."
-                    com.hubwise.books.domain.ReadingStatus.WANT -> "Nada em Quero ler" to "No menu ⋮ de um livro, toque em “Quero ler” para guardar para depois."
                     com.hubwise.books.domain.ReadingStatus.READING -> "Nenhum livro em andamento" to "Os livros entram aqui sozinhos quando você começa a ouvir."
                     else -> "Nenhum livro lido ainda" to "Os livros entram aqui sozinhos quando você termina de ouvir."
                 }

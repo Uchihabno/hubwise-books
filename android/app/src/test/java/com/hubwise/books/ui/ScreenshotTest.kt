@@ -3,6 +3,10 @@ package com.hubwise.books.ui
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -64,7 +68,7 @@ class ScreenshotTest {
         compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun start(onboardingDone: Boolean, theme: ThemeMode = ThemeMode.DARK): PrefsRepository {
+    private fun start(onboardingDone: Boolean, theme: ThemeMode = ThemeMode.DARK, demo: Boolean = true, seed: suspend (BookRepository, PrefsRepository) -> Unit = { _, _ -> }): PrefsRepository {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -73,7 +77,9 @@ class ScreenshotTest {
             if (onboardingDone) prefs.setOnboardingDone()
             prefs.setTheme(theme)
         }
-        val vm = AppViewModel(prefs, BookRepository(db.bookDao(), prefs))
+        val repo = if (demo) BookRepository(db.bookDao(), prefs) else BookRepository(db.bookDao(), prefs, demoBooks = emptyList())
+        runBlocking { seed(repo, prefs) }
+        val vm = AppViewModel(prefs, repo)
         // a Activity genérica do teste tem barra de título; o tema do app não tem
         compose.runOnUiThread { compose.activity.actionBar?.hide() }
         compose.mainClock.autoAdvance = false
@@ -116,8 +122,6 @@ class ScreenshotTest {
         start(onboardingDone = true)
         passSplash()
         waitFor("Dom Casmurro")
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá, Bruno!"))).performScrollToNode(hasText("O Ateneu"))
-        shot("13-inicio-descubra")
         compose.onNodeWithText("Biblioteca").performClick(); waitFor("4 livros · Mais recentes")
         compose.onNodeWithContentDescription("Mostrar em lista").performClick(); waitFor("Mostrar em grade", desc = true); shot("14-biblioteca-lista")
         compose.onNodeWithTag("busca").performTextInput("memorias"); waitFor("1 livro · Mais recentes"); shot("15-busca")
@@ -128,9 +132,9 @@ class ScreenshotTest {
         compose.onNode(hasText("Biblioteca") and hasClickAction()).performClick()
         waitFor("4 livros · Mais recentes")
         compose.onNodeWithText("Memórias Póstumas de Brás Cubas").performClick(); waitFor("Capítulos"); shot("18-detalhes-sem-narracao")
-        compose.onNodeWithText("Início").performClick(); waitFor("Olá, Bruno!")
-        // a Início guardou a rolagem lá embaixo (Descubra): volta até o "Continuar"
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá, Bruno!"))).performScrollToNode(hasText("Continuar"))
+        compose.onNodeWithText("Início").performClick(); waitFor("Olá!")
+        // a Início pode ter guardado a rolagem: volta até o "Continuar"
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá!"))).performScrollToNode(hasText("Continuar"))
         compose.onNodeWithText("Continuar").performClick(); waitFor("não tem texto para ler", substring = true); shot("19-player-tela-cheia")
     }
 
@@ -148,8 +152,14 @@ class ScreenshotTest {
         passSplash()
         waitFor("Dom Casmurro")
         compose.onNode(hasText("Perfil") and hasClickAction()).performClick(); waitFor("Voz e velocidade padrão")
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Sobre e licenças")); shot("24-perfil-grupos")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Sobre o app")); shot("24-perfil-grupos")
         compose.onNodeWithText("Voz e velocidade padrão").performClick(); waitFor("Velocidade padrão"); shot("25-voz-padrao")
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Sobre o app")
+        compose.onNodeWithText("Sobre o app").performClick(); waitFor("Sua privacidade"); Thread.sleep(300); compose.waitForIdle(); shot("26-sobre")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Licenças de código aberto")); Thread.sleep(300); compose.waitForIdle(); shot("26a-sobre-fim")
+        compose.onNodeWithText("Licenças de código aberto").performClick(); waitFor("espeak-ng (pronúncia)"); shot("26b-licencas")
+        compose.onNodeWithText("espeak-ng (pronúncia)").performClick(); waitFor("GNU GENERAL PUBLIC LICENSE", substring = true); shot("27-licenca")
     }
 
     // UX 2.0 · capa real (imagem gravada como se viesse do EPUB) no Início e no Player em tela cheia
@@ -203,5 +213,59 @@ class ScreenshotTest {
         compose.onNodeWithContentDescription("Mostrar em lista").performClick()
         Thread.sleep(1500); compose.waitForIdle(); Thread.sleep(600); compose.waitForIdle()
         shot("51-lista-status")
+    }
+
+    // MEL-03 · capítulos como no sumário do livro (partes, começo do livro recolhido)
+    @Test fun capturas_sumario() {
+        start(onboardingDone = true) { repo, prefs ->
+            val ex = com.hubwise.books.importer.EpubReader.read(com.hubwise.books.importer.sumarioEpub())
+            val b = com.hubwise.books.importer.Importer.toBook(
+                ex.copy(title = "O Livro do Sumário", author = "Autora Teste"),
+                com.hubwise.books.importer.BookFileFormat.EPUB, "s.epub", 9000, "abcdef1234567890", 5L,
+            )
+            repo.add(b.copy(position = com.hubwise.books.domain.Position(3, 10, 1), lastPlayedAt = 10L))
+            prefs.setPlayerBook(b.id)
+        }
+        passSplash()
+        waitFor("O Livro do Sumário", substring = true)
+        compose.onNode(hasText("Biblioteca") and hasClickAction()).performClick(); Thread.sleep(800); compose.waitForIdle()
+        compose.onAllNodes(hasText("O Livro do Sumário")).onFirst().performClick()
+        waitFor("Capítulo 2 · Primeira Parte"); Thread.sleep(400); compose.waitForIdle()
+        shot("60-player-topo-com-parte")
+        compose.onNodeWithContentDescription("Detalhes do livro").performClick()
+        waitFor("Primeira Parte"); Thread.sleep(400); compose.waitForIdle()
+        compose.onRoot().performTouchInput { swipeUp() }; Thread.sleep(400); compose.waitForIdle()
+        shot("61-detalhes-sumario")
+        compose.onNodeWithText("Início do livro (1)").performClick(); Thread.sleep(300); compose.waitForIdle()
+        shot("62-detalhes-inicio-aberto")
+    }
+
+    // MEL-05/06 · nome na primeira abertura, abas da Biblioteca, nome no Perfil
+    @Test fun capturas_nome_e_abas() {
+        start(onboardingDone = false)
+        passSplash()
+        waitFor("Pular"); compose.onNodeWithText("Pular").performClick()
+        waitFor("Como podemos te chamar?"); Thread.sleep(300); compose.waitForIdle()
+        shot("70-nome-primeira-abertura")
+        compose.onNodeWithText("Seu nome").performTextInput("Ana")
+        compose.onNodeWithText("Continuar").performClick()
+        waitFor("Olá, Ana!"); Thread.sleep(400); compose.waitForIdle()
+        shot("71-inicio-com-nome")
+        compose.onNode(hasText("Biblioteca") and hasClickAction()).performClick(); waitFor("livros · Mais recentes", substring = true)
+        Thread.sleep(300); compose.waitForIdle()
+        shot("72-biblioteca-abas")
+        compose.onNode(hasText("Perfil") and hasClickAction()).performClick(); waitFor("Seu nome")
+        compose.onNodeWithText("Seu nome").performClick(); waitFor("Salvar"); Thread.sleep(300); compose.waitForIdle()
+        shot("73-perfil-nome")
+    }
+
+    // primeira abertura de verdade: sem livros de exemplo
+    @Test fun captura_inicio_vazio() {
+        start(onboardingDone = true, demo = false)
+        passSplash()
+        waitFor("Importar livro"); Thread.sleep(400); compose.waitForIdle()
+        compose.onNodeWithText("Continue ouvindo").assertDoesNotExist()
+        compose.onNodeWithText("Minha biblioteca").assertDoesNotExist()
+        shot("74-inicio-vazio")
     }
 }

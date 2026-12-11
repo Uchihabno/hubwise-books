@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -108,12 +109,12 @@ class AppFlowTest {
         val restore = StateRestorationTester(compose)
         restore.setContent { HubWiseBooksApp(vm) }
         skipSplash()
-        waitFor("Olá, Bruno!")
+        waitFor("Olá!")
         compose.onNodeWithText("Biblioteca").performClick()
         waitFor("4 livros · Mais recentes")
         restore.emulateSavedInstanceStateRestore() // o que acontece ao girar a tela
         waitFor("4 livros · Mais recentes")
-        compose.onNodeWithText("Olá, Bruno!").assertDoesNotExist()
+        compose.onNodeWithText("Olá!").assertDoesNotExist()
     }
 
     @Test fun abertura_mostra_marca_e_sai_sozinha() {
@@ -143,7 +144,13 @@ class AppFlowTest {
         compose.onNodeWithText("Avançar").performClick()
         waitFor("Começar agora")
         compose.onNodeWithText("Começar agora").performClick()
-        waitFor("Olá, Bruno!")
+        // MEL-06: depois dos slides, o nome (opcional)
+        waitFor("Como podemos te chamar?")
+        compose.onNodeWithText("Continuar sem nome").assertExists()
+        compose.onNodeWithText("Seu nome").performTextInput("  Ana   Clara ")
+        compose.onNodeWithText("Continuar").performClick()
+        waitFor("Olá, Ana Clara!")
+        assertEquals("Ana Clara", runBlocking { prefs.prefs.first().userName })
         assertTrue(runBlocking { prefs.prefs.first().onboardingDone })
     }
 
@@ -163,14 +170,17 @@ class AppFlowTest {
         skipSplash()
         waitFor("Pular")
         compose.onNodeWithText("Pular").performClick()
-        waitFor("Olá, Bruno!")
+        waitFor("Como podemos te chamar?")
+        compose.onNodeWithText("Agora não").performClick()
+        waitFor("Olá!")
+        assertEquals("", runBlocking { prefs.prefs.first().userName })
         assertTrue(runBlocking { prefs.prefs.first().onboardingDone })
     }
 
     @Test fun apresentacao_nao_volta_depois_de_vista() {
         start(onboardingDone = true)
         skipSplash()
-        waitFor("Olá, Bruno!")
+        waitFor("Olá!")
         compose.onNodeWithText("1 de 3").assertDoesNotExist()
     }
 
@@ -184,7 +194,7 @@ class AppFlowTest {
     @Test fun abas_e_botao_voltar_do_sistema() {
         start(onboardingDone = true)
         skipSplash()
-        waitFor("Olá, Bruno!")
+        waitFor("Olá!")
         compose.onNodeWithText("Biblioteca").performClick()
         waitFor("4 livros · Mais recentes")
         compose.onNodeWithContentDescription("Aguardando narração", substring = true).assertExists() // o bloco do livro é lido inteiro
@@ -194,7 +204,7 @@ class AppFlowTest {
         compose.onNodeWithText("Player").assertDoesNotExist()
         // voltar de qualquer aba leva ao Início
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        waitFor("Olá, Bruno!")
+        waitFor("Olá!")
         // no Início, voltar fecha o app
         var finishing = false
         compose.activityRule.scenario.onActivity {
@@ -207,7 +217,7 @@ class AppFlowTest {
     @Test fun tema_claro_e_escuro_pelo_perfil() {
         start(onboardingDone = true)
         skipSplash()
-        waitFor("Olá, Bruno!")
+        waitFor("Olá!")
         compose.onNodeWithText("Perfil").performClick()
         waitFor("Tema escuro")
         // a linha inteira é uma chave só (Role.Switch): o TalkBack lê "Tema escuro, ligado"

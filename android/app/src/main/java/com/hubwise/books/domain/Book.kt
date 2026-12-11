@@ -31,7 +31,27 @@ enum class CoverMotif { ARCS, LINES, SUN, WAVES }
 /** Capa ilustrativa gerada por código: uma cor (matiz 0–360) e um motivo gráfico. */
 data class CoverArt(val hue: Int, val motif: CoverMotif)
 
-data class Chapter(val id: String, val title: String, val durationSec: Int)
+/**
+ * MEL-03: [part] = a parte do livro a que o capítulo pertence ("Primeira Parte"), quando o
+ * sumário tem partes; [front] = começo do livro fora do sumário (capa, créditos, dedicatória).
+ */
+data class Chapter(val id: String, val title: String, val durationSec: Int, val part: String? = null, val front: Boolean = false) {
+    /** como mostrar: número sozinho vira "Capítulo 1" (o sumário do livro diz só "1") */
+    val displayTitle: String
+        get() = if (title.trim().matches(Regex("\\d{1,4}"))) "Capítulo ${title.trim()}" else title
+
+    /** com a parte, para o topo do Player: "Capítulo 1 · Primeira Parte" */
+    val fullTitle: String
+        get() = part?.let { "$displayTitle · ${partLabel(it)}" } ?: displayTitle
+}
+
+/** "PRIMEIRA PARTE" → "Primeira Parte" (títulos em caixa alta ficam pesados na tela) */
+fun partLabel(raw: String): String =
+    if (raw.any { it.isLowerCase() }) raw
+    else raw.lowercase().split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.titlecase() } }
+
+/** primeiro capítulo de verdade (pula o começo do livro fora do sumário) */
+fun firstMainChapter(chapters: List<Chapter>): Int = chapters.indexOfFirst { !it.front }.coerceAtLeast(0)
 
 /** Onde o usuário parou: capítulo (a partir de 0) e segundo dentro dele. */
 /** sec: segundos já ouvidos no capítulo · sentence: trecho onde a leitura parou (A4b, a partir de 0) */
@@ -63,3 +83,24 @@ data class Book(
     val shelf: Shelf = Shelf.NONE,
     val queueOrder: Long = 0,
 )
+
+/** MEL-03: um grupo da lista de capítulos — o começo do livro, uma parte ("Primeira Parte") ou sem título */
+data class ChapterGroup(val label: String?, val front: Boolean, val indices: List<Int>)
+
+/** a lista de capítulos agrupada como no sumário: começo do livro, depois cada parte na ordem */
+fun chapterGroups(chapters: List<Chapter>): List<ChapterGroup> {
+    val out = ArrayList<ChapterGroup>()
+    chapters.forEachIndexed { i, ch ->
+        val label = if (ch.front) "Início do livro" else ch.part?.let(::partLabel)
+        val last = out.lastOrNull()
+        if (last != null && last.front == ch.front && last.label == label) {
+            out[out.lastIndex] = last.copy(indices = last.indices + i)
+        } else {
+            out += ChapterGroup(label, ch.front, listOf(i))
+        }
+    }
+    return out
+}
+
+/** quantos capítulos de verdade (sem capa, créditos e dedicatória) */
+fun mainChapterCount(chapters: List<Chapter>): Int = chapters.count { !it.front }

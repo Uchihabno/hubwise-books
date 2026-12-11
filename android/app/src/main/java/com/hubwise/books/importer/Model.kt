@@ -7,7 +7,7 @@ package com.hubwise.books.importer
  */
 
 /** Um capítulo como saiu do arquivo: título e texto corrido. */
-data class RawChapter(val title: String, val text: String)
+data class RawChapter(val title: String, val text: String, val part: String? = null, val front: Boolean = false)
 
 /** O que foi possível ler do arquivo. */
 data class ExtractedBook(

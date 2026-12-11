@@ -85,7 +85,7 @@ class LibraryFlowTest {
         }
         compose.onNodeWithContentDescription("HubWise Books. Toque para continuar").click()
         compose.mainClock.autoAdvance = true
-        waitFor("Olá, Bruno!")
+        waitFor("Olá!")
     }
 
     // Fecha a tela ANTES do banco: fechar o banco com a tela ainda viva gerava
@@ -309,15 +309,11 @@ class LibraryFlowTest {
         compose.onNodeWithContentDescription("Favorito").assertIsOff()
     }
 
-    @Test fun descubra_adiciona_a_biblioteca() {
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá, Bruno!"))).performScrollToNode(hasText("Quincas Borba"))
-        compose.onNodeWithText("Quincas Borba").click()
-        waitFor("Adicionar à biblioteca")
-        compose.onNodeWithText("Adicionar à biblioteca").click()
-        waitFor("“Quincas Borba” está na sua biblioteca")
-        val ids = runBlocking { db.bookDao().count() }
-        assertEquals(5, ids)
-        openLibraryCount("5 livros · Mais recentes")
+    // Descubra escondido até ter o catálogo com o texto das obras (MEL-04); adicionar continua funcionando por dentro
+    @Test fun descubra_escondido() {
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá!"))).performScrollToNode(hasText("Minha biblioteca"))
+        compose.onNodeWithText("Descubra").assertDoesNotExist()
+        compose.onNodeWithText("Quincas Borba").assertDoesNotExist()
     }
 
     private fun openLibraryCount(text: String) {
@@ -342,7 +338,7 @@ class LibraryFlowTest {
         waitFor("Capítulos")
         compose.onNode(hasText("Início") and hasClickAction()).assertIsSelected()
         compose.onNodeWithContentDescription("Voltar").performClick()
-        waitFor("Olá, Bruno!")
+        waitFor("Olá!")
     }
 
     @Test fun remover_livro_do_player_esvazia_o_player() {
@@ -364,11 +360,6 @@ class LibraryFlowTest {
         waitFor("Nada em andamento")
         compose.onNodeWithText("Abrir biblioteca").performClick()
         waitFor("4 livros · Mais recentes")
-    }
-
-    @Test fun descubra_esvaziado() {
-        com.hubwise.books.domain.Discover.all.forEach { vm.addFromDiscover(it) }
-        waitFor("Você já adicionou todas as sugestões. Novas obras chegam em breve.")
     }
 
     @Test fun livro_nao_encontrado() {
@@ -406,17 +397,15 @@ class LibraryFlowTest {
         waitFor("1 livro · na ordem da fila")
         compose.onNodeWithContentDescription("$title, Machado de Assis. Na fila, 1º", substring = true).assertExists()
 
-        // único da fila: nem sobe nem desce; Quero ler tira da fila
+        // único da fila: nem sobe nem desce; MEL-05: não existe mais "Quero ler"
         moreActions(title)
         waitFor("Tirar da fila")
         compose.onNodeWithText("Subir na fila").assertDoesNotExist()
         compose.onNodeWithText("Descer na fila").assertDoesNotExist()
-        compose.onNode(hasText("Quero ler") and hasRole(Role.Button)).click() // o do menu (o chip também se chama assim)
+        compose.onNode(hasText("Quero ler")).assertDoesNotExist()
+        compose.onNodeWithText("Tirar da fila").click()
         settle()
         waitFor("A fila está vazia")
-        chip("Quero ler")
-        waitFor("1 livro · Mais recentes")
-        compose.onNodeWithContentDescription("$title, Machado de Assis. Quero ler.", substring = true).assertExists()
         // começados entram sozinhos em Lendo; terminados, em Lidos
         chip("Lendo")
         waitFor("2 livros · Mais recentes")

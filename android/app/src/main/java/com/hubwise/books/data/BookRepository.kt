@@ -20,6 +20,11 @@ class BookRepository(
     private val prefs: PrefsRepository,
     /** texto dos capítulos importados (null nos testes que não precisam) */
     private val texts: TextStore? = null,
+    /**
+     * livros de exemplo da primeira abertura. O app de verdade não cria nenhum (eles não têm
+     * o texto da obra e mostravam progresso falso); os testes de tela continuam usando.
+     */
+    private val demoBooks: List<Book> = DemoBooks.all,
 ) {
 
     val books: Flow<List<Book>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
@@ -50,6 +55,12 @@ class BookRepository(
      */
     suspend fun update(id: String, change: (Book) -> Book): Book? = dao.updateWith(id, change)
 
+    /** o livro como está gravado agora (null se não existe) */
+    suspend fun get(id: String): Book? = dao.getBook(id)?.toDomain()
+
+    /** MEL-03: muda o livro e também os capítulos (ex.: reimportar com o sumário do EPUB) */
+    suspend fun replaceChapters(id: String, change: (Book) -> Book): Book? = dao.replaceChapters(id, change)
+
     /** Remove o livro; se ele estava no player, o player fica vazio. */
     suspend fun remove(bookId: String) {
         dao.deleteBook(bookId)
@@ -63,8 +74,8 @@ class BookRepository(
      */
     suspend fun seedDemoIfNeeded() {
         if (prefs.isDemoSeeded()) return
-        if (dao.count() == 0) {
-            val demo = DemoBooks.all
+        if (dao.count() == 0 && demoBooks.isNotEmpty()) {
+            val demo = demoBooks
             dao.insertAll(demo.map { it.toEntity() }, demo.flatMap { it.chapterEntities() })
         }
         prefs.setDemoSeeded()

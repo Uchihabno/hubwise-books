@@ -455,3 +455,62 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | BUG02-6 | Na primeira abertura da versão nova, as posições salvas são convertidas para a divisão nova de trechos (mesmo ponto do texto) | Sem isso, quem estava no meio de um capítulo voltaria alguns trechos |
 | BUG02-7 | Título só no começo do capítulo (enquanto tudo antes também foi título); fala (travessão, aspas) nunca é título | Revisão: evitava falsos títulos |
 | MEL02-4 | Parágrafo muito longo (página de PDF) vira mais de um bloco na tela | Desenho leve em celulares mais simples |
+
+## Produto e técnica — A8 · preparação para publicar (30/11/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| A8-1 | Teste fechado agora; abrir o código (GPL) ou trocar o espeak-ng decidido antes da loja aberta | Decisão D1 do PO |
+| A8-2 | Conta pessoal na Play Store (CPF); 12 testadores por 14 dias antes da produção | Decisão D2 do PO |
+| A8-3 | Backup só de banco e preferências; reimportar o mesmo arquivo devolve texto e capa a um livro restaurado, sem perder o progresso | Decisão D3; celular novo sem perder a biblioteca |
+| A8-4 | Nome HubWise Books, identificador com.hubwise.books | Decisão D4 (definitivo após publicar) |
+| A8-5 | Versão de loja com R8 (código otimizado e embaralhado); chave de upload e senhas só no computador do PO, fora do Git; Assinatura de apps do Google Play | Segurança e tamanho (108 MB → AAB de 92 MB) |
+| A8-6 | Licenças completas no app (Sobre e licenças → toque no componente) | Obrigação das licenças Apache, MIT, ISC, OFL e GPL |
+| A8-7 | Política de privacidade em hubwise.app.br/privacidade; contato suporte@hubwise.app.br | Exigência da Play Store |
+| A8-8 | Risco R2 registrado: base lessac (licença de pesquisa) na voz Faber bloqueia a loja aberta até avaliação | Levantamento do spike A0 |
+| A8-9 | Versões de teste com validade por data fixa (-PtesteAte=AAAA-MM-DD) | Teste com conhecidos até 05/12 |
+| A8-10 | Livro restaurado sem texto nunca toca nem é marcado como lido; "Começar" da fila só abre o Player com a explicação | Revisão: evitava perder o progresso restaurado |
+| A8-11 | Reimportação que falha ao extrair o texto mostra o erro de importação (não "capa atualizada") | Revisão |
+| A8-12 | Licenças incluem o fork exato do espeak-ng (código-fonte), recursos do PdfBox (Liberation Sans, Adobe AFM), Guava, piper-phonemize e aviso de terceiros do onnxruntime | Revisão: obrigações de atribuição |
+| A8-13 | Build de release avisa quando está sem a chave de upload | Evita enviar à loja um AAB assinado com a chave de teste |
+
+## Técnica — BUG-03 · pausa fora de sincronia e voltar sozinho após notificação (02/12/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| BUG03-1 | Pausar guarda o ponto exato e desliga o alto-falante; continuar recomeça dali num alto-falante novo, com o áudio já gerado (volta na hora) | Em alguns celulares (Xiaomi), pausar e retomar o mesmo alto-falante fazia a contagem pular e o texto ficava adiantado até o fim do capítulo |
+| BUG03-2 | Posição tocada medida pelo carimbo de tempo do Android (considera o atraso do alto-falante) | Mais precisão no destaque e na barra |
+| BUG03-3 | Ao continuar, recua ~2 s (pausa do usuário) ou ~1 s (notificação) | Pedido do PO; como Audible e Spotify |
+| BUG03-4 | Notificação, mensagem ou áudio curto: pausa e volta sozinho; ligação, outro app tocando, fone tirado, timer ou pausa do usuário: fica pausado; interrupção de mais de 5 min não volta | Pedido do PO (como no Spotify) |
+
+## Produto e técnica — MEL-03 · capítulos como no sumário do livro (02/12/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| MEL03-1 | No EPUB, a lista de capítulos segue o sumário do próprio livro: página que não está no sumário continua o capítulo anterior (não vira capítulo novo) | Pedido do PO: o app mostrava 42 itens ("7. 1", "Vinte e oito anos depois" separado) onde o livro tem Prólogo, partes e capítulos 1–31 |
+| MEL03-2 | Partes ("Primeira Parte", "Parte II", título curto em caixa alta sem texto) viram títulos de grupo; Prólogo, Epílogo, Post-Scriptum etc. ficam fora das partes | Mesma organização do sumário |
+| MEL03-3 | Capa, créditos, dedicatória e epígrafe antes do 1º capítulo ficam em "Início do livro", recolhido; não contam no total de capítulos; livro nunca ouvido começa no 1º capítulo de verdade | Ninguém quer ouvir a ficha catalográfica |
+| MEL03-4 | Título que é só número aparece como "Capítulo 1"; o topo do Player e a notificação mostram "Capítulo 1 · Primeira Parte"; a lista não numera mais por arquivo | Fim do "7. 1" |
+| MEL03-5 | Sumário que cobre pouco do livro (ou não existe) mantém a divisão por arquivo de antes | Evita juntar o livro inteiro num capítulo só |
+| MEL03-6 | Livros já importados se reorganizam ao importar o mesmo arquivo de novo; o ponto onde parou é levado para o mesmo lugar do texto (sem o texto antigo, pela proporção do livro) | Não perder progresso; o app não guarda o EPUB original |
+| MEL03-7 | Durante a troca, o narrador larga o livro e não grava posição nele; o texto novo é preparado ao lado e só entra depois de o banco aceitar a divisão nova | Revisão: evitava gravar a posição antiga por cima da nova e texto desencontrado dos capítulos |
+| MEL03-8 | Banco versão 6 (capítulo ganha parte e "início do livro") | Migração sem perda |
+
+## Produto — MEL-05/06 · abas, nome e primeira abertura (10/12/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| MEL05-1 | Aba "Quero ler" removida; Biblioteca fica Todos · Lendo · Na fila · Lidos (verde) · Favoritos | Pedido do PO: "Quero ler" e "Na fila" eram a mesma coisa; sem ela a aba Lidos aparece sem rolar |
+| MEL05-2 | Livros que estavam em "Quero ler" vão uma vez para o fim da fila, na ordem de importação | Ninguém perde o que marcou |
+| MEL06-1 | Nome opcional na primeira abertura ("Como podemos te chamar?"), editável no Perfil; saudação "Olá, nome!" ou só "Olá!" | O "Olá, Bruno!" era fixo para todos os testadores |
+| MEL06-2 | Nome só no celular; cadastro com conta fica para quando houver plano premium | Conta exige servidor e muda a política de privacidade |
+| MEL04-0 | Descubra escondido até ter catálogo com texto em ortografia atual; o app de verdade não cria mais livros de exemplo | As edições gratuitas estão na ortografia de 1899 (a voz pronunciaria errado) e os exemplos não tinham texto e mostravam progresso falso |
+
+## Produto e técnica — Android 16 e nova tela Sobre (11/12/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| PUB-1 | compileSdk/targetSdk 36 (Android 16); testes Robolectric seguem na API 35 | A Play exige API 36 para apps novos desde 31/08/2026 |
+| PUB-2 | O AAB da loja é gerado e assinado no PC do PO, com a chave dele (nunca sai de lá) | Chave de envio da Play App Signing |
+| SOBRE-1 | "Sobre e licenças" virou "Sobre": cartão do app, "Como tudo começou", privacidade em 3 linhas, links para política, suporte e licenças | Pedido do PO: a tela era técnica e poluída |
+| SOBRE-2 | Lista de licenças em tela própria (obrigatória, fora do caminho principal) | Cumprir as licenças sem pesar na tela Sobre |

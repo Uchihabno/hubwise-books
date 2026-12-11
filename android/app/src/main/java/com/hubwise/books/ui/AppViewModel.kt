@@ -222,8 +222,11 @@ class AppViewModel(
 
     private fun find(id: String): Book? = books.value?.firstOrNull { it.id == id }
 
-    fun completeOnboarding() {
-        viewModelScope.launch { prefsRepo.setOnboardingDone() }
+    fun completeOnboarding(name: String = "") {
+        viewModelScope.launch {
+            if (name.isNotBlank()) prefsRepo.setUserName(name)
+            prefsRepo.setOnboardingDone()
+        }
     }
 
     fun setTheme(mode: ThemeMode) {
@@ -301,6 +304,11 @@ class AppViewModel(
         }
     }
 
+    // ---- MEL-06 · nome na saudação ----
+    fun setUserName(name: String) {
+        viewModelScope.launch { prefsRepo.setUserName(name) }
+    }
+
     // ---- MEL-01 · Quero ler / Na fila ----
 
     /** marca manual; entrar na fila põe o livro no fim dela */
@@ -318,7 +326,6 @@ class AppViewModel(
             notify(
                 when (shelf) {
                     com.hubwise.books.domain.Shelf.QUEUE -> "“${b.title}” entrou na fila"
-                    com.hubwise.books.domain.Shelf.WANT -> "“${b.title}” está em Quero ler"
                     else -> "“${b.title}” ficou sem marca"
                 },
             )
@@ -386,6 +393,8 @@ class AppViewModel(
     fun startNext(id: String): Boolean {
         val b = find(id) ?: return false
         if (b.status != BookStatus.READY) return false
+        // A8: livro restaurado do backup sem o texto: só abre no Player (que explica como recuperar)
+        if (!canNarrate(b)) return listen(id)
         if (narration.value.bookId != null && narration.value.bookId != id) narrator?.stop()
         val at = now()
         viewModelScope.launch {

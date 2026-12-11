@@ -171,7 +171,7 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onStarted: (UUID) -> Unit
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(b.title, style = MaterialTheme.typography.labelLarge, color = c.text)
-                            Text("${b.format.name} · ${b.chapters.size} capítulos", style = MaterialTheme.typography.labelSmall, color = c.text2)
+                            Text("${b.format.name} · ${com.hubwise.books.domain.mainChapterCount(b.chapters)} capítulos", style = MaterialTheme.typography.labelSmall, color = c.text2)
                         }
                     }
                 }
@@ -213,6 +213,8 @@ fun ProcessingScreen(
     val bookId = info?.outputData?.getString(ImportWorker.KEY_BOOK)
     val duplicateId = info?.outputData?.getString(ImportWorker.KEY_DUPLICATE)
     val coverUpdated = info?.outputData?.getBoolean(ImportWorker.KEY_COVER_UPDATED, false) == true
+    val textRestored = info?.outputData?.getBoolean(ImportWorker.KEY_TEXT_RESTORED, false) == true
+    val restructured = info?.outputData?.getBoolean(ImportWorker.KEY_RESTRUCTURED, false) == true
     val error = info?.outputData?.getString(ImportWorker.KEY_ERROR)?.let { e -> ImportErrorKind.entries.firstOrNull { it.name == e } }
         ?: if (state == WorkInfo.State.FAILED) ImportErrorKind.CORRUPTED else null
     val cancelled = state == WorkInfo.State.CANCELLED
@@ -332,7 +334,7 @@ fun ProcessingScreen(
                         Text(book.author, style = MaterialTheme.typography.bodyLarge, color = c.text2)
                         Spacer(Modifier.height(16.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            Stat("Capítulos", "${book.chapters.size}")
+                            Stat("Capítulos", "${com.hubwise.books.domain.mainChapterCount(book.chapters)}")
                             Stat("Páginas", "${book.pages}")
                             Stat("Duração estimada", formatDuration(book.totalSec))
                         }
@@ -360,8 +362,17 @@ fun ProcessingScreen(
                     if (fileName != null) Text(fileName, style = MaterialTheme.typography.labelLarge, color = c.text)
                     Spacer(Modifier.height(16.dp))
                     Notice(
-                    title = if (coverUpdated) "Capa atualizada" else "Este livro já está na sua biblioteca",
-                    message = if (coverUpdated) {
+                    title = when {
+                        textRestored -> "Livro pronto para ouvir de novo"
+                        restructured -> "Capítulos atualizados"
+                        coverUpdated -> "Capa atualizada"
+                        else -> "Este livro já está na sua biblioteca"
+                    },
+                    message = if (restructured && !textRestored) {
+                        "Os capítulos de “${duplicateBook?.title ?: "o livro"}” agora estão organizados como no sumário do livro. O seu progresso continua igual."
+                    } else if (textRestored) {
+                        "“${duplicateBook?.title ?: "O livro"}” voltou a ter o texto. O seu progresso continua igual."
+                    } else if (coverUpdated) {
                         "“${duplicateBook?.title ?: "O livro"}” ganhou a capa do arquivo. O seu progresso continua igual."
                     } else {
                         duplicateBook?.let { "“${it.title}” foi importado antes. Você pode abrir o livro que já existe." }

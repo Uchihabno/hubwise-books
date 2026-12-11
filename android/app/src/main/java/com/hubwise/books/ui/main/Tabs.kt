@@ -18,7 +18,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,6 +99,18 @@ fun ProfileTab(
         Spacer(Modifier.height(24.dp))
         Text("App", style = MaterialTheme.typography.labelMedium, color = c.text3, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(8.dp))
+        // MEL-06 · nome da saudação
+        var editName by rememberSaveable { mutableStateOf(false) }
+        val name = prefs?.userName.orEmpty()
+        com.hubwise.books.ui.profile.ProfileLink(
+            "Seu nome",
+            if (name.isEmpty()) "Toque para dizer seu nome" else "$name · aparece na saudação do Início",
+            { editName = true },
+        )
+        if (editName) {
+            NameDialog(name, onSave = { vm.setUserName(it); editName = false }, onDismiss = { editName = false })
+        }
+        Spacer(Modifier.height(8.dp))
         Row(
             Modifier
                 .fillMaxWidth()
@@ -122,6 +138,49 @@ fun ProfileTab(
             )
         }
         Spacer(Modifier.height(8.dp))
-        com.hubwise.books.ui.profile.ProfileLink("Sobre e licenças", "Versão, privacidade e créditos", onOpenAbout)
+        com.hubwise.books.ui.profile.ProfileLink("Sobre o app", "Versão, privacidade, contato e licenças", onOpenAbout)
+    }
+}
+
+/** MEL-06 · trocar (ou apagar) o nome da saudação — mesma folha do "Editar informações" */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun NameDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    val c = HubWiseTheme.colors
+    var text by rememberSaveable { mutableStateOf(current) }
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = c.surface,
+    ) {
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
+            Text("Como podemos te chamar?", style = MaterialTheme.typography.titleMedium, color = c.text)
+            Spacer(Modifier.height(4.dp))
+            Text("Fica só neste celular. Deixe vazio para o Início mostrar apenas “Olá!”.", style = MaterialTheme.typography.bodyMedium, color = c.text2)
+            Spacer(Modifier.height(16.dp))
+            androidx.compose.material3.OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.take(com.hubwise.books.data.MAX_NAME) },
+                label = { Text("Nome") },
+                singleLine = true,
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = c.text,
+                    unfocusedTextColor = c.text,
+                    focusedBorderColor = c.primary,
+                    unfocusedBorderColor = c.text3,
+                    focusedLabelColor = c.accent,
+                    unfocusedLabelColor = c.text2,
+                    cursorColor = c.primary,
+                ),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words,
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onSave(text) }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(16.dp))
+            com.hubwise.books.ui.components.AppButton("Salvar", { onSave(text) }, Modifier.fillMaxWidth())
+        }
     }
 }

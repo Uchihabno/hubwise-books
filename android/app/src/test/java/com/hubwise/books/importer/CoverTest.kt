@@ -103,4 +103,19 @@ class CoverTest {
         val third = processor.process(file("c.epub", bytes), "a.epub") {}
         assertEquals(ImportOutcome.Duplicate(first.bookId, coverUpdated = false), third)
     }
+
+    // A8: celular novo restaurado do backup — o livro tem progresso mas não tem texto
+    @Test fun reimportar_devolve_o_texto_de_livro_restaurado_do_backup() = runBlocking {
+        val bytes = Samples.epub(cover = "property")
+        val first = processor.process(file("a.epub", bytes), "a.epub") {} as ImportOutcome.Imported
+        repo.update(first.bookId) { it.copy(position = Position(1, 30, 5)) }
+        texts.delete(first.bookId) // o backup não leva textos nem capa
+        assertFalse(texts.hasChapter(first.bookId, 0))
+
+        val again = processor.process(file("b.epub", bytes), "a.epub") {}
+        assertEquals(ImportOutcome.Duplicate(first.bookId, textRestored = true), again)
+        assertTrue(texts.hasChapter(first.bookId, 0))
+        assertTrue(texts.hasCover(first.bookId))
+        assertEquals(Position(1, 30, 5), repo.update(first.bookId) { it }?.position)
+    }
 }

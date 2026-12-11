@@ -79,6 +79,42 @@ class ImportProcessorTest {
         assertEquals(1, repo.books.first().size)
     }
 
+    // MEL-03: livro importado com a divisão antiga; reimportar organiza como no sumário e mantém o progresso
+    @Test fun reimportar_epub_organiza_pelo_sumario_sem_perder_o_progresso() = runBlocking {
+        val bytes = sumarioEpub()
+        val id = (processor.process(file("s.epub", bytes), "s.epub") {} as ImportOutcome.Imported).bookId
+        // simula a versão anterior: "Vinte e oito anos depois" separado, sem partes, parado nele
+        val oldTexts = listOf(
+            RawChapter("Capítulo 1", "dedicado"),
+            RawChapter("PRÓLOGO", "Prólogo\n\n" + List(40) { "prologo" }.joinToString(" ")),
+            RawChapter("Vinte e oito anos depois", "Vinte e oito anos depois\n\n" + List(40) { "depois" }.joinToString(" ")),
+        )
+        texts.save(id, oldTexts)
+        repo.replaceChapters(id) { b ->
+            b.copy(
+                chapters = oldTexts.mapIndexed { i, c -> com.hubwise.books.domain.Chapter("$id-c${i + 1}", c.title, 60) },
+                position = com.hubwise.books.domain.Position(2, 5, 1),
+            )
+        }
+        assertTrue(texts.saveCover(id, Samples.jpeg())) // capa que o livro já tinha
+        val released = mutableListOf<String>()
+        val p2 = ImportProcessor(repo, texts, now = { 9L }, minStepMs = 0, releaseBook = { released += it })
+        val out = p2.process(file("s2.epub", bytes), "s.epub") {}
+        assertEquals(ImportOutcome.Duplicate(id, restructured = true), out)
+        assertEquals(listOf(id), released)
+        val book = repo.books.first().single { it.id == id }
+        assertEquals(listOf("Abertura", "Prólogo", "1", "2", "3", "Epílogo"), book.chapters.map { it.title })
+        assertEquals("PRIMEIRA PARTE", book.chapters[2].part)
+        assertEquals(1, book.position.chapterIndex) // o texto de "Vinte e oito anos depois" agora está no Prólogo
+        val parts = com.hubwise.books.narration.Sentences.split(texts.chapterText(id, 1)!!)
+        assertTrue(parts[book.position.sentence].startsWith("depois"))
+        assertEquals(7L, book.importedAt) // o resto do livro fica igual
+        assertTrue(texts.hasCover(id)) // a troca de pastas não perde a capa
+        assertEquals(6, (0..10).count { texts.hasChapter(id, it) }) // só os textos da divisão nova
+        // de novo: nada muda
+        assertEquals(ImportOutcome.Duplicate(id), p2.process(file("s3.epub", bytes), "s.epub") {})
+    }
+
     @Test fun erro_nao_adiciona_nada() = runBlocking {
         assertEquals(ImportOutcome.Failed(ImportErrorKind.SCANNED), processor.process(file("s.pdf", Samples.pdf(scanned = true)), "s.pdf") {})
         assertEquals(ImportOutcome.Failed(ImportErrorKind.UNSUPPORTED), processor.process(file("x.docx", "abc".toByteArray()), "x.docx") {})

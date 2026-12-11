@@ -55,7 +55,8 @@ fun normalize(s: String): String =
         .trim()
 
 /** status que viram chip, na ordem da Biblioteca */
-val STATUS_CHIPS = listOf(ReadingStatus.READING, ReadingStatus.QUEUED, ReadingStatus.WANT, ReadingStatus.READ)
+/** MEL-05: "Quero ler" saiu (era o mesmo que "Na fila"); fica Lendo · Na fila · Lidos */
+val STATUS_CHIPS = listOf(ReadingStatus.READING, ReadingStatus.QUEUED, ReadingStatus.READ)
 
 /** Chips que aparecem: Todos, os 4 status (sempre), Favoritos e só as categorias presentes na biblioteca */
 fun filterChips(books: List<Book>): List<LibraryFilter> =

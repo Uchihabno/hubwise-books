@@ -26,7 +26,7 @@ class LibraryRulesTest {
 
     @Test fun chips_so_das_categorias_presentes() {
         val chips = filterChips(books)
-        val status = listOf(ReadingStatus.READING, ReadingStatus.QUEUED, ReadingStatus.WANT, ReadingStatus.READ).map { LibraryFilter.Status(it) }
+        val status = listOf(ReadingStatus.READING, ReadingStatus.QUEUED, ReadingStatus.READ).map { LibraryFilter.Status(it) }
         assertEquals(listOf(LibraryFilter.All) + status + listOf(LibraryFilter.Favorites, LibraryFilter.Of(Category.LITERATURA), LibraryFilter.Of(Category.FICCAO)), chips)
     }
 

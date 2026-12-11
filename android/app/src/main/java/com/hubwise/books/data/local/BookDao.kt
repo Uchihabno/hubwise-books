@@ -51,6 +51,20 @@ interface BookDao {
     @Query("DELETE FROM books WHERE id = :id")
     suspend fun deleteBook(id: String)
 
+    @Query("DELETE FROM chapters WHERE bookId = :bookId")
+    suspend fun deleteChapters(bookId: String)
+
+    /** MEL-03: troca os capítulos de um livro (reimportação com o sumário) e atualiza o livro, juntos */
+    @Transaction
+    suspend fun replaceChapters(id: String, change: (Book) -> Book): Book? {
+        val current = getBook(id)?.toDomain() ?: return null
+        val updated = change(current)
+        deleteChapters(id)
+        insertChapters(updated.chapterEntities())
+        updateBook(updated.toEntity())
+        return updated
+    }
+
     /**
      * Lê o livro ATUAL do banco, aplica a mudança e grava — tudo numa transação.
      * Duas mudanças seguidas (favoritar e editar, ou o player salvando a posição
