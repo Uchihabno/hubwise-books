@@ -88,6 +88,8 @@ fun OnboardingScreen(onFinish: (name: String) -> Unit) {
     // MEL-06: depois dos slides (ou do "Pular"), pergunta como a pessoa quer ser chamada
     var askName by rememberSaveable { mutableStateOf(false) }
     if (askName) {
+        // voltar leva de novo aos slides (não fecha o app sem terminar a apresentação)
+        androidx.activity.compose.BackHandler { askName = false }
         NameStep(onDone = onFinish)
         return
     }
@@ -200,8 +202,6 @@ private fun OnboardingSlides(onFinish: () -> Unit) {
 private fun NameStep(onDone: (String) -> Unit) {
     val c = HubWiseTheme.colors
     var name by rememberSaveable { mutableStateOf("") }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val colors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = c.text,
         unfocusedTextColor = c.text,
@@ -239,14 +239,14 @@ private fun NameStep(onDone: (String) -> Unit) {
             Spacer(Modifier.height(24.dp))
             OutlinedTextField(
                 value = name,
-                onValueChange = { if (it.length <= MAX_NAME) name = it },
+                onValueChange = { name = it.take(MAX_NAME) },
                 label = { Text("Seu nome") },
                 placeholder = { Text("Ex.: Ana") },
                 singleLine = true,
                 colors = colors,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onDone(cleanName(name)) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         PrimaryButton(

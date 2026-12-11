@@ -135,13 +135,15 @@ fun HomeScreen(
         }
         Spacer(Modifier.height(16.dp))
 
-        // 1. Continue ouvindo
-        SectionHeader("Continue ouvindo")
+        // 1. Continue ouvindo (some com a biblioteca vazia)
+        if (list?.isEmpty() != true) SectionHeader("Continue ouvindo")
         val current = resume?.firstOrNull()
         when {
             list == null || resume == null -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = c.primary)
             }
+            // primeira abertura (sem livros de exemplo): o convite "Transforme seu livro" logo abaixo já leva a importar
+            list.isEmpty() -> Unit
             current == null -> Box(Modifier.clip(RoundedCornerShape(20.dp)).background(c.surface)) {
                 EmptyState(
                     AppIcons.Headphones,
@@ -241,11 +243,10 @@ fun HomeScreen(
 
         // 3. Minha biblioteca
         Spacer(Modifier.height(12.dp))
-        SectionHeader("Minha biblioteca", actionLabel = "Ver tudo", onAction = onOpenLibrary)
         val shelf = list.orEmpty().take(8)
-        if (shelf.isEmpty()) {
-            Text("Sua biblioteca está vazia. Importe um PDF, EPUB ou TXT para começar a ouvir.", style = MaterialTheme.typography.bodyLarge, color = c.text2)
-        } else {
+        // biblioteca vazia: o convite de cima já leva a importar (sem repetir aqui)
+        if (shelf.isNotEmpty()) {
+            SectionHeader("Minha biblioteca", actionLabel = "Ver tudo", onAction = onOpenLibrary)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                 items(shelf, key = { it.id }) { b ->
                     Column(

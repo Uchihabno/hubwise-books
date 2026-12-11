@@ -68,7 +68,7 @@ class ScreenshotTest {
         compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun start(onboardingDone: Boolean, theme: ThemeMode = ThemeMode.DARK, seed: suspend (BookRepository, PrefsRepository) -> Unit = { _, _ -> }): PrefsRepository {
+    private fun start(onboardingDone: Boolean, theme: ThemeMode = ThemeMode.DARK, demo: Boolean = true, seed: suspend (BookRepository, PrefsRepository) -> Unit = { _, _ -> }): PrefsRepository {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -77,7 +77,7 @@ class ScreenshotTest {
             if (onboardingDone) prefs.setOnboardingDone()
             prefs.setTheme(theme)
         }
-        val repo = BookRepository(db.bookDao(), prefs)
+        val repo = if (demo) BookRepository(db.bookDao(), prefs) else BookRepository(db.bookDao(), prefs, demoBooks = emptyList())
         runBlocking { seed(repo, prefs) }
         val vm = AppViewModel(prefs, repo)
         // a Activity genérica do teste tem barra de título; o tema do app não tem
@@ -255,5 +255,15 @@ class ScreenshotTest {
         compose.onNode(hasText("Perfil") and hasClickAction()).performClick(); waitFor("Seu nome")
         compose.onNodeWithText("Seu nome").performClick(); waitFor("Salvar"); Thread.sleep(300); compose.waitForIdle()
         shot("73-perfil-nome")
+    }
+
+    // primeira abertura de verdade: sem livros de exemplo
+    @Test fun captura_inicio_vazio() {
+        start(onboardingDone = true, demo = false)
+        passSplash()
+        waitFor("Importar livro"); Thread.sleep(400); compose.waitForIdle()
+        compose.onNodeWithText("Continue ouvindo").assertDoesNotExist()
+        compose.onNodeWithText("Minha biblioteca").assertDoesNotExist()
+        shot("74-inicio-vazio")
     }
 }

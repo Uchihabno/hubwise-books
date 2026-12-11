@@ -104,7 +104,7 @@ fun ProfileTab(
         val name = prefs?.userName.orEmpty()
         com.hubwise.books.ui.profile.ProfileLink(
             "Seu nome",
-            if (name.isEmpty()) "Toque para dizer como quer ser chamado" else "$name · aparece na saudação do Início",
+            if (name.isEmpty()) "Toque para dizer seu nome" else "$name · aparece na saudação do Início",
             { editName = true },
         )
         if (editName) {
@@ -160,7 +160,7 @@ private fun NameDialog(current: String, onSave: (String) -> Unit, onDismiss: () 
             Spacer(Modifier.height(16.dp))
             androidx.compose.material3.OutlinedTextField(
                 value = text,
-                onValueChange = { if (it.length <= com.hubwise.books.data.MAX_NAME) text = it },
+                onValueChange = { text = it.take(com.hubwise.books.data.MAX_NAME) },
                 label = { Text("Nome") },
                 singleLine = true,
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(

@@ -14,9 +14,11 @@ object ShelfMigration {
     suspend fun run(prefs: PrefsRepository, books: BookRepository) {
         if (prefs.wantMerged()) return
         val want = books.books.first().filter { it.shelf == Shelf.WANT }.sortedBy { it.importedAt }
+        // a ordem é calculada uma vez (fim da fila de agora) e cada livro ganha a sua: sem números repetidos
+        var order = nextQueueOrder(books.books.first().filter { it.shelf == Shelf.QUEUE })
         for (b in want) {
-            val order = nextQueueOrder(books.books.first().filter { it.shelf == Shelf.QUEUE })
-            books.update(b.id) { cur -> if (cur.shelf != Shelf.WANT) cur else cur.copy(shelf = Shelf.QUEUE, queueOrder = order) }
+            val mine = order++
+            books.update(b.id) { cur -> if (cur.shelf != Shelf.WANT) cur else cur.copy(shelf = Shelf.QUEUE, queueOrder = mine) }
         }
         prefs.setWantMerged()
     }

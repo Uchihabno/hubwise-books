@@ -33,7 +33,9 @@ val Book.readingStatus: ReadingStatus
 
 /** a fila, na ordem em que vai ser ouvida */
 fun queueOf(books: List<Book>): List<Book> =
-    books.filter { it.readingStatus == ReadingStatus.QUEUED }.sortedWith(compareBy<Book> { it.queueOrder }.thenBy { it.importedAt })
+    books.filter { it.readingStatus == ReadingStatus.QUEUED }
+        // MEL-05: antigos "Quero ler" ainda não migrados ficam no fim, na ordem de importação
+        .sortedWith(compareBy<Book> { if (it.shelf == Shelf.WANT) 1 else 0 }.thenBy { if (it.shelf == Shelf.WANT) 0L else it.queueOrder }.thenBy { it.importedAt })
 
 /** posição na fila (1, 2, 3…) ou null */
 fun queuePosition(books: List<Book>, bookId: String): Int? =

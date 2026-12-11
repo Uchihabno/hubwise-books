@@ -495,3 +495,13 @@ Pendência registrada para a Etapa 2: a lógica de processamento e geração viv
 | MEL03-6 | Livros já importados se reorganizam ao importar o mesmo arquivo de novo; o ponto onde parou é levado para o mesmo lugar do texto (sem o texto antigo, pela proporção do livro) | Não perder progresso; o app não guarda o EPUB original |
 | MEL03-7 | Durante a troca, o narrador larga o livro e não grava posição nele; o texto novo é preparado ao lado e só entra depois de o banco aceitar a divisão nova | Revisão: evitava gravar a posição antiga por cima da nova e texto desencontrado dos capítulos |
 | MEL03-8 | Banco versão 6 (capítulo ganha parte e "início do livro") | Migração sem perda |
+
+## Produto — MEL-05/06 · abas, nome e primeira abertura (10/12/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| MEL05-1 | Aba "Quero ler" removida; Biblioteca fica Todos · Lendo · Na fila · Lidos (verde) · Favoritos | Pedido do PO: "Quero ler" e "Na fila" eram a mesma coisa; sem ela a aba Lidos aparece sem rolar |
+| MEL05-2 | Livros que estavam em "Quero ler" vão uma vez para o fim da fila, na ordem de importação | Ninguém perde o que marcou |
+| MEL06-1 | Nome opcional na primeira abertura ("Como podemos te chamar?"), editável no Perfil; saudação "Olá, nome!" ou só "Olá!" | O "Olá, Bruno!" era fixo para todos os testadores |
+| MEL06-2 | Nome só no celular; cadastro com conta fica para quando houver plano premium | Conta exige servidor e muda a política de privacidade |
+| MEL04-0 | Descubra escondido até ter catálogo com texto em ortografia atual; o app de verdade não cria mais livros de exemplo | As edições gratuitas estão na ortografia de 1899 (a voz pronunciaria errado) e os exemplos não tinham texto e mostravam progresso falso |

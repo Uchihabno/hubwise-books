@@ -326,7 +326,6 @@ class AppViewModel(
             notify(
                 when (shelf) {
                     com.hubwise.books.domain.Shelf.QUEUE -> "“${b.title}” entrou na fila"
-                    com.hubwise.books.domain.Shelf.WANT -> "“${b.title}” está em Quero ler"
                     else -> "“${b.title}” ficou sem marca"
                 },
             )
