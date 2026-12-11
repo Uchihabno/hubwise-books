@@ -77,6 +77,7 @@ fun HomeScreen(
 ) {
     val c = HubWiseTheme.colors
     val books by vm.books.collectAsStateWithLifecycle()
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
     val resume by vm.continueListening.collectAsStateWithLifecycle()
     var discoverId by rememberSaveable { mutableStateOf<String?>(null) }
     val list = books
@@ -93,7 +94,8 @@ fun HomeScreen(
         val stats by vm.stats.collectAsStateWithLifecycle()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Olá, Bruno!", style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
+                val name = prefs?.userName.orEmpty()
+                Text(if (name.isEmpty()) "Olá!" else "Olá, $name!", style = MaterialTheme.typography.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
                 val st = stats
                 val today = st?.todaySec ?: 0
                 Row(
@@ -242,7 +244,7 @@ fun HomeScreen(
         SectionHeader("Minha biblioteca", actionLabel = "Ver tudo", onAction = onOpenLibrary)
         val shelf = list.orEmpty().take(8)
         if (shelf.isEmpty()) {
-            Text("Sua biblioteca está vazia. Adicione uma obra do Descubra abaixo.", style = MaterialTheme.typography.bodyLarge, color = c.text2)
+            Text("Sua biblioteca está vazia. Importe um PDF, EPUB ou TXT para começar a ouvir.", style = MaterialTheme.typography.bodyLarge, color = c.text2)
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                 items(shelf, key = { it.id }) { b ->
@@ -262,7 +264,8 @@ fun HomeScreen(
             }
         }
 
-        // 4. Descubra
+        // 4. Descubra: fora até ter o catálogo com o texto das obras (MEL-04, depois do lançamento)
+        if (SHOW_DISCOVER) {
         Spacer(Modifier.height(12.dp))
         SectionHeader("Descubra")
         Text("Clássicos em domínio público, livres para ouvir.", style = MaterialTheme.typography.labelSmall, color = c.text2)
@@ -292,6 +295,7 @@ fun HomeScreen(
                     Icon(AppIcons.Plus, contentDescription = null, tint = c.accent)
                 }
             }
+        }
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -330,3 +334,9 @@ fun HomeScreen(
         }
     }
 }
+
+/**
+ * Descubra fica escondido: as edições digitais gratuitas dos clássicos estão na ortografia
+ * antiga e a voz pronunciaria errado. Volta com o catálogo bom (MEL-04).
+ */
+private const val SHOW_DISCOVER = false

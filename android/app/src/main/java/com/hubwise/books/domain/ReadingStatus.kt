@@ -26,8 +26,8 @@ val Book.readingStatus: ReadingStatus
         completed -> ReadingStatus.READ // só quando terminou o livro todo
         // tocou de verdade (a voz gravou a posição); abrir no Player sem dar play não conta
         listenedSec > 0 || shelf == Shelf.STARTED -> ReadingStatus.READING
-        shelf == Shelf.QUEUE -> ReadingStatus.QUEUED
-        shelf == Shelf.WANT -> ReadingStatus.WANT
+        // MEL-05: "Quero ler" saiu; o que estava lá conta como "Na fila" (a migração já move de vez)
+        shelf == Shelf.QUEUE || shelf == Shelf.WANT -> ReadingStatus.QUEUED
         else -> ReadingStatus.NONE
     }
 

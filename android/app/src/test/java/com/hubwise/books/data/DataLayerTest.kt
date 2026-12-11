@@ -1,5 +1,7 @@
 package com.hubwise.books.data
 
+import com.hubwise.books.domain.readingStatus
+
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
@@ -155,5 +157,39 @@ class DataLayerTest {
         val p = reopened.prefs.first()
         assertEquals(ThemeMode.LIGHT, p.theme)
         assertTrue(p.onboardingDone)
+    }
+
+    // app de verdade: primeira abertura sem livros de exemplo (eles não têm texto e mostravam progresso falso)
+    @Test fun app_real_comeca_com_a_biblioteca_vazia() = runBlocking {
+        val real = BookRepository(db.bookDao(), prefs, demoBooks = emptyList())
+        real.seedDemoIfNeeded()
+        assertEquals(0, real.books.first().size)
+    }
+
+    // MEL-06
+    @Test fun nome_limpo_e_apagavel() = runBlocking {
+        assertEquals("", prefs.prefs.first().userName)
+        prefs.setUserName("   Ana \n  Clara  ")
+        assertEquals("Ana Clara", prefs.prefs.first().userName)
+        prefs.setUserName("x".repeat(50))
+        assertEquals(MAX_NAME, prefs.prefs.first().userName.length)
+        prefs.setUserName("   ")
+        assertEquals("", prefs.prefs.first().userName)
+    }
+
+    // MEL-05: "Quero ler" vai para o fim da fila, uma vez só, na ordem de importação
+    @Test fun quero_ler_vira_fila() = runBlocking {
+        repo.seedDemoIfNeeded()
+        val all = repo.books.first()
+        val (a, b, c) = all.filter { it.readingStatus == com.hubwise.books.domain.ReadingStatus.NONE }.take(3).let { Triple(it[0], it.getOrNull(1), it.getOrNull(2)) }
+        repo.update(a.id) { it.copy(shelf = com.hubwise.books.domain.Shelf.QUEUE, queueOrder = 5) }
+        b?.let { repo.update(it.id) { x -> x.copy(shelf = com.hubwise.books.domain.Shelf.WANT, importedAt = 2) } }
+        c?.let { repo.update(it.id) { x -> x.copy(shelf = com.hubwise.books.domain.Shelf.WANT, importedAt = 1) } }
+        com.hubwise.books.narration.ShelfMigration.run(prefs, repo)
+        val after = repo.books.first()
+        assertTrue(after.none { it.shelf == com.hubwise.books.domain.Shelf.WANT })
+        val q = com.hubwise.books.domain.queueOf(after).map { it.id }
+        assertEquals(listOfNotNull(a.id, c?.id, b?.id), q)
+        assertTrue(prefs.wantMerged())
     }
 }

@@ -57,9 +57,10 @@ class AppContainer(context: Context) {
     /** BUG-02: converte as posições salvas para a divisão nova de trechos (uma vez só) */
     fun migratePositions() {
         appScope.launch { runCatching { com.hubwise.books.narration.PositionMigration.run(prefsRepository, bookRepository, textStore) } }
+        appScope.launch { runCatching { com.hubwise.books.narration.ShelfMigration.run(prefsRepository, bookRepository) } }
     }
 
-    val bookRepository: BookRepository by lazy { BookRepository(database.bookDao(), prefsRepository, textStore) }
+    val bookRepository: BookRepository by lazy { BookRepository(database.bookDao(), prefsRepository, textStore, demoBooks = emptyList()) }
 
     // ---- A3 · importação ----
     private val workManager: WorkManager by lazy { WorkManager.getInstance(appContext) }

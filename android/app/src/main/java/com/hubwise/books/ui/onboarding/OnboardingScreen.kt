@@ -29,6 +29,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.hubwise.books.data.MAX_NAME
+import com.hubwise.books.data.cleanName
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -70,7 +84,18 @@ private val SLIDES = listOf(
  * Aparece só na primeira vez: onFinish grava a marca no DataStore.
  */
 @Composable
-fun OnboardingScreen(onFinish: () -> Unit) {
+fun OnboardingScreen(onFinish: (name: String) -> Unit) {
+    // MEL-06: depois dos slides (ou do "Pular"), pergunta como a pessoa quer ser chamada
+    var askName by rememberSaveable { mutableStateOf(false) }
+    if (askName) {
+        NameStep(onDone = onFinish)
+        return
+    }
+    OnboardingSlides(onFinish = { askName = true })
+}
+
+@Composable
+private fun OnboardingSlides(onFinish: () -> Unit) {
     val c = HubWiseTheme.colors
     val pager = rememberPagerState { SLIDES.size }
     val scope = rememberCoroutineScope()
@@ -166,6 +191,69 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 PrimaryButton("Avançar", { go(index + 1) }, trailing = true)
             }
         }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** MEL-06 · "Como podemos te chamar?" — opcional; o nome fica só no celular */
+@Composable
+private fun NameStep(onDone: (String) -> Unit) {
+    val c = HubWiseTheme.colors
+    var name by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val colors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = c.text,
+        unfocusedTextColor = c.text,
+        focusedBorderColor = c.primary,
+        unfocusedBorderColor = c.text3,
+        focusedLabelColor = c.accent,
+        unfocusedLabelColor = c.text2,
+        cursorColor = c.primary,
+    )
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(c.bg)
+            .systemBarsPadding()
+            .imePadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { onDone("") }) { Text("Agora não", style = MaterialTheme.typography.labelMedium, color = c.text2) }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center) {
+            Text(
+                "Como podemos te chamar?",
+                style = MaterialTheme.typography.displaySmall,
+                color = c.text,
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Seu nome aparece só na saudação do app e fica guardado apenas neste celular. Dá para mudar depois no Perfil.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = c.text2,
+            )
+            Spacer(Modifier.height(24.dp))
+            OutlinedTextField(
+                value = name,
+                onValueChange = { if (it.length <= MAX_NAME) name = it },
+                label = { Text("Seu nome") },
+                placeholder = { Text("Ex.: Ana") },
+                singleLine = true,
+                colors = colors,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onDone(cleanName(name)) }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        }
+        PrimaryButton(
+            if (cleanName(name).isEmpty()) "Continuar sem nome" else "Continuar",
+            { onDone(cleanName(name)) },
+            Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(8.dp))
     }
 }

@@ -14,7 +14,8 @@ class ReadingStatusTest {
 
     @Test fun status_automaticos_vencem_a_marca() {
         assertEquals(ReadingStatus.NONE, book("a").readingStatus)
-        assertEquals(ReadingStatus.WANT, book("a", Shelf.WANT).readingStatus)
+        // MEL-05: "Quero ler" saiu; o que sobrou marcado assim conta como fila
+        assertEquals(ReadingStatus.QUEUED, book("a", Shelf.WANT).readingStatus)
         assertEquals(ReadingStatus.QUEUED, book("a", Shelf.QUEUE).readingStatus)
         // só abrir no Player (lastPlayedAt) não é começar
         assertEquals(ReadingStatus.QUEUED, book("a", Shelf.QUEUE).copy(lastPlayedAt = 5).readingStatus)
@@ -28,7 +29,7 @@ class ReadingStatusTest {
     }
 
     @Test fun fila_em_ordem_e_proximo() {
-        val books = listOf(book("c", Shelf.QUEUE, 3), book("a", Shelf.QUEUE, 1), book("w", Shelf.WANT), book("b", Shelf.QUEUE, 2))
+        val books = listOf(book("c", Shelf.QUEUE, 3), book("a", Shelf.QUEUE, 1), book("w"), book("b", Shelf.QUEUE, 2))
         assertEquals(listOf("a", "b", "c"), queueOf(books).map { it.id })
         assertEquals(2, queuePosition(books, "b"))
         assertNull(queuePosition(books, "w"))

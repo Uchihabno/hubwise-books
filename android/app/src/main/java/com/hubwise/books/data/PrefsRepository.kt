@@ -39,6 +39,8 @@ data class AppPrefs(
     val playerShowsText: Boolean = false,
     /** A6: tamanho da letra do texto: 0 (A−), 1 (A) ou 2 (A+) */
     val textSize: Int = 1,
+    /** MEL-06: como a pessoa quer ser chamada ("" = não disse; o Início mostra só "Olá!") */
+    val userName: String = "",
 )
 
 /*
@@ -61,6 +63,8 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
         val playerShowsText = booleanPreferencesKey("player_shows_text")
         val splitV2 = booleanPreferencesKey("posicoes_trechos_v2")
         val textSize = intPreferencesKey("text_size")
+        val userName = stringPreferencesKey("user_name")
+        val wantMerged = booleanPreferencesKey("quero_ler_na_fila")
     }
 
     // arquivo corrompido não derruba o app: volta aos padrões
@@ -82,6 +86,7 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
             defaultSpeed = p[Keys.defaultSpeed]?.takeIf { it in SPEEDS } ?: 1f,
             playerShowsText = p[Keys.playerShowsText] ?: false,
             textSize = (p[Keys.textSize] ?: 1).coerceIn(0, 2),
+            userName = cleanName(p[Keys.userName]),
         )
     }
 
@@ -115,6 +120,19 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
 
     suspend fun setSplitV2Done() {
         store.edit { it[Keys.splitV2] = true }
+    }
+
+    /** MEL-05: os livros de "Quero ler" já foram para "Na fila"? */
+    suspend fun wantMerged(): Boolean = store.data.first()[Keys.wantMerged] == true
+
+    suspend fun setWantMerged() {
+        store.edit { it[Keys.wantMerged] = true }
+    }
+
+    /** MEL-06: nome para a saudação; vazio apaga */
+    suspend fun setUserName(name: String) {
+        val clean = cleanName(name)
+        store.edit { if (clean.isEmpty()) it.remove(Keys.userName) else it[Keys.userName] = clean }
     }
 
     suspend fun setPlayerShowsText(on: Boolean) {
@@ -157,3 +175,9 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
         store.edit { it[Keys.demoSeeded] = true }
     }
 }
+
+/** MEL-06: nome sem espaços sobrando, uma linha só, no máximo 30 letras */
+const val MAX_NAME = 30
+
+fun cleanName(raw: String?): String =
+    raw.orEmpty().replace(Regex("\\s+"), " ").trim().take(MAX_NAME).trim()

@@ -222,8 +222,11 @@ class AppViewModel(
 
     private fun find(id: String): Book? = books.value?.firstOrNull { it.id == id }
 
-    fun completeOnboarding() {
-        viewModelScope.launch { prefsRepo.setOnboardingDone() }
+    fun completeOnboarding(name: String = "") {
+        viewModelScope.launch {
+            if (name.isNotBlank()) prefsRepo.setUserName(name)
+            prefsRepo.setOnboardingDone()
+        }
     }
 
     fun setTheme(mode: ThemeMode) {
@@ -299,6 +302,11 @@ class AppViewModel(
             val b = bookRepo.update(id) { it.copy(favorite = !it.favorite) } ?: return@launch
             notify(if (b.favorite) "Adicionado aos favoritos" else "Removido dos favoritos")
         }
+    }
+
+    // ---- MEL-06 · nome na saudação ----
+    fun setUserName(name: String) {
+        viewModelScope.launch { prefsRepo.setUserName(name) }
     }
 
     // ---- MEL-01 · Quero ler / Na fila ----

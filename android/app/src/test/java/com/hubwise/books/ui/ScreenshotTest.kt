@@ -122,8 +122,6 @@ class ScreenshotTest {
         start(onboardingDone = true)
         passSplash()
         waitFor("Dom Casmurro")
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá, Bruno!"))).performScrollToNode(hasText("O Ateneu"))
-        shot("13-inicio-descubra")
         compose.onNodeWithText("Biblioteca").performClick(); waitFor("4 livros · Mais recentes")
         compose.onNodeWithContentDescription("Mostrar em lista").performClick(); waitFor("Mostrar em grade", desc = true); shot("14-biblioteca-lista")
         compose.onNodeWithTag("busca").performTextInput("memorias"); waitFor("1 livro · Mais recentes"); shot("15-busca")
@@ -134,9 +132,9 @@ class ScreenshotTest {
         compose.onNode(hasText("Biblioteca") and hasClickAction()).performClick()
         waitFor("4 livros · Mais recentes")
         compose.onNodeWithText("Memórias Póstumas de Brás Cubas").performClick(); waitFor("Capítulos"); shot("18-detalhes-sem-narracao")
-        compose.onNodeWithText("Início").performClick(); waitFor("Olá, Bruno!")
-        // a Início guardou a rolagem lá embaixo (Descubra): volta até o "Continuar"
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá, Bruno!"))).performScrollToNode(hasText("Continuar"))
+        compose.onNodeWithText("Início").performClick(); waitFor("Olá!")
+        // a Início pode ter guardado a rolagem: volta até o "Continuar"
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Olá!"))).performScrollToNode(hasText("Continuar"))
         compose.onNodeWithText("Continuar").performClick(); waitFor("não tem texto para ler", substring = true); shot("19-player-tela-cheia")
     }
 
@@ -238,5 +236,24 @@ class ScreenshotTest {
         shot("61-detalhes-sumario")
         compose.onNodeWithText("Início do livro (1)").performClick(); Thread.sleep(300); compose.waitForIdle()
         shot("62-detalhes-inicio-aberto")
+    }
+
+    // MEL-05/06 · nome na primeira abertura, abas da Biblioteca, nome no Perfil
+    @Test fun capturas_nome_e_abas() {
+        start(onboardingDone = false)
+        passSplash()
+        waitFor("Pular"); compose.onNodeWithText("Pular").performClick()
+        waitFor("Como podemos te chamar?"); Thread.sleep(300); compose.waitForIdle()
+        shot("70-nome-primeira-abertura")
+        compose.onNodeWithText("Seu nome").performTextInput("Ana")
+        compose.onNodeWithText("Continuar").performClick()
+        waitFor("Olá, Ana!"); Thread.sleep(400); compose.waitForIdle()
+        shot("71-inicio-com-nome")
+        compose.onNode(hasText("Biblioteca") and hasClickAction()).performClick(); waitFor("livros · Mais recentes", substring = true)
+        Thread.sleep(300); compose.waitForIdle()
+        shot("72-biblioteca-abas")
+        compose.onNode(hasText("Perfil") and hasClickAction()).performClick(); waitFor("Seu nome")
+        compose.onNodeWithText("Seu nome").performClick(); waitFor("Salvar"); Thread.sleep(300); compose.waitForIdle()
+        shot("73-perfil-nome")
     }
 }

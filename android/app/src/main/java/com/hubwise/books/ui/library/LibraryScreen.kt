@@ -203,7 +203,7 @@ fun LibraryScreen(vm: AppViewModel, onOpenDetails: (String) -> Unit, onListened:
                 EmptyState(
                     AppIcons.Sparkles,
                     "Sua biblioteca está vazia",
-                    "Importe um PDF, EPUB ou TXT, ou adicione um clássico pelo Descubra, na tela Início.",
+                    "Importe um PDF, EPUB ou TXT do seu celular para transformar em audiobook.",
                 ) {
                     AppButton(
                         "Importar livro",
