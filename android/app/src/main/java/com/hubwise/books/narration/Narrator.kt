@@ -17,7 +17,7 @@ import com.hubwise.books.importer.TextStore
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.flow.first
@@ -115,7 +115,7 @@ class Narrator(
                 val audio = withContext(ttsThread) {
                     if (!installer.isReady()) installer.ensure()
                     _previewing.value = Preview.SPEAKING
-                    engine().generate(text = t, sid = 0, speed = speed)
+                    engine().generate(text = t, sid = SID, speed = speed)
                 }
                 val samples = audio.samples
                 if (samples.isEmpty()) return@launch
@@ -581,7 +581,13 @@ class Narrator(
                         if (!isActive) break
                         // A7: as palavras do dicionário saem como devem soar (o texto da tela não muda)
                         // BUG-03: trecho já gerado antes da pausa sai na hora
-                        val samples = ready[k] ?: engine.generate(text = pronouncer().apply(parts[k]), sid = 0, speed = book.speed).samples
+                        val samples = ready[k] ?: run {
+                            val t0 = SystemClock.elapsedRealtime()
+                            val out = engine.generate(text = pronouncer().apply(parts[k]), sid = SID, speed = book.speed).samples
+                            // TESTE SANTA: mede quantos segundos de fala saem por segundo de geração
+                            GenSpeed.add(out.size / rate, (SystemClock.elapsedRealtime() - t0) / 1000.0)
+                            out
+                        }
                         queue.send(samples)
                     }
                     queue.close()
@@ -713,15 +719,19 @@ class Narrator(
         tts?.let { return it }
         val dir = installer.dir
         val model = File(dir, MODEL_FILE)
+        val voices = File(dir, "voices.bin")
         val tokens = File(dir, "tokens.txt")
         val espeak = File(dir, "espeak-ng-data")
-        check(model.isFile && tokens.isFile && File(espeak, "phontab").isFile) { "A voz não foi preparada. Tente de novo." }
+        check(model.isFile && voices.isFile && tokens.isFile && File(espeak, "phontab").isFile) { "A voz não foi preparada. Tente de novo." }
+        // TESTE SANTA: Kokoro v1.0 int8, voz pm_santa (id 44), português do Brasil
         val config = OfflineTtsConfig(
             model = OfflineTtsModelConfig(
-                vits = OfflineTtsVitsModelConfig(
+                kokoro = OfflineTtsKokoroModelConfig(
                     model = model.absolutePath,
+                    voices = voices.absolutePath,
                     tokens = tokens.absolutePath,
                     dataDir = espeak.absolutePath,
+                    lang = "pt-br",
                 ),
                 numThreads = THREADS,
                 debug = false,
@@ -847,13 +857,15 @@ class Narrator(
         }
 
         private const val TAG = "Narrator"
-        const val VOICE_DIR = "piper-faber"
+        const val VOICE_DIR = "kokoro-santa"
         /** muda quando a voz embutida no APK mudar: força copiar de novo */
-        const val VOICE_VERSION = "piper-pt_BR-faber-medium/1"
-        const val VOICE_SIZE_MB = 80
-        const val MODEL_FILE = "pt_BR-faber-medium.onnx"
+        const val VOICE_VERSION = "kokoro-v1_0-int8-pm_santa/1"
+        const val VOICE_SIZE_MB = 160
+        const val MODEL_FILE = "model.int8.onnx"
         /** 2 threads: o melhor resultado no POCO X6 Pro (spike A0) */
-        const val THREADS = 2
+        const val THREADS = 4
+        /** pm_santa no voices.bin do Kokoro v1.0 */
+        const val SID = 44
     }
 }
 
@@ -1046,5 +1058,20 @@ object SeekPlan {
             acc += dur(t)
         }
         return (t + 1).coerceAtMost(lengths.size)
+    }
+}
+
+/** TESTE SANTA · velocidade de geração: segundos de fala por segundo de processamento (acima de 1 = toca sem travar) */
+object GenSpeed {
+    private var audio = 0.0
+    private var spent = 0.0
+    private val _value = kotlinx.coroutines.flow.MutableStateFlow<Pair<Double, Int>?>(null)
+    /** (velocidade média, trechos medidos) */
+    val value: kotlinx.coroutines.flow.StateFlow<Pair<Double, Int>?> = _value
+
+    @Synchronized fun add(audioSec: Double, spentSec: Double) {
+        if (spentSec <= 0) return
+        audio += audioSec; spent += spentSec
+        _value.value = (audio / spent) to ((_value.value?.second ?: 0) + 1)
     }
 }

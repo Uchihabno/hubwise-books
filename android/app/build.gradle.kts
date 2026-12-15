@@ -16,11 +16,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.hubwise.books"
+        applicationId = "com.hubwise.books.santa" // TESTE SANTA: instala ao lado do app da Play
         minSdk = 26 // Android 8.0 — mesmo piso do teste das vozes (A0)
         targetSdk = 36
         versionCode = 18
-        versionName = "1.0.0-beta5"
+        versionName = "1.0.0-teste-santa"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // a voz (sherpa-onnx) só tem bibliotecas nativas úteis em celulares arm64 (spike A0)
         ndk { abiFilters += listOf("arm64-v8a") }
@@ -84,6 +84,8 @@ android {
     sourceSets["debug"].assets.srcDir("$projectDir/schemas")
     // A4b: a voz Piper faber vai dentro do APK (assets/vozes/piper-faber), fora do Git
     sourceSets["main"].assets.srcDir("$projectDir/voz-embutida")
+    // TESTE SANTA: só a voz Kokoro vai no APK (a Faber fica de fora)
+    androidResources { ignoreAssetsPattern = "!piper-faber:!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~" }
 }
 
 ksp {

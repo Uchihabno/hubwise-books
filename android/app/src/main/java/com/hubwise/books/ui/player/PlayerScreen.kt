@@ -1,6 +1,8 @@
 package com.hubwise.books.ui.player
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import com.hubwise.books.narration.GenSpeed
 import androidx.compose.runtime.setValue
 
 import androidx.compose.ui.platform.LocalDensity
@@ -208,6 +210,20 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                // TESTE SANTA: velocidade da geração (acima de 1,0x = a voz gera mais rápido do que fala)
+                val gen by GenSpeed.value.collectAsState()
+                Text(
+                    gen?.let { (x, n) ->
+                        "Teste Santa · geração " + String.format(java.util.Locale("pt", "BR"), "%.2f", x) + "x a fala ($n trechos)"
+                    } ?: "Teste Santa · toque em Ouvir para medir",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = when {
+                        gen == null -> c.text3
+                        gen!!.first >= 1.1 -> c.success
+                        gen!!.first >= 1.0 -> c.warning
+                        else -> c.error
+                    },
+                )
             }
             if (b != null) {
                 IconAction(
