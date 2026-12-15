@@ -1,16 +1,10 @@
 # HubWise Books — app Android
 
-App nativo do HubWise Books (Etapa 2), em Kotlin com Jetpack Compose. O protótipo validado está na raiz do repositório (pasta `src/`). O teste das vozes fica em `android/spike-tts/`.
+App nativo do HubWise Books (Etapa 2), em Kotlin com Jetpack Compose. O protótipo validado está na raiz do repositório (pasta `src/`).
 
-**Situação:** A2 · Biblioteca e Detalhes. Detalhamento em [`docs/A2-BIBLIOTECA.md`](../../docs/A2-BIBLIOTECA.md); plano em [`docs/PLANO-ETAPA-2.md`](../../docs/PLANO-ETAPA-2.md).
+**Situação:** 1.0.0-beta5 em teste fechado na Google Play. As decisões de cada entrega estão em [`docs/DECISOES.md`](../../docs/DECISOES.md).
 
-## Instalar no celular (sem Android Studio)
-
-1. Baixe o arquivo `hubwise-books-a2.apk` que o Claude enviou na conversa.
-2. No celular, abra o arquivo. Na primeira vez, o Android pede permissão para "instalar apps desconhecidos" para o app que abriu o arquivo (Arquivos, Chrome ou Drive). Permita só para esse app.
-3. Toque em **Instalar**. O ícone "HubWise Books" aparece na tela inicial.
-
-O Google Play Protect pode avisar que o app é desconhecido. Isso é esperado num app que ainda não está na loja: toque em "Instalar mesmo assim".
+Para compilar, veja "Como compilar o app" no [README da raiz](../../README.md). A licença do app é a GPL-3.0 (veja o README da raiz).
 
 ## Abrir no Android Studio (para quando você quiser mexer)
 

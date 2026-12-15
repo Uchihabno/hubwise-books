@@ -137,8 +137,8 @@ val conferirVoz by tasks.registering {
     val aar = file("libs/sherpa-onnx-1.13.8.aar")
     doLast {
         if (!aar.isFile) throw GradleException(
-            "Falta libs/sherpa-onnx-1.13.8.aar. Copie de android/spike-tts/app/libs/ " +
-                "(ou rode android/spike-tts/scripts/baixar-sherpa-onnx.ps1 e copie de lá).",
+            "Falta libs/sherpa-onnx-1.13.8.aar. Baixe da versão v1.13.8 em github.com/k2-fsa/sherpa-onnx/releases " +
+                "e coloque em android/app/libs/ (veja \"Como compilar o app\" no README da raiz).",
         )
         if (!voz.isFile) throw GradleException(
             "Falta a voz embutida. Rode: powershell -ExecutionPolicy Bypass -File android\\app\\scripts\\preparar-voz.ps1",
