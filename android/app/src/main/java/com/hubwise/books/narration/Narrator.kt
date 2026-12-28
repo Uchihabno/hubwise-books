@@ -194,6 +194,8 @@ class Narrator(
 
     /** capítulo sendo lido agora: trechos e a duração real dos que já foram gerados (A5: pulos e barra) */
     private class Reading(val book: Book, val chapter: Int, val parts: List<String>, val durations: DoubleArray) {
+        /** beta6 · caracteres acumulados até o início de cada trecho (o relógio da barra anda pelo tamanho, não pela contagem) */
+        val cum: IntArray = ChapterClock.cumulative(parts.map { it.length })
         /** onde cada trecho começa no alto-falante (em amostras desde o início da leitura) e quantas amostras tem */
         val startFrame = LongArray(parts.size) { -1L }
         val frames = IntArray(parts.size)
@@ -214,7 +216,8 @@ class Narrator(
     @Volatile private var resumePoint: ResumePoint? = null
 
     /** O que o alto-falante já tocou de verdade: trecho (a partir de 0) e quanto dele (0 a 1). */
-    data class Heard(val bookId: String, val chapter: Int, val sentence: Int, val within: Float)
+    /** [fraction]: quanto do capítulo já foi ouvido (0 a 1), pesando cada trecho pelo tamanho (beta6) */
+    data class Heard(val bookId: String, val chapter: Int, val sentence: Int, val within: Float, val fraction: Float = Float.NaN)
 
     /**
      * Posição real do áudio, lida do próprio alto-falante (não de estimativa):
@@ -227,7 +230,22 @@ class Narrator(
         val idx = heardIndex(r.startFrame, head)
         if (idx < 0) return null // ainda tocando o fim do capítulo anterior
         val within = if (r.frames[idx] > 0) ((head - r.startFrame[idx]).toFloat() / r.frames[idx]).coerceIn(0f, 1f) else 0f
-        return Heard(r.book.id, r.chapter, idx, within)
+        return Heard(r.book.id, r.chapter, idx, within, ChapterClock.fraction(r.cum, idx, within))
+    }
+
+    /** beta6 · pesos do último capítulo lido: continuam valendo na pausa, quando o alto-falante já foi fechado */
+    @Volatile private var weights: Triple<String, Int, IntArray>? = null
+
+    /** fração do capítulo no trecho [sentence] (a partir de 0), pelo tamanho de cada trecho; null se o capítulo não está carregado */
+    fun chapterFraction(bookId: String, chapter: Int, sentence: Int, within: Float): Float? {
+        val w = weights?.takeIf { it.first == bookId && it.second == chapter } ?: return null
+        return ChapterClock.fraction(w.third, sentence, within)
+    }
+
+    /** quanto do capítulo o trecho [sentence] representa (0 a 1); null se o capítulo não está carregado */
+    fun sentenceShare(bookId: String, chapter: Int, sentence: Int): Double? {
+        val w = weights?.takeIf { it.first == bookId && it.second == chapter } ?: return null
+        return ChapterClock.share(w.third, sentence)
     }
     @Volatile private var reading: Reading? = null
 
@@ -252,7 +270,7 @@ class Narrator(
     var onChapterEndPause: (() -> Unit)? = null
 
     /**
-     * A5 · −15 s / +30 s: pula trechos inteiros até somar o tempo pedido (decisão D1).
+     * A5 · voltar/avançar (beta6: 10 s por padrão, escolhido no Perfil): pula trechos inteiros até somar o tempo pedido (decisão D1).
      * Tocando, continua tocando do trecho novo; parado, só muda a posição salva.
      */
     fun seekBy(book: Book, deltaSec: Int) = seekWith(book) { parts, durations, chapter, current ->
@@ -273,7 +291,8 @@ class Narrator(
 
     /** A5 · barra de posição: vai ao trecho mais próximo da fração do capítulo (decisão D2). */
     fun seekToFraction(book: Book, chapter: Int, fraction: Float) = seekWith(book, chapter) { parts, _, ch, _ ->
-        ch to (fraction.coerceIn(0f, 1f) * parts.size).toInt().coerceAtMost(parts.size - 1)
+        // beta6: a mesma régua do relógio (tamanho dos trechos), para a barra levar onde mostra
+        ch to ChapterClock.sentenceAt(ChapterClock.cumulative(parts.map { it.length }), fraction)
     }
 
     private fun seekWith(
@@ -568,7 +587,10 @@ class Narrator(
                 NarratorState(book.id, ch, if (old.phase == NarratorPhase.PAUSED) NarratorPhase.PAUSED else NarratorPhase.PLAYING, first + 1, parts.size)
             }
             val durations = DoubleArray(parts.size) { -1.0 }
-            reading = Reading(book, ch, parts, durations).also { it.rate = engine.sampleRate() }
+            reading = Reading(book, ch, parts, durations).also {
+                it.rate = engine.sampleRate()
+                weights = Triple(book.id, ch, it.cum)
+            }
             val rate = engine.sampleRate().toDouble()
             // áudio já gerado vale só para o capítulo em que foi guardado
             val ready = if (ch == startChapter) reuse else emptyMap()
@@ -692,7 +714,13 @@ class Narrator(
 
     /** grava capítulo + trecho (e os segundos estimados, para a barra de progresso); false = livro não existe mais */
     private suspend fun savePosition(book: Book, chapter: Int, sentence: Int, total: Int, chapterSec: Int): Boolean {
-        val sec = if (total > 0) (chapterSec.toLong() * sentence / total).toInt() else 0
+        // beta6: os segundos seguem a mesma régua da barra (tamanho dos trechos), para a barra não pular ao parar ou reabrir
+        val cum = weights?.takeIf { it.first == book.id && it.second == chapter && it.third.size == total + 1 }?.third
+        val sec = when {
+            total <= 0 -> 0
+            cum != null && cum.last() > 0 -> (chapterSec.toLong() * cum[sentence.coerceIn(0, total)] / cum.last()).toInt()
+            else -> (chapterSec.toLong() * sentence / total).toInt()
+        }
         val expect = book.chapters.getOrNull(chapter)
         return books.update(book.id) {
             // MEL-03: os capítulos foram trocados (reimportação) depois que este livro começou a tocar:
@@ -1046,5 +1074,44 @@ object SeekPlan {
             acc += dur(t)
         }
         return (t + 1).coerceAtMost(lengths.size)
+    }
+}
+
+/**
+ * beta6 · relógio do capítulo. Antes, cada trecho valia o mesmo pedaço da barra: numa frase longa
+ * o tempo "parava" e na seguinte dava um pulo. Agora cada trecho vale pelo número de caracteres,
+ * que acompanha o tempo de fala, e o relógio corre por igual.
+ */
+object ChapterClock {
+    /** [lengths] = tamanho de cada trecho → somas acumuladas (tamanho n+1; o último é o total) */
+    fun cumulative(lengths: List<Int>): IntArray {
+        val out = IntArray(lengths.size + 1)
+        lengths.forEachIndexed { i, n -> out[i + 1] = out[i] + n.coerceAtLeast(1) }
+        return out
+    }
+
+    fun fraction(cum: IntArray, sentence: Int, within: Float): Float {
+        val total = cum.lastOrNull() ?: 0
+        if (total <= 0 || cum.size < 2) return 0f
+        val i = sentence.coerceIn(0, cum.size - 2)
+        val here = cum[i] + (cum[i + 1] - cum[i]) * within.coerceIn(0f, 1f)
+        return (here / total).coerceIn(0f, 1f)
+    }
+
+    /** trecho (a partir de 0) em que cai a fração [f] do capítulo */
+    fun sentenceAt(cum: IntArray, f: Float): Int {
+        val total = cum.lastOrNull() ?: 0
+        if (total <= 0 || cum.size < 2) return 0
+        val target = f.coerceIn(0f, 1f) * total
+        var i = 0
+        while (i < cum.size - 2 && cum[i + 1] <= target) i++
+        return i
+    }
+
+    fun share(cum: IntArray, sentence: Int): Double {
+        val total = cum.lastOrNull() ?: 0
+        if (total <= 0 || cum.size < 2) return 0.0
+        val i = sentence.coerceIn(0, cum.size - 2)
+        return (cum[i + 1] - cum[i]).toDouble() / total
     }
 }

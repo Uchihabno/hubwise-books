@@ -151,7 +151,7 @@ class PlayerFlowTest {
         openPlayer()
         waitForDesc("Ouvir")
         listOf(
-            "Capítulo anterior", "Voltar 15 segundos", "Avançar 30 segundos", "Próximo capítulo",
+            "Capítulo anterior", "Voltar 10 segundos", "Avançar 10 segundos", "Próximo capítulo",
             "Capítulos", "Texto do livro", "Timer de desligamento", "Detalhes do livro", "Remover dos favoritos",
             "Minimizar o player",
         ).forEach { compose.onNodeWithContentDescription(it).assertExists() }
@@ -196,15 +196,15 @@ class PlayerFlowTest {
 
     @Test fun capitulos_pela_folha_e_avancar_parado_so_muda_a_posicao() {
         openPlayer()
-        // parado: +30 s muda só a posição salva (trechos de ~2,4 s → vários trechos à frente)
+        // parado: +10 s muda só a posição salva (trechos de ~2,4 s → vários trechos à frente)
         val before = book().positionSentence
-        compose.onNodeWithContentDescription("Avançar 30 segundos").performClick()
+        compose.onNodeWithContentDescription("Avançar 10 segundos").performClick()
         eventually { book().positionSentence > before }
         val after = book().positionSentence
         // a tela precisa ver a posição nova antes do próximo toque
         eventually { vm.playerBook.value?.position?.sentence == after }
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Voltar 15 segundos").performClick()
+        compose.onNodeWithContentDescription("Voltar 10 segundos").performClick()
         eventually { book().positionSentence < after }
         // a lista de capítulos marca o atual
         compose.onNodeWithContentDescription("Capítulos").performClick()

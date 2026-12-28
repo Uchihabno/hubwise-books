@@ -124,5 +124,14 @@ class AppContainer(context: Context) {
     }
 
     /** o "Player" que o Android enxerga (notificação, fone, tela de bloqueio) */
-    val mediaPlayer: NarratorPlayer by lazy { NarratorPlayer(narrator, playerBook, appScope) }
+    /** beta6: segundos de voltar/avançar, sempre à mão para a sessão de mídia (fone, notificação) */
+    private val skipSec: StateFlow<Int> by lazy {
+        prefsRepository.prefs.map { it.skipSec }.stateIn(appScope, SharingStarted.Eagerly, com.hubwise.books.domain.DEFAULT_SKIP)
+    }
+    val mediaPlayer: NarratorPlayer by lazy {
+        NarratorPlayer(narrator, playerBook, appScope) { skipSec.value }.also { p ->
+            // trocar o tempo no Perfil já atualiza o que o fone e a notificação anunciam
+            appScope.launch(kotlinx.coroutines.Dispatchers.Main) { skipSec.collect { p.refresh() } }
+        }
+    }
 }

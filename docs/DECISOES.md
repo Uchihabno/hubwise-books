@@ -69,12 +69,34 @@ Itens menores ainda abertos (entram nos incrementos que usam essas telas): M2 pr
 
 Licenças: Kokoro em Apache 2.0; Piper Faber e Cadu com dados de treino CC0. O modelo-base do Faber vem de outro conjunto de dados (Hi-Fi TTS); confirmar a licença dele antes de uso comercial.
 
+## Beta6 — feedback dos testadores (28/12/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| BETA6-1 | Voltar e avançar com o **mesmo tempo, 10 s por padrão**, escolhido em Perfil → Voz e velocidade padrão (5, 10, 15 ou 30 s); vale também para o fone, a notificação e a tela de bloqueio | Feedback: −15/+30 s perdia cenas importantes. O pulo continua levando ao começo de uma frase (decisão D1) |
+| BETA6-2 | Velocidades **0,75 · 0,8 · 0,9 · 1,0 · 1,1 · 1,25 · 1,5 · 1,75 · 2,0** | Feedback: 1,0x rápido demais e 0,75x lento demais; as velocidades antigas continuam válidas, nada salvo se perde |
+| BETA6-3 | O relógio da barra anda pelo **tamanho de cada trecho** (`ChapterClock`), e não mais por contagem de frases; a barra, o mini player, a notificação, o arrastar da barra e a posição salva usam a mesma régua | Bug: numa frase longa o tempo "parava" e na seguinte dava um pulo |
+| BETA6-4 | Versão 1.0.0-beta6 (versionCode 19), com os avisos de software livre (LIC-1 a LIC-3) | Os testadores recebem pela Play antes de pedir a produção |
+
+## Licenças — R1 e R2 antes da produção (15/12/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| LIC-1 | **R1 resolvido:** o HubWise Books passa a ser software livre sob a **GPL-3.0 ou posterior**, com o repositório público (`github.com/Uchihabno/hubwise-books`) | Decisão do PO (opção A): o espeak-ng (GPL-3.0) vai dentro do app; abrir o código cumpre a licença sem atrasar o lançamento. Trocar o espeak-ng (opção B) fica como alternativa futura se o negócio exigir código fechado |
+| LIC-2 | O nome HubWise, o logo e o ícone **não** entram na GPL; versões modificadas precisam de outro nome e outro ícone | A GPL cobre o código, não a marca |
+| LIC-3 | O app mostra em Licenças: "software livre, GPL-3.0, sem garantia" e o endereço do código-fonte; o próprio app é o 1º item da lista | Avisos legais que a GPL exige em programas com tela |
+| LIC-4 | Antes de abrir o repositório, o histórico foi auditado: nenhuma senha, chave ou arquivo `keystore.properties`/`.jks`; o único dado pessoal é o e-mail do autor nos commits | Abrir o código não pode expor nada da conta |
+| LIC-5 | **R2 em avaliação:** a Faber do app foi treinada sobre a voz Lessac (licença só para pesquisa). O autor retreinou a Faber em nov/2026 sobre a base hifi_tts_92 (Hi-Fi TTS, CC BY 4.0, treinada do zero), o que resolveria a licença com crédito | A Faber nova usa "ditongos juntos" (Piper 1.5), que o sherpa-onnx 1.13.8 não faz; um pré-processamento no próprio modelo ONNX junta os pares (`android/app/scripts/faber-ditongos.py`) |
+| LIC-6 | Teste automático (18 frases, transcrição pelo Whisper small): Faber atual ~24% de palavras erradas, Faber nova ~41–49%, mesmo com os ditongos e os ajustes recomendados de ruído; no Piper oficial a nova também fica pior | O PO ouviu e reprovou a Faber nova ("está pior") em 15/12/2026 |
+| LIC-7 | Alternativas com licença limpa: **Cadu** (dados CC0, base rdh CC0, retreinada) teve ~26% de erros, igual à Faber atual; **Jeff** (mesmas licenças) ~90%, descartada. A Cadu precisa da mesma junção de ditongos | Amostra da Cadu enviada ao PO para escuta |
+| LIC-8 | **Decisão do PO (15/12/2026):** a Faber atual (base Lessac) continua no app durante o teste fechado; Cadu também reprovada na escuta ("ainda prefiro o Faber antigo"). Antes de pedir a produção (~29/12): (1) testar a Santa (Kokoro, Apache 2.0) em velocidade e qualidade; (2) se não servir, o PO escolhe entre consultar um advogado ou lançar com a Faber assumindo o risco, registrado aqui | Melhor clareza entre as vozes testadas (~24–27% de erros na transcrição automática); app gratuito e restrito aos testadores por enquanto |
+
 ## Riscos mapeados (decidir antes da publicação comercial)
 
 | # | Risco | Impacto | Como tratar | Quando |
 |---|---|---|---|---|
-| R1 | **Licença GPL-3.0 do espeak-ng**, usado por Kokoro e Piper (e pelo sherpa-onnx) para gerar os fonemas | Distribuir o app fechado com essa peça pode obrigar a abrir o código do app | Decidir entre: app em código aberto (GPL), trocar o gerador de fonemas, ou parecer de um advogado de software | Antes de publicar na Play Store |
-| R2 | Licença do modelo-base da voz **Faber** (treinado a partir do conjunto Hi-Fi TTS) | Pode exigir atribuição ou ter outra restrição | Confirmar a licença; manter créditos na tela "Sobre" | Antes de publicar |
+| R1 | ✅ Resolvido em 15/12/2026 (LIC-1): **Licença GPL-3.0 do espeak-ng**, usado por Kokoro e Piper (e pelo sherpa-onnx) para gerar os fonemas | Distribuir o app fechado com essa peça pode obrigar a abrir o código do app | Decidir entre: app em código aberto (GPL), trocar o gerador de fonemas, ou parecer de um advogado de software | Antes de publicar na Play Store |
+| R2 | Licença do modelo-base da voz **Faber**: a versão no app vem da base Lessac (só pesquisa); a retreinada vem do Hi-Fi TTS (CC BY 4.0) — ver LIC-5 a LIC-8. **Pendente:** teste da Santa antes da produção | Pode exigir atribuição ou ter outra restrição | Confirmar a licença; manter créditos na tela "Sobre" | Antes de publicar |
 | R3 | **Velocidade** de geração no celular, principalmente com o Santa (Kokoro, modelo maior) | Se não acompanhar a leitura, o áudio trava | Teste técnico no 1º passo da Etapa 2; se lento, gerar trechos à frente ou converter capítulos em segundo plano | Início da Etapa 2 |
 | R4 | **Tamanho do app**: ~430 MB com as 3 vozes | Download pesado, desistência na instalação | App com 1 voz embutida e as outras baixadas sob demanda; testar a versão reduzida do modelo Kokoro | Início da Etapa 2 |
 | R5 | **Sem voz feminina** de qualidade entre as vozes abertas em pt-BR | Parte do público prefere voz feminina | Backlog: vozes premium na nuvem como possível plano pago | Depois do MVP |

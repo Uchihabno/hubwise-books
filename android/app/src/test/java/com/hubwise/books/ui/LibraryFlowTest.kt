@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasScrollAction
@@ -226,9 +227,10 @@ class LibraryFlowTest {
         compose.onNode(hasText("Santa") and hasClickAction()).assertIsNotEnabled()
         compose.onNode(hasText("Faber") and hasClickAction()).click()
         compose.onNodeWithContentDescription("Aumentar velocidade padrão").click()
-        eventually { runBlocking { prefs.prefs.first() }.let { it.defaultVoice == VoiceId.FABER && it.defaultSpeed == 1.25f } }
+        // beta6: depois do 1,0x vem o 1,1x
+        eventually { runBlocking { prefs.prefs.first() }.let { it.defaultVoice == VoiceId.FABER && it.defaultSpeed == 1.1f } }
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        waitFor("Faber · 1.25x nos próximos livros")
+        waitFor("Faber · 1.1x nos próximos livros")
     }
 
     @Test fun perfil_toques_rapidos_nao_se_desfazem() {
@@ -236,7 +238,19 @@ class LibraryFlowTest {
         compose.onNode(hasText("Faber") and hasClickAction()).click()
         compose.onNodeWithContentDescription("Aumentar velocidade padrão").click()
         compose.onNodeWithContentDescription("Aumentar velocidade padrão").click()
-        eventually { runBlocking { prefs.prefs.first() }.let { it.defaultVoice == VoiceId.FABER && it.defaultSpeed == 1.5f } }
+        eventually { runBlocking { prefs.prefs.first() }.let { it.defaultVoice == VoiceId.FABER && it.defaultSpeed == 1.25f } }
+    }
+
+    @Test fun pulo_de_voltar_e_avancar_padrao_10_e_escolhido_no_perfil() {
+        assertEquals(10, runBlocking { prefs.prefs.first() }.skipSec)
+        openDefaultNarration()
+        compose.onNodeWithContentDescription("Pular 5 segundos").performScrollTo().click()
+        eventually { runBlocking { prefs.prefs.first() }.skipSec == 5 }
+        compose.onNodeWithContentDescription("Pular 30 segundos").performScrollTo().click()
+        eventually { runBlocking { prefs.prefs.first() }.skipSec == 30 }
+        // valor fora da lista é ignorado
+        runBlocking { prefs.setSkipSec(7) }
+        assertEquals(30, runBlocking { prefs.prefs.first() }.skipSec)
     }
 
     @Test fun livro_do_descubra_nasce_com_o_padrao() {
@@ -248,10 +262,11 @@ class LibraryFlowTest {
 
     @Test fun velocidade_tem_limites() {
         openDefaultNarration()
-        repeat(2) { compose.onNodeWithContentDescription("Diminuir velocidade padrão").click() }
+        // beta6: 1,0 → 0,9 → 0,8 → 0,75
+        repeat(3) { compose.onNodeWithContentDescription("Diminuir velocidade padrão").click() }
         eventually { runBlocking { prefs.prefs.first() }.defaultSpeed == 0.75f }
         compose.onNodeWithContentDescription("Diminuir velocidade padrão").assertIsNotEnabled() // no limite, desativado
-        repeat(5) { compose.onNodeWithContentDescription("Aumentar velocidade padrão").click() }
+        repeat(8) { compose.onNodeWithContentDescription("Aumentar velocidade padrão").click() }
         eventually { runBlocking { prefs.prefs.first() }.defaultSpeed == 2.0f }
         compose.onNodeWithContentDescription("Aumentar velocidade padrão").assertIsNotEnabled()
     }

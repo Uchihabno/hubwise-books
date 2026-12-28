@@ -53,7 +53,11 @@ object Voices {
 }
 
 /** Velocidades da narração (types/index.ts: SPEEDS). */
-val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+val SPEEDS = listOf(0.75f, 0.8f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f)
+
+/** beta6 · quanto os botões de voltar e avançar pulam, em segundos (feedback: 15/30 s perdia cenas) */
+val SKIP_OPTIONS = listOf(5, 10, 15, 30)
+const val DEFAULT_SKIP = 10
 
 /** Próxima/anterior velocidade da lista (botões − e +). */
 fun stepSpeed(current: Float, delta: Int): Float {

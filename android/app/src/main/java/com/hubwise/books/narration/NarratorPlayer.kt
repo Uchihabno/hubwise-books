@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
  * O Android não sabe tocar a nossa voz (ela é gerada na hora, trecho a trecho),
  * mas sabe mostrar notificação, tela de bloqueio, botões do fone, Bluetooth,
  * Android Auto e relógio para qualquer "Player". Este Player só traduz:
- *   tocar/pausar → Narrator · ⏮ ⏭ → capítulos · −15/+30 → pulos por trecho.
+ *   tocar/pausar → Narrator · ⏮ ⏭ → capítulos · voltar/avançar (padrão 10 s) → pulos por trecho.
  * Cada capítulo é um item da lista; o livro é a lista.
  */
 @OptIn(UnstableApi::class)
@@ -35,6 +35,8 @@ class NarratorPlayer(
     private val narrator: Narrator,
     private val book: StateFlow<Book?>,
     private val scope: CoroutineScope,
+    /** beta6: segundos dos botões de voltar e avançar (os mesmos do Player) */
+    private val skipSec: () -> Int = { com.hubwise.books.domain.DEFAULT_SKIP },
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
 
     init {
@@ -48,6 +50,9 @@ class NarratorPlayer(
             }
         }
     }
+
+    /** beta6: pede ao Android para reler o estado (ex.: o tempo de voltar/avançar mudou no Perfil) */
+    fun refresh() = invalidateState()
 
     override fun getState(): State {
         val b = book.value
@@ -69,9 +74,13 @@ class NarratorPlayer(
         val positionMs = when {
             mine && heard != null && heard.bookId == b.id && heard.chapter == st.chapterIndex && st.sentences > 0 &&
                 (phase == NarratorPhase.PLAYING || phase == NarratorPhase.PAUSED) ->
-                (chapterMs * (heard.sentence + heard.within) / st.sentences).toLong()
+                (chapterMs * (heard.fraction.takeUnless { it.isNaN() } ?: ((heard.sentence + heard.within) / st.sentences))).toLong()
             mine && st.sentences > 0 && (phase == NarratorPhase.PLAYING || phase == NarratorPhase.PAUSED) ->
-                (chapterMs * ((st.sentence - 1).coerceAtLeast(0) + st.sentenceProgress(android.os.SystemClock.elapsedRealtime())) / st.sentences).toLong()
+                run {
+                    val idx = (st.sentence - 1).coerceAtLeast(0)
+                    val within = st.sentenceProgress(android.os.SystemClock.elapsedRealtime())
+                    (chapterMs * (narrator.chapterFraction(b.id, st.chapterIndex, idx, within) ?: ((idx + within) / st.sentences))).toLong()
+                }
             chapter == b.position.chapterIndex -> (b.position.sec * 1000L / speed).toLong()
             else -> 0L
         }.coerceIn(0, chapterMs)
@@ -116,12 +125,14 @@ class NarratorPlayer(
             .setContentPositionMs(
                 if (phase == NarratorPhase.PLAYING && st.sentenceSec > 0 && st.sentences > 0) {
                     // ritmo da barra: a fatia do capítulo de um trecho, no tempo real desse trecho
-                    PositionSupplier.getExtrapolating(positionMs, ((chapterMs.toDouble() / st.sentences) / (st.sentenceSec * 1000)).toFloat().coerceIn(0.2f, 5f))
+                    // beta6: a fatia do trecho é proporcional ao tamanho dele, não igual para todos
+                    val share = narrator.sentenceShare(b.id, st.chapterIndex, (st.sentence - 1).coerceAtLeast(0)) ?: (1.0 / st.sentences)
+                    PositionSupplier.getExtrapolating(positionMs, ((chapterMs * share) / (st.sentenceSec * 1000)).toFloat().coerceIn(0.2f, 5f))
                 }
                 else PositionSupplier.getConstant(positionMs),
             )
-            .setSeekBackIncrementMs(15_000)
-            .setSeekForwardIncrementMs(30_000)
+            .setSeekBackIncrementMs(skipSec() * 1000L)
+            .setSeekForwardIncrementMs(skipSec() * 1000L)
             .setMaxSeekToPreviousPositionMs(Long.MAX_VALUE / 2) // ⏮ sempre vai ao capítulo anterior (tratado em handleSeek)
             .build()
     }
@@ -165,8 +176,8 @@ class NarratorPlayer(
         val playing = st.bookId == b.id && (st.phase == NarratorPhase.PLAYING || st.phase == NarratorPhase.PREPARING)
         val current = currentMediaItemIndex
         when (seekCommand) {
-            Player.COMMAND_SEEK_BACK -> narrator.seekBy(b, -15)
-            Player.COMMAND_SEEK_FORWARD -> narrator.seekBy(b, 30)
+            Player.COMMAND_SEEK_BACK -> narrator.seekBy(b, -skipSec())
+            Player.COMMAND_SEEK_FORWARD -> narrator.seekBy(b, skipSec())
             // ⏮ do fone e da notificação: sempre o capítulo anterior, igual ao ◀ do app
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> {
                 val prev = (current - 1).coerceAtLeast(0)

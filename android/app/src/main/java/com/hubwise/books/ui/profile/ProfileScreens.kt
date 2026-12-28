@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,6 +87,30 @@ fun DefaultNarrationScreen(vm: AppViewModel, onBack: () -> Unit) {
             preview.stop()
             vm.stepDefaultSpeed(if (next > speed) +1 else -1)
         }
+        Spacer(Modifier.height(20.dp))
+        // beta6: quanto os botões ⟲ e ⟳ do Player (e do fone) pulam
+        val skip = prefs?.skipSec ?: com.hubwise.books.domain.DEFAULT_SKIP
+        Text("Voltar e avançar", style = MaterialTheme.typography.labelLarge, color = c.text2, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.foundation.layout.Row(
+            Modifier.selectableGroup(),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        ) {
+            com.hubwise.books.domain.SKIP_OPTIONS.forEach { sec ->
+                com.hubwise.books.ui.components.AppChip(
+                    label = "$sec s",
+                    selected = sec == skip,
+                    onClick = { vm.setSkipSec(sec) },
+                    modifier = Modifier.semantics { contentDescription = "Pular $sec segundos" },
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Os botões do Player voltam e avançam esse tempo, sempre do começo de uma frase.",
+            style = MaterialTheme.typography.labelSmall,
+            color = c.text2,
+        )
     }
 }
 
@@ -214,7 +240,9 @@ fun LicensesScreen(onBack: () -> Unit, onOpenLicense: (Int) -> Unit) {
     val c = HubWiseTheme.colors
     SubPage("Licenças de código aberto", onBack) {
         Text(
-            "O HubWise Books usa estes componentes de código aberto. Toque em um para ler a licença completa.",
+            "O HubWise Books é software livre, sob a licença GPL-3.0 ou posterior, e vem sem nenhuma garantia. " +
+                "O código-fonte está em $SOURCE_URL. Ele usa estes componentes de código aberto. " +
+                "Toque em um para ler a licença completa.",
             style = MaterialTheme.typography.bodyMedium,
             color = c.text2,
         )
@@ -243,7 +271,18 @@ fun LicensesScreen(onBack: () -> Unit, onOpenLicense: (Int) -> Unit) {
 /** A8 · componentes de terceiros que vão dentro do app, com o aviso e o texto completo da licença (assets/licencas) */
 data class ThirdParty(val name: String, val license: String, val notice: String, val file: String)
 
+/** R1 · o app é distribuído sob a GPL-3.0 (o espeak-ng, GPL, vai dentro dele); o código-fonte fica público aqui */
+const val SOURCE_URL = "github.com/Uchihabno/hubwise-books"
+
 val THIRD_PARTY = listOf(
+    ThirdParty(
+        "HubWise Books (este app)",
+        "GPL-3.0 ou posterior",
+        "Copyright (C) 2026 Bruno Cardoso de Souza. Você pode redistribuir e modificar o app sob a GPL-3.0 " +
+            "ou posterior. Ele é distribuído sem nenhuma garantia. Código-fonte: $SOURCE_URL. " +
+            "O nome e a marca HubWise não fazem parte da licença.",
+        "gpl-3.0.txt",
+    ),
     ThirdParty("sherpa-onnx (motor de voz)", "Apache 2.0", "Copyright (c) Xiaomi Corporation e colaboradores do projeto k2-fsa", "apache-2.0.txt"),
     ThirdParty(
         "onnxruntime",
