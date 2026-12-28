@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,6 +87,30 @@ fun DefaultNarrationScreen(vm: AppViewModel, onBack: () -> Unit) {
             preview.stop()
             vm.stepDefaultSpeed(if (next > speed) +1 else -1)
         }
+        Spacer(Modifier.height(20.dp))
+        // beta6: quanto os botões ⟲ e ⟳ do Player (e do fone) pulam
+        val skip = prefs?.skipSec ?: com.hubwise.books.domain.DEFAULT_SKIP
+        Text("Voltar e avançar", style = MaterialTheme.typography.labelLarge, color = c.text2, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.foundation.layout.Row(
+            Modifier.selectableGroup(),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        ) {
+            com.hubwise.books.domain.SKIP_OPTIONS.forEach { sec ->
+                com.hubwise.books.ui.components.AppChip(
+                    label = "$sec s",
+                    selected = sec == skip,
+                    onClick = { vm.setSkipSec(sec) },
+                    modifier = Modifier.semantics { contentDescription = "Pular $sec segundos" },
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Os botões do Player voltam e avançam esse tempo, sempre do começo de uma frase.",
+            style = MaterialTheme.typography.labelSmall,
+            color = c.text2,
+        )
     }
 }
 

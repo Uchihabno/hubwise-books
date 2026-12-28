@@ -165,6 +165,10 @@ class AppViewModel(
     /** posição real do áudio (A5: barra do Player) */
     fun heard(): com.hubwise.books.narration.Narrator.Heard? = narrator?.heard()
 
+    /** beta6 · fração do capítulo pelo tamanho dos trechos (para a barra andar por igual) */
+    fun chapterFraction(bookId: String, chapter: Int, sentence: Int, within: Float): Float? =
+        narrator?.chapterFraction(bookId, chapter, sentence, within)
+
     fun canNarrate(book: Book): Boolean = narrator?.hasText(book) == true
 
     /** continua de onde parou (capítulo e trecho salvos) */
@@ -374,6 +378,11 @@ class AppViewModel(
 
     fun stepDefaultSpeed(delta: Int) {
         viewModelScope.launch { prefsRepo.stepDefaultSpeed(delta) }
+    }
+
+    /** beta6 · segundos dos botões de voltar e avançar */
+    fun setSkipSec(sec: Int) {
+        viewModelScope.launch { prefsRepo.setSkipSec(sec) }
     }
 
     fun restart(id: String) {

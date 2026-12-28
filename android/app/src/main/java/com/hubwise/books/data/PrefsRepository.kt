@@ -41,6 +41,8 @@ data class AppPrefs(
     val textSize: Int = 1,
     /** MEL-06: como a pessoa quer ser chamada ("" = não disse; o Início mostra só "Olá!") */
     val userName: String = "",
+    /** beta6: segundos dos botões de voltar e avançar (5, 10, 15 ou 30) */
+    val skipSec: Int = com.hubwise.books.domain.DEFAULT_SKIP,
 )
 
 /*
@@ -60,6 +62,7 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
         val playerBookId = stringPreferencesKey("player_book_id")
         val defaultVoice = stringPreferencesKey("default_voice")
         val defaultSpeed = floatPreferencesKey("default_speed")
+        val skipSec = intPreferencesKey("skip_sec")
         val playerShowsText = booleanPreferencesKey("player_shows_text")
         val splitV2 = booleanPreferencesKey("posicoes_trechos_v2")
         val textSize = intPreferencesKey("text_size")
@@ -87,6 +90,7 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
             playerShowsText = p[Keys.playerShowsText] ?: false,
             textSize = (p[Keys.textSize] ?: 1).coerceIn(0, 2),
             userName = cleanName(p[Keys.userName]),
+            skipSec = p[Keys.skipSec]?.takeIf { it in com.hubwise.books.domain.SKIP_OPTIONS } ?: com.hubwise.books.domain.DEFAULT_SKIP,
         )
     }
 
@@ -133,6 +137,11 @@ class PrefsRepository(private val store: DataStore<Preferences>) {
     suspend fun setUserName(name: String) {
         val clean = cleanName(name)
         store.edit { if (clean.isEmpty()) it.remove(Keys.userName) else it[Keys.userName] = clean }
+    }
+
+    suspend fun setSkipSec(sec: Int) {
+        if (sec !in com.hubwise.books.domain.SKIP_OPTIONS) return
+        store.edit { it[Keys.skipSec] = sec }
     }
 
     suspend fun setPlayerShowsText(on: Boolean) {

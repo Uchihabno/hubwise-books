@@ -69,6 +69,15 @@ Itens menores ainda abertos (entram nos incrementos que usam essas telas): M2 pr
 
 Licenças: Kokoro em Apache 2.0; Piper Faber e Cadu com dados de treino CC0. O modelo-base do Faber vem de outro conjunto de dados (Hi-Fi TTS); confirmar a licença dele antes de uso comercial.
 
+## Beta6 — feedback dos testadores (28/12/2026)
+
+| # | Decisão | Por quê |
+|---|---|---|
+| BETA6-1 | Voltar e avançar com o **mesmo tempo, 10 s por padrão**, escolhido em Perfil → Voz e velocidade padrão (5, 10, 15 ou 30 s); vale também para o fone, a notificação e a tela de bloqueio | Feedback: −15/+30 s perdia cenas importantes. O pulo continua levando ao começo de uma frase (decisão D1) |
+| BETA6-2 | Velocidades **0,75 · 0,8 · 0,9 · 1,0 · 1,1 · 1,25 · 1,5 · 1,75 · 2,0** | Feedback: 1,0x rápido demais e 0,75x lento demais; as velocidades antigas continuam válidas, nada salvo se perde |
+| BETA6-3 | O relógio da barra anda pelo **tamanho de cada trecho** (`ChapterClock`), e não mais por contagem de frases; a barra, o mini player, a notificação, o arrastar da barra e a posição salva usam a mesma régua | Bug: numa frase longa o tempo "parava" e na seguinte dava um pulo |
+| BETA6-4 | Versão 1.0.0-beta6 (versionCode 19), com os avisos de software livre (LIC-1 a LIC-3) | Os testadores recebem pela Play antes de pedir a produção |
+
 ## Licenças — R1 e R2 antes da produção (15/12/2026)
 
 | # | Decisão | Por quê |

@@ -117,6 +117,8 @@ fun playerView(
     st: NarratorState,
     nowMs: Long = android.os.SystemClock.elapsedRealtime(),
     heard: com.hubwise.books.narration.Narrator.Heard? = null,
+    /** beta6: fração do capítulo pelo tamanho dos trechos (trecho a partir de 0, quanto dele); null = sem pesos */
+    weigh: ((sentence: Int, within: Float) -> Float?)? = null,
 ): PlayerView {
     val mine = st.bookId == b.id
     val phase = if (mine) st.phase else NarratorPhase.IDLE
@@ -127,10 +129,13 @@ fun playerView(
         // o melhor: o que o alto-falante já tocou de verdade
         mine && heard != null && heard.bookId == b.id && heard.chapter == st.chapterIndex && st.sentences > 0 &&
             (phase == NarratorPhase.PLAYING || phase == NarratorPhase.PAUSED) ->
-            (heard.sentence + heard.within) / st.sentences
+            heard.fraction.takeUnless { it.isNaN() } ?: ((heard.sentence + heard.within) / st.sentences)
         // sem leitura do alto-falante ainda: estimativa pelo tempo do trecho
-        mine && st.sentences > 0 && (phase == NarratorPhase.PLAYING || phase == NarratorPhase.PAUSED) ->
-            ((st.sentence - 1).coerceAtLeast(0) + st.sentenceProgress(nowMs)) / st.sentences
+        mine && st.sentences > 0 && (phase == NarratorPhase.PLAYING || phase == NarratorPhase.PAUSED) -> {
+            val idx = (st.sentence - 1).coerceAtLeast(0)
+            val within = st.sentenceProgress(nowMs)
+            weigh?.invoke(idx, within) ?: ((idx + within) / st.sentences)
+        }
         chapter == b.position.chapterIndex && rawSec > 0 -> b.position.sec.toFloat() / rawSec
         else -> 0f
     }.coerceIn(0f, 1f)
@@ -157,6 +162,8 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
     val sleep by vm.sleep.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val showText = prefs?.playerShowsText == true
+    // beta6: voltar e avançar com o mesmo tempo, escolhido em Perfil → Voz e velocidade padrão
+    val skip = prefs?.skipSec ?: com.hubwise.books.domain.DEFAULT_SKIP
     var sheet by rememberSaveable { mutableStateOf<PlayerSheet?>(null) }
     var sizes by rememberSaveable { mutableStateOf(false) }
     // relógio da barra: só corre enquanto lê
@@ -229,7 +236,7 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
             }
             return@Column
         }
-        val v = playerView(b, st, now, heard)
+        val v = playerView(b, st, now, heard) { i, w -> vm.chapterFraction(b.id, st.chapterIndex, i, w) }
 
         // ---- meio: capa grande, ou o texto que a voz lê (D3) ----
         if (textMode) {
@@ -381,7 +388,7 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
         val busy = v.phase == NarratorPhase.PREPARING
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             IconAction(AppIcons.SkipBack, "Capítulo anterior", { vm.playChapter(b, v.chapter - 1) }, enabled = v.chapter > 0 && !busy)
-            SkipButton(AppIcons.Rewind, "15", "Voltar 15 segundos", enabled = !busy) { vm.seekBy(b, -15) }
+            SkipButton(AppIcons.Rewind, "$skip", "Voltar $skip segundos", enabled = !busy) { vm.seekBy(b, -skip) }
             PlayButton(v.phase, b.completed, onPlay = {
                 when (v.phase) {
                     NarratorPhase.PLAYING -> vm.pauseNarration()
@@ -390,7 +397,7 @@ fun PlayerScreen(vm: AppViewModel, onClose: () -> Unit, onOpenLibrary: () -> Uni
                     else -> if (b.completed) vm.listenAgain(b) else vm.playNarration(b)
                 }
             })
-            SkipButton(AppIcons.Forward, "30", "Avançar 30 segundos", enabled = !busy) { vm.seekBy(b, 30) }
+            SkipButton(AppIcons.Forward, "$skip", "Avançar $skip segundos", enabled = !busy) { vm.seekBy(b, skip) }
             IconAction(AppIcons.SkipForward, "Próximo capítulo", { vm.playChapter(b, v.chapter + 1) }, enabled = v.chapter < b.chapters.size - 1 && !busy)
         }
         Spacer(Modifier.height(14.dp))
@@ -714,7 +721,9 @@ private fun MiniProgress(vm: AppViewModel, b: Book, st: NarratorState) {
             tick++
         }
     }
-    val fraction = remember(tick, st, b) { playerView(b, st, heard = vm.heard()).fraction }
+    val fraction = remember(tick, st, b) {
+        playerView(b, st, heard = vm.heard()) { i, w -> vm.chapterFraction(b.id, st.chapterIndex, i, w) }.fraction
+    }
     Box(Modifier.fillMaxWidth().height(2.dp).background(c.surface3)) {
         Box(Modifier.fillMaxWidth(fraction).height(2.dp).background(c.primary))
     }

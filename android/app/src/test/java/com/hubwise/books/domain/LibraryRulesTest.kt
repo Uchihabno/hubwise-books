@@ -121,10 +121,15 @@ class LibraryRulesTest {
     }
 
     @Test fun passos_de_velocidade() {
-        assertEquals(1.25f, stepSpeed(1f, +1))
+        // beta6: passos intermediários 0,8 · 0,9 · 1,1
+        assertEquals(1.1f, stepSpeed(1f, +1))
+        assertEquals(0.9f, stepSpeed(1f, -1))
+        assertEquals(0.8f, stepSpeed(0.9f, -1))
+        assertEquals(0.75f, stepSpeed(0.8f, -1))
+        assertEquals(1.25f, stepSpeed(1.1f, +1))
         assertEquals(0.75f, stepSpeed(0.75f, -1)) // não passa do mínimo
         assertEquals(2f, stepSpeed(2f, +1)) // nem do máximo
-        assertEquals(1.25f, stepSpeed(1.1f, +1)) // valor fora da lista parte do 1.0x
+        assertEquals(1.1f, stepSpeed(1.15f, +1)) // valor fora da lista parte do 1.0x
         assertEquals(2456, b("memorias-postumas").totalAtSpeedSec(1.25f)) // 3.070 s ÷ 1,25
     }
 
